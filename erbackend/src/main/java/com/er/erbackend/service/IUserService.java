@@ -7,6 +7,7 @@ import com.er.erbackend.DTO.Contract;
 import com.er.erbackend.DTO.LandAcquisition;
 import com.er.erbackend.DTO.OrganizationDTO;
 import com.er.erbackend.DTO.RandRMain;
+import com.er.erbackend.DTO.Report;
 import com.er.erbackend.DTO.RfiPermissionDTO;
 //import com.er.erbackend.DTO.RfiPermissionDTO;
 import com.er.erbackend.DTO.Risk;
@@ -112,5 +113,17 @@ public interface IUserService {
 
 		List<StructuresDTO> getStructuresByContractAndType(
 		        StructureFilterDTO filterDTO) throws Exception;
+		
+		
+		void saveUserReportPermissions(
+		        String userId,
+		        String userType,
+		        String userRole,
+		        String[] reportIds
+		) throws Exception;
+
+		List<String> getUserReportPermissions(String userId) throws Exception;
+
+		List<Report> getAvailableReportsForUserForm() throws Exception;
 	 
 }

@@ -24,6 +24,7 @@ import com.er.erbackend.DTO.Contract;
 import com.er.erbackend.DTO.LandAcquisition;
 import com.er.erbackend.DTO.OrganizationDTO;
 import com.er.erbackend.DTO.RandRMain;
+import com.er.erbackend.DTO.Report;
 import com.er.erbackend.DTO.RfiPermissionDTO;
 //import com.er.erbackend.DTO.RfiPermissionDTO;
 import com.er.erbackend.DTO.Risk;
@@ -558,39 +559,35 @@ public class UserDao implements IUserDao {
 		}
 		return objsList;
 	}
-	
+
 	@Override
 	public List<TrainingType> getApprovalAuthorityList() throws Exception {
-	    List<TrainingType> objsList = new ArrayList<TrainingType>();
-	    try {
-	        String qry = "select approval_authority from approval_authority";
-	        objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));
-	    } catch (Exception e) {
-	        throw new Exception(e);
-	    }
-	    return objsList;
+		List<TrainingType> objsList = new ArrayList<TrainingType>();
+		try {
+			String qry = "select approval_authority from approval_authority";
+			objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));
+		} catch (Exception e) {
+			throw new Exception(e);
+		}
+		return objsList;
 	}
-	
-	
+
 	@Override
 	public List<OrganizationDTO> getOrganizationListUserForm() throws Exception {
 
-	    String qry = """
-	        SELECT DISTINCT
-	            contractor_id AS id,
-	            contractor_name AS name
-	        FROM contractor
-	        ORDER BY contractor_name
-	        """;
+		String qry = """
+				SELECT DISTINCT
+				    contractor_id AS id,
+				    contractor_name AS name
+				FROM contractor
+				ORDER BY contractor_name
+				""";
 
-	    try {
-	        return jdbcTemplate.query(
-	            qry,
-	            new BeanPropertyRowMapper<>(OrganizationDTO.class)
-	        );
-	    } catch (Exception e) {
-	        throw new Exception("Error fetching contractor list", e);
-	    }
+		try {
+			return jdbcTemplate.query(qry, new BeanPropertyRowMapper<>(OrganizationDTO.class));
+		} catch (Exception e) {
+			throw new Exception("Error fetching contractor list", e);
+		}
 	}
 
 	@Override
@@ -617,9 +614,7 @@ public class UserDao implements IUserDao {
 		}
 		return objsList;
 	}
-	
-	
-	
+
 	@Override
 	public List<LandAcquisition> getLandListFromProject(User obj) throws Exception {
 		List<LandAcquisition> objsList = new ArrayList<LandAcquisition>();
@@ -643,9 +638,7 @@ public class UserDao implements IUserDao {
 		}
 		return objsList;
 	}
-	
 
-	
 	public List<LandAcquisition> getLandList(User obj) throws Exception {
 		List<LandAcquisition> objsList = new ArrayList<LandAcquisition>();
 		try {
@@ -657,7 +650,6 @@ public class UserDao implements IUserDao {
 		return objsList;
 	}
 
-	
 	public List<UtilityShifting> getUtilityList(User obj) throws Exception {
 		List<UtilityShifting> objsList = new ArrayList<UtilityShifting>();
 		try {
@@ -680,8 +672,6 @@ public class UserDao implements IUserDao {
 		}
 		return objsList;
 	}
-
-	
 
 	private String getPermissionModuleName(String permission) {
 		if (permission == null || permission.trim().isEmpty()) {
@@ -706,22 +696,18 @@ public class UserDao implements IUserDao {
 
 	private boolean isPermissionActive(String permission) {
 		String moduleName = getPermissionModuleName(permission);
-		return moduleName != null
-				&& "Active".equalsIgnoreCase(permission.trim()
-						.substring(permission.trim().lastIndexOf('_') + 1).trim());
+		return moduleName != null && "Active"
+				.equalsIgnoreCase(permission.trim().substring(permission.trim().lastIndexOf('_') + 1).trim());
 	}
 
-	private void insertStructureContractMappings(
-			NamedParameterJdbcTemplate namedParamJdbcTemplate,
-			User obj,
+	private void insertStructureContractMappings(NamedParameterJdbcTemplate namedParamJdbcTemplate, User obj,
 			String userId) {
 
 		String[] contractIds = obj.getContract_ids();
 		String[] structures = obj.getStructures();
 		String[] structureTypes = obj.getStructure_types();
 
-		if (contractIds == null || contractIds.length == 0
-				|| structures == null || structures.length == 0) {
+		if (contractIds == null || contractIds.length == 0 || structures == null || structures.length == 0) {
 			return;
 		}
 
@@ -749,10 +735,8 @@ public class UserDao implements IUserDao {
 			String contractId = contractIds[i];
 			String structureValue = structures[i];
 
-			if (contractId == null || contractId.isBlank()
-					|| structureValue == null || structureValue.isBlank()
-					|| "null".equalsIgnoreCase(contractId.trim())
-					|| "null".equalsIgnoreCase(structureValue.trim())) {
+			if (contractId == null || contractId.isBlank() || structureValue == null || structureValue.isBlank()
+					|| "null".equalsIgnoreCase(contractId.trim()) || "null".equalsIgnoreCase(structureValue.trim())) {
 				continue;
 			}
 
@@ -767,16 +751,12 @@ public class UserDao implements IUserDao {
 				mapping.setContract_id_fk(contractId.trim());
 				mapping.setStructure_id_fk(Integer.parseInt(structureIdValue.trim()));
 
-				if (structureTypes != null && i < structureTypes.length
-						&& structureTypes[i] != null
-						&& !structureTypes[i].isBlank()
-						&& !"null".equalsIgnoreCase(structureTypes[i].trim())) {
+				if (structureTypes != null && i < structureTypes.length && structureTypes[i] != null
+						&& !structureTypes[i].isBlank() && !"null".equalsIgnoreCase(structureTypes[i].trim())) {
 					mapping.setStructure_type_fk(structureTypes[i].trim());
 				}
 
-				namedParamJdbcTemplate.update(
-						insertSql,
-						new BeanPropertySqlParameterSource(mapping));
+				namedParamJdbcTemplate.update(insertSql, new BeanPropertySqlParameterSource(mapping));
 			}
 		}
 	}
@@ -790,7 +770,7 @@ public class UserDao implements IUserDao {
 		try {
 			String user_id = getMaxUserId(obj.getUser_role_code());
 			obj.setUser_id(user_id);
-			
+
 			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(
 					jdbcTemplate.getDataSource());
 			String qry = "INSERT INTO \"user\""
@@ -833,8 +813,7 @@ public class UserDao implements IUserDao {
 
 						obj.setModule_fk(moduleName);
 						obj.setExecutive_id_fk(userId);
-						obj.setSoft_delete_status(
-								moduleActive ? CommonConstants.ACTIVE : CommonConstants.INACTIVE);
+						obj.setSoft_delete_status(moduleActive ? CommonConstants.ACTIVE : CommonConstants.INACTIVE);
 
 						paramSource = new BeanPropertySqlParameterSource(obj);
 						namedParamJdbcTemplate.update(updateModuleStatusSql, paramSource);
@@ -846,7 +825,7 @@ public class UserDao implements IUserDao {
 
 						if (!StringUtils.isEmpty(permissions[k]) && permissions[k].contains("Contracts")) {
 							int c = 0;
-						
+
 							String contarctIds = obj.getContract_id();
 							obj.setDepartment_id_fk(obj.getDepartment_fk());
 							String qry1 = "INSERT INTO contract_executive"
@@ -871,7 +850,7 @@ public class UserDao implements IUserDao {
 						}
 						if (!StringUtils.isEmpty(permissions[k]) && permissions[k].contains("Land Acquisition")) {
 							int c = 0;
-							  
+
 							String workIds = obj.getLand_work();
 							String qry1 = "INSERT INTO land_executives"
 									+ "(project_id_fk,executive_user_id_fk) VALUES (:project_id_fk,:executive_user_id_fk)";
@@ -941,13 +920,12 @@ public class UserDao implements IUserDao {
 
 							}
 						}
-	
-						
+
 						if ("Execution &  Monitoring".equals(moduleName)) {
 							obj.setResponsible_people_id_fk(userId);
 							insertStructureContractMappings(namedParamJdbcTemplate, obj, userId);
 						}
-						
+
 					}
 				}
 			}
@@ -1089,14 +1067,11 @@ public class UserDao implements IUserDao {
 
 				List<User> executivesList = null;
 
-				String executivesList_qry =
-				        "SELECT sc.contract_id_fk, " +
-				        "c.contract_short_name, " +
-				        "sc.structure_type_fk " +
-				        "FROM structure_contract_responsible_people sc " +
-				        "LEFT JOIN contract c ON sc.contract_id_fk = c.contract_id " +
-				        "WHERE sc.responsible_people_id_fk = ? " +
-				        "GROUP BY sc.contract_id_fk, c.contract_short_name, sc.structure_type_fk";
+				String executivesList_qry = "SELECT sc.contract_id_fk, " + "c.contract_short_name, "
+						+ "sc.structure_type_fk " + "FROM structure_contract_responsible_people sc "
+						+ "LEFT JOIN contract c ON sc.contract_id_fk = c.contract_id "
+						+ "WHERE sc.responsible_people_id_fk = ? "
+						+ "GROUP BY sc.contract_id_fk, c.contract_short_name, sc.structure_type_fk";
 				int executives_arrSize = 1;
 				Object[] pValues2 = new Object[executives_arrSize];
 				pValues2[0] = uobj.getUser_id();
@@ -1105,28 +1080,22 @@ public class UserDao implements IUserDao {
 				uobj.setExecutivesList(executivesList);
 				for (User uObj : uobj.getExecutivesList()) {
 
-				    List<User> structuresList = null;
+					List<User> structuresList = null;
 
-				    String structure_qry =
-				        "SELECT structure_id_fk " +
-				        "FROM structure_contract_responsible_people " +
-				        "WHERE responsible_people_id_fk = ? " +
-				        "AND contract_id_fk = ? " +
-				        "AND structure_type_fk = ?";
+					String structure_qry = "SELECT structure_id_fk " + "FROM structure_contract_responsible_people "
+							+ "WHERE responsible_people_id_fk = ? " + "AND contract_id_fk = ? "
+							+ "AND structure_type_fk = ?";
 
-				    Object[] pValues3 = new Object[3];
+					Object[] pValues3 = new Object[3];
 
-				    pValues3[0] = uobj.getUser_id();
-				    pValues3[1] = uObj.getContract_id_fk();
-				    pValues3[2] = uObj.getStructure_type_fk();
+					pValues3[0] = uobj.getUser_id();
+					pValues3[1] = uObj.getContract_id_fk();
+					pValues3[2] = uObj.getStructure_type_fk();
 
-				    structuresList = jdbcTemplate.query(
-				        structure_qry,
-				        pValues3,
-				        new BeanPropertyRowMapper<User>(User.class)
-				    );
+					structuresList = jdbcTemplate.query(structure_qry, pValues3,
+							new BeanPropertyRowMapper<User>(User.class));
 
-				    uObj.setStructureExecutivesList(structuresList);
+					uObj.setStructureExecutivesList(structuresList);
 				}
 
 				List<User> riskList = null;
@@ -1171,11 +1140,10 @@ public class UserDao implements IUserDao {
 	}
 
 	@Override
+	@Transactional(rollbackFor = Exception.class) // delete + re-insert must succeed or fail together
 	public boolean updateUser(User obj) throws Exception {
 		boolean flag = false;
 
-		// TransactionDefinition def = new DefaultTransactionDefinition();
-		// TransactionStatus status = transactionManager.getTransaction(def);
 		try {
 			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(
 					jdbcTemplate.getDataSource());
@@ -1187,20 +1155,28 @@ public class UserDao implements IUserDao {
 				flag = true;
 				String userId = obj.getUser_id();
 				String[] permissions = obj.getPermissions_check();
-				
 
+				// Step 1: mark every module (except 'Others') inactive; the loop below
+				// re-activates the ones sent as Active.
 				String qryy = "Update user_module set soft_delete_status = :soft_delete_status"
 						+ " where executive_id_fk = :executive_id_fk and module_fk <> 'Others' ";
 				obj.setExecutive_id_fk(userId);
 				obj.setSoft_delete_status(CommonConstants.INACTIVE);
 				paramSource = new BeanPropertySqlParameterSource(obj);
 				namedParamJdbcTemplate.update(qryy, paramSource);
+
 				if (permissions != null && permissions.length > 0) {
 					String updateModuleStatusSql = """
 							UPDATE user_module
 							SET soft_delete_status = :soft_delete_status
 							WHERE executive_id_fk = :executive_id_fk
 							  AND module_fk = :module_fk
+							""";
+
+					// NEW: used when the user has never had this module (no row to update)
+					String insertModuleSql = """
+							INSERT INTO user_module (executive_id_fk, module_fk, soft_delete_status)
+							VALUES (:executive_id_fk, :module_fk, :soft_delete_status)
 							""";
 
 					for (int k = 0; k < permissions.length; k++) {
@@ -1215,13 +1191,23 @@ public class UserDao implements IUserDao {
 
 						obj.setModule_fk(moduleName);
 						obj.setExecutive_id_fk(userId);
-						obj.setSoft_delete_status(
-								moduleActive ? CommonConstants.ACTIVE : CommonConstants.INACTIVE);
+						obj.setSoft_delete_status(moduleActive ? CommonConstants.ACTIVE : CommonConstants.INACTIVE);
 
 						paramSource = new BeanPropertySqlParameterSource(obj);
-						namedParamJdbcTemplate.update(updateModuleStatusSql, paramSource);
 
-						// Execution & Monitoring assignments are cleared when inactive.
+						// CHANGED: capture how many rows were updated
+						int updated = namedParamJdbcTemplate.update(updateModuleStatusSql, paramSource);
+
+						// NEW: no existing row for this module -> create it (only when access is being
+						// given)
+						if (updated == 0 && moduleActive) {
+							namedParamJdbcTemplate.update(insertModuleSql, paramSource);
+						}
+
+						// ---------------------------------------------------------------
+						// Execution & Monitoring (structure permissions)
+						// Always wipe the user's rows; re-insert only when the module is Active.
+						// ---------------------------------------------------------------
 						if ("Execution &  Monitoring".equals(moduleName)) {
 							obj.setResponsible_people_id_fk(userId);
 
@@ -1235,201 +1221,103 @@ public class UserDao implements IUserDao {
 							if (moduleActive) {
 								insertStructureContractMappings(namedParamJdbcTemplate, obj, userId);
 							}
-						}
-
-						// Other module-specific assignment tables are touched only when Active.
-						if (!moduleActive) {
 							continue;
 						}
-						if (!StringUtils.isEmpty(permissions[k]) && permissions[k].contains("Contracts")) {
-							int c = 0;
-							String contarctIds = obj.getContract_id();
-							obj.setDepartment_id_fk(obj.getDepartment_fk());
-							String qry1 = "INSERT INTO contract_executive"
-									+ "(contract_id_fk,department_id_fk,executive_user_id_fk) VALUES (:contract_id_fk,:department_id_fk,:executive_user_id_fk)";
-							obj.setExecutive_user_id_fk(userId);
-							if (!StringUtils.isEmpty(contarctIds)) {
 
-								String deleteFilesQry = "delete from contract_executive  where executive_user_id_fk = :executive_user_id_fk";
-								User fileObj = new User();
-								fileObj.setExecutive_user_id_fk(userId);
-								paramSource = new BeanPropertySqlParameterSource(obj);
-								namedParamJdbcTemplate.update(deleteFilesQry, paramSource);
+						// ---------------------------------------------------------------
+						// Contracts
+						// Rows are deleted every time (module Inactive OR nothing selected),
+						// then re-inserted only when the module is Active and ids were sent.
+						// ---------------------------------------------------------------
+						if ("Contracts".equals(moduleName)) {
+							namedParamJdbcTemplate.update(
+									"DELETE FROM contract_executive WHERE executive_user_id_fk = :uid",
+									new MapSqlParameterSource("uid", userId));
 
-								if (contarctIds.contains(",")) {
-									String[] values = contarctIds.split(",");
-									int arrSz = values.length;
-									for (int i = 0; i < arrSz; i++) {
-										obj.setContract_id_fk(values[i]);
-										paramSource = new BeanPropertySqlParameterSource(obj);
-										c = namedParamJdbcTemplate.update(qry1, paramSource);
-									}
-								} else {
-									obj.setContract_id_fk(contarctIds);
-									paramSource = new BeanPropertySqlParameterSource(obj);
-									c = namedParamJdbcTemplate.update(qry1, paramSource);
+							if (moduleActive) {
+								for (String contractId : splitCsv(obj.getContract_id())) {
+									MapSqlParameterSource p = new MapSqlParameterSource()
+											.addValue("contract_id_fk", contractId)
+											.addValue("department_id_fk", obj.getDepartment_fk())
+											.addValue("executive_user_id_fk", userId);
+									namedParamJdbcTemplate.update(
+											"INSERT INTO contract_executive (contract_id_fk,department_id_fk,executive_user_id_fk) "
+													+ "VALUES (:contract_id_fk,:department_id_fk,:executive_user_id_fk)",
+											p);
 								}
 							}
+							continue;
 						}
 
-						if (!StringUtils.isEmpty(permissions[k]) && permissions[k].contains("Land Acquisition")) {
-							int c = 0;
-							String workIds = obj.getLand_work();
-							String qry1 = "INSERT INTO land_executives"
-									+ "(project_id_fk,executive_user_id_fk) VALUES (:project_id_fk,:executive_user_id_fk)";
-							obj.setExecutive_user_id_fk(userId);
-							if (!StringUtils.isEmpty(workIds)) {
-								String deleteFilesQry = "delete from land_executives  where executive_user_id_fk = :executive_user_id_fk";
-								User fileObj = new User();
-								fileObj.setExecutive_user_id_fk(userId);
-								paramSource = new BeanPropertySqlParameterSource(obj);
-								namedParamJdbcTemplate.update(deleteFilesQry, paramSource);
-
-								if (workIds.contains(",")) {
-									String[] values = workIds.split(",");
-									int arrSz = values.length;
-									for (int i = 0; i < arrSz; i++) {
-										obj.setProject_id_fk(values[i]);
-										paramSource = new BeanPropertySqlParameterSource(obj);
-										c = namedParamJdbcTemplate.update(qry1, paramSource);
-									}
-								} else {
-									obj.setProject_id_fk(workIds);
-									paramSource = new BeanPropertySqlParameterSource(obj);
-									c = namedParamJdbcTemplate.update(qry1, paramSource);
-								}
-							}
-						}
-						if (!StringUtils.isEmpty(permissions[k]) && permissions[k].contains("Utility Shifting")) {
-							int c = 0;
-							String workIds = obj.getUs_work();
-							String qry1 = "INSERT INTO utility_shifting_executives"
-									+ "(project_id_fk,executive_user_id_fk) VALUES (:project_id_fk,:executive_user_id_fk)";
-							obj.setExecutive_user_id_fk(userId);
-							if (!StringUtils.isEmpty(workIds)) {
-								String deleteFilesQry = "delete from utility_shifting_executives  where executive_user_id_fk = :executive_user_id_fk";
-								User fileObj = new User();
-								fileObj.setExecutive_user_id_fk(userId);
-								paramSource = new BeanPropertySqlParameterSource(obj);
-								namedParamJdbcTemplate.update(deleteFilesQry, paramSource);
-								if (workIds.contains(",")) {
-									String[] values = workIds.split(",");
-									int arrSz = values.length;
-									for (int i = 0; i < arrSz; i++) {
-										obj.setProject_id_fk(values[i]);
-										paramSource = new BeanPropertySqlParameterSource(obj);
-										c = namedParamJdbcTemplate.update(qry1, paramSource);
-									}
-								} else {
-									obj.setProject_id_fk(workIds);
-									paramSource = new BeanPropertySqlParameterSource(obj);
-									c = namedParamJdbcTemplate.update(qry1, paramSource);
-								}
-							}
-
-						}
-						if (!StringUtils.isEmpty(permissions[k]) && permissions[k].contains("R & R")) {
-							int c = 0;
-							String workIds = obj.getRr_work();
-							String qry1 = "INSERT INTO rr_executives"
-									+ "(project_id_fk,executive_user_id_fk) VALUES (:project_id_fk,:executive_user_id_fk)";
-							obj.setExecutive_user_id_fk(userId);
-							if (!StringUtils.isEmpty(workIds)) {
-								String deleteFilesQry = "delete from rr_executives  where executive_user_id_fk = :executive_user_id_fk";
-								User fileObj = new User();
-								fileObj.setExecutive_user_id_fk(userId);
-								paramSource = new BeanPropertySqlParameterSource(obj);
-								namedParamJdbcTemplate.update(deleteFilesQry, paramSource);
-								if (workIds.contains(",")) {
-									String[] values = workIds.split(",");
-									int arrSz = values.length;
-									for (int i = 0; i < arrSz; i++) {
-										obj.setProject_id_fk(values[i]);
-										paramSource = new BeanPropertySqlParameterSource(obj);
-										c = namedParamJdbcTemplate.update(qry1, paramSource);
-									}
-								} else {
-									obj.setProject_id_fk(workIds);
-									paramSource = new BeanPropertySqlParameterSource(obj);
-									c = namedParamJdbcTemplate.update(qry1, paramSource);
-								}
-
-							}
+						// ---------------------------------------------------------------
+						// Land Acquisition
+						// ---------------------------------------------------------------
+						if ("Land Acquisition".equals(moduleName)) {
+							replaceProjectAssignments(namedParamJdbcTemplate, "land_executives", userId,
+									moduleActive ? obj.getLand_work() : null);
+							continue;
 						}
 
-//						if (!StringUtils.isEmpty(permissions[k])
-//								&& permissions[k].contains("Execution &  Monitoring")) {
-//							String qry1 = "INSERT INTO structure_contract_responsible_people"
-//									+ "( structure_id_fk, contract_id_fk, responsible_people_id_fk) VALUES (:structure_id_fk,:contract_id_fk,:responsible_people_id_fk)";
-//							obj.setResponsible_people_id_fk(userId);
-//							if (!StringUtils.isEmpty(obj.getContract_ids()) && obj.getContract_ids().length > 0) {
-//								String deleteFilesQry = "delete from structure_contract_responsible_people  where responsible_people_id_fk = :responsible_people_id_fk";
-//								User fileObj = new User();
-//								fileObj.setExecutive_user_id_fk(userId);
-//								paramSource = new BeanPropertySqlParameterSource(obj);
-//								namedParamJdbcTemplate.update(deleteFilesQry, paramSource);
-//
-//								int len = obj.getContract_ids().length;
-//
-//								int size = 0;
-//								if (!StringUtils.isEmpty(obj.getContract_ids()) && obj.getContract_ids().length > 0) {
-//									obj.setContract_ids(
-//											CommonMethods.replaceEmptyByNullInSringArray(obj.getContract_ids()));
-//									if (size < obj.getContract_ids().length) {
-//										size = obj.getContract_ids().length;
-//									}
-//								}
-//								if (size == 1) {
-//									String joined = String.join(",", obj.getStructures());
-//									String[] strArray = new String[] { joined };
-//									obj.setStructures(strArray);
-//								}
-//								if (!StringUtils.isEmpty(obj.getStructures()) && obj.getStructures().length > 0) {
-//									obj.setStructures(
-//											CommonMethods.replaceEmptyByNullInSringArray(obj.getStructures()));
-//									if (size < obj.getStructures().length) {
-//										size = obj.getStructures().length;
-//									}
-//								}
-//								for (int i = 0; i < size; i++) {
-//									List<String> executives = null;
-//									if (!StringUtils.isEmpty(obj.getStructures()[i])) {
-//										if (obj.getStructures()[i].contains(",")) {
-//											executives = new ArrayList<String>(
-//													Arrays.asList(obj.getStructures()[i].split(",")));
-//										} else {
-//											executives = new ArrayList<String>(Arrays.asList(obj.getStructures()[i]));
-//										}
-//										for (String eObj : executives) {
-//											if (!eObj.equals("null") && !StringUtils.isEmpty(obj.getContract_ids()[i])
-//													&& !StringUtils.isEmpty(eObj)) {
-//												User filesObj = new User();
-//												filesObj.setResponsible_people_id_fk(obj.getResponsible_people_id_fk());
-//												filesObj.setContract_id_fk(obj.getContract_ids()[i]);
-//												filesObj.setStructure_id_fk(Integer.parseInt(eObj));												paramSource = new BeanPropertySqlParameterSource(filesObj);
-//												namedParamJdbcTemplate.update(qry1, paramSource);
-//											}
-//										}
-//									}
-//
-//								}
-//
-//							}
-//						}
-						
+						// ---------------------------------------------------------------
+						// Utility Shifting
+						// ---------------------------------------------------------------
+						if ("Utility Shifting".equals(moduleName)) {
+							replaceProjectAssignments(namedParamJdbcTemplate, "utility_shifting_executives", userId,
+									moduleActive ? obj.getUs_work() : null);
+							continue;
+						}
 
+						// ---------------------------------------------------------------
+						// R & R
+						// ---------------------------------------------------------------
+						if (moduleName.contains("R & R")) {
+							replaceProjectAssignments(namedParamJdbcTemplate, "rr_executives", userId,
+									moduleActive ? obj.getRr_work() : null);
+							continue;
+						}
 					}
-
 				}
-
 			}
-			// transactionManager.commit(status);
 		} catch (Exception e) {
 			e.printStackTrace();
-			// transactionManager.rollback(status);
 			throw new Exception(e);
 		}
 		return flag;
+	}
+
+	/**
+	 * Splits a comma separated id string into trimmed, non-blank values. Returns an
+	 * empty list for null / empty input.
+	 */
+	private List<String> splitCsv(String csv) {
+		List<String> values = new ArrayList<>();
+		if (csv == null || csv.trim().isEmpty()) {
+			return values;
+		}
+		for (String part : csv.split(",")) {
+			if (part != null && !part.trim().isEmpty() && !"null".equalsIgnoreCase(part.trim())) {
+				values.add(part.trim());
+			}
+		}
+		return values;
+	}
+
+	/**
+	 * Deletes every row of the given executive table for the user, then inserts the
+	 * supplied project ids. Pass null/empty csv to just clear the user's rows.
+	 * tableName is always an internal constant, never user input.
+	 */
+	private void replaceProjectAssignments(NamedParameterJdbcTemplate template, String tableName, String userId,
+			String projectIdsCsv) {
+		template.update("DELETE FROM " + tableName + " WHERE executive_user_id_fk = :uid",
+				new MapSqlParameterSource("uid", userId));
+
+		for (String projectId : splitCsv(projectIdsCsv)) {
+			MapSqlParameterSource p = new MapSqlParameterSource().addValue("project_id_fk", projectId)
+					.addValue("executive_user_id_fk", userId);
+			template.update("INSERT INTO " + tableName + " (project_id_fk,executive_user_id_fk) "
+					+ "VALUES (:project_id_fk,:executive_user_id_fk)", p);
+		}
 	}
 
 	@Override
@@ -1635,257 +1523,270 @@ public class UserDao implements IUserDao {
 	@Override
 	public List<User> getContractors() {
 
-	    String sql = """
-	        SELECT contractor_id,
-	               contractor_name
-	        FROM contractor
-	        ORDER BY contractor_name
-	    """;
+		String sql = """
+				    SELECT contractor_id,
+				           contractor_name
+				    FROM contractor
+				    ORDER BY contractor_name
+				""";
 
-	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
+		return jdbcTemplate.query(sql, (rs, rowNum) -> {
 
-	        User obj = new User();
+			User obj = new User();
 
-	        obj.setUser_id(rs.getString("contractor_id"));
-	        obj.setUser_name(rs.getString("contractor_name"));
+			obj.setUser_id(rs.getString("contractor_id"));
+			obj.setUser_name(rs.getString("contractor_name"));
 
-	        return obj;
-	    });
+			return obj;
+		});
 	}
-
 
 	@Override
 	@Transactional
-	public void saveRfiPermissions(
-	        String userId,
-	        String[] rfiTypes,
-	        String[] rfiCreate,
-	        String[] rfiInspect,
-	        String[] rfiVerify,
-	        String[] rfiValidate,
-	        String[] rfiValidateType,
-	        String[] rfiView,
-	        String[] rfiContractScope
-	) throws Exception {
+	public void saveRfiPermissions(String userId, String[] rfiTypes, String[] rfiCreate, String[] rfiInspect,
+			String[] rfiVerify, String[] rfiValidate, String[] rfiValidateType, String[] rfiView,
+			String[] rfiContractScope) throws Exception {
 
-	    String deleteSql =
-	            "DELETE FROM user_permissions " +
-	            "WHERE user_id = ? AND module_name = 'RFI'";
+		String deleteSql = "DELETE FROM user_permissions " + "WHERE user_id = ? AND module_name = 'RFI'";
 
-	    jdbcTemplate.update(deleteSql, userId);
+		jdbcTemplate.update(deleteSql, userId);
 
-	    if (rfiTypes == null || rfiTypes.length == 0) {
-	        return;
-	    }
+		if (rfiTypes == null || rfiTypes.length == 0) {
+			return;
+		}
 
-	    String insertSql =
-	            "INSERT INTO user_permissions (" +
-	            "user_id, module_name, permission_type, contract_id, " +
-	            "can_create, can_inspect, can_verify, can_validate, " +
-	            "validate_type, can_view" +
-	            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+		String insertSql = "INSERT INTO user_permissions (" + "user_id, module_name, permission_type, contract_id, "
+				+ "can_create, can_inspect, can_verify, can_validate, " + "validate_type, can_view"
+				+ ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-	    List<Object[]> batchArgs = new ArrayList<>();
+		List<Object[]> batchArgs = new ArrayList<>();
 
-	    for (int i = 0; i < rfiTypes.length; i++) {
+		for (int i = 0; i < rfiTypes.length; i++) {
 
-	        String permissionType = rfiTypes[i];
+			String permissionType = rfiTypes[i];
 
-	        String contractId = null;
-	        if (rfiContractScope != null &&
-	                rfiContractScope.length > i) {
-	            contractId = rfiContractScope[i];
-	        }
+			String contractId = null;
+			if (rfiContractScope != null && rfiContractScope.length > i) {
+				contractId = rfiContractScope[i];
+			}
 
-	        boolean canCreate = isYes(rfiCreate, i);
-	        boolean canInspect = isYes(rfiInspect, i);
-	        boolean canVerify = isYes(rfiVerify, i);
-	        boolean canValidate = isYes(rfiValidate, i);
-	        boolean canView = isYes(rfiView, i);
+			boolean canCreate = isYes(rfiCreate, i);
+			boolean canInspect = isYes(rfiInspect, i);
+			boolean canVerify = isYes(rfiVerify, i);
+			boolean canValidate = isYes(rfiValidate, i);
+			boolean canView = isYes(rfiView, i);
 
-	        String validateType = null;
+			String validateType = null;
 
-	        if (canValidate &&
-	                rfiValidateType != null &&
-	                rfiValidateType.length > i &&
-	                rfiValidateType[i] != null &&
-	                !rfiValidateType[i].trim().isEmpty()) {
+			if (canValidate && rfiValidateType != null && rfiValidateType.length > i && rfiValidateType[i] != null
+					&& !rfiValidateType[i].trim().isEmpty()) {
 
-	            validateType = rfiValidateType[i].trim();
-	        }
+				validateType = rfiValidateType[i].trim();
+			}
 
-	        batchArgs.add(new Object[] {
-	                userId,
-	                "RFI",
-	                permissionType,
-	                contractId,
-	                canCreate,
-	                canInspect,
-	                canVerify,
-	                canValidate,
-	                validateType,
-	                canView
-	        });
-	    }
+			batchArgs.add(new Object[] { userId, "RFI", permissionType, contractId, canCreate, canInspect, canVerify,
+					canValidate, validateType, canView });
+		}
 
-	    jdbcTemplate.batchUpdate(insertSql, batchArgs);
+		jdbcTemplate.batchUpdate(insertSql, batchArgs);
 	}
-	
 
 	private boolean isYes(String[] arr, int i) {
-	    if (arr == null || i >= arr.length || arr[i] == null) return false;
-	    return "Y".equalsIgnoreCase(arr[i].trim());
+		if (arr == null || i >= arr.length || arr[i] == null)
+			return false;
+		return "Y".equalsIgnoreCase(arr[i].trim());
 	}
 
 	private boolean contains(String[] arr, String value) {
-	    if (arr == null || value == null) {
-	        return false;
-	    }
+		if (arr == null || value == null) {
+			return false;
+		}
 
-	    for (String s : arr) {
-	        if (value.equals(s)) {
-	            return true;
-	        }
-	    }
+		for (String s : arr) {
+			if (value.equals(s)) {
+				return true;
+			}
+		}
 
-	    return false;
+		return false;
 	}
 
 	@Override
 	public List<RfiPermissionDTO> getRfiPermissions(String user_id) {
 
-	    NamedParameterJdbcTemplate template =
-	            new NamedParameterJdbcTemplate(jdbcTemplate.getDataSource());
+		NamedParameterJdbcTemplate template = new NamedParameterJdbcTemplate(jdbcTemplate.getDataSource());
 
-	    String sql =
-	            "SELECT permission_id, " +
-	            "       user_id, " +
-	            "       module_name, " +
-	            "       permission_type, " +
-	            "       contract_id, " +
-	            "       can_create, " +
-	            "       can_inspect, " +
-	            "       can_verify, " +
-	            "       can_validate, " +
-	            "       validate_type, " +
-	            "       can_view " +
-	            "FROM user_permissions " +
-	            "WHERE user_id = :user_id " +
-	            "AND module_name = 'RFI'";
+		String sql = "SELECT permission_id, " + "       user_id, " + "       module_name, " + "       permission_type, "
+				+ "       contract_id, " + "       can_create, " + "       can_inspect, " + "       can_verify, "
+				+ "       can_validate, " + "       validate_type, " + "       can_view " + "FROM user_permissions "
+				+ "WHERE user_id = :user_id " + "AND module_name = 'RFI'";
 
-	    MapSqlParameterSource params = new MapSqlParameterSource();
-	    params.addValue("user_id", user_id);
+		MapSqlParameterSource params = new MapSqlParameterSource();
+		params.addValue("user_id", user_id);
 
-	    return template.query(
-	            sql,
-	            params,
-	            new BeanPropertyRowMapper<>(RfiPermissionDTO.class)
-	    );
+		return template.query(sql, params, new BeanPropertyRowMapper<>(RfiPermissionDTO.class));
 	}
-	
-	
-	
-	
+
 	@Override
-	public List<StructureContractsDTO> getStructurePermissionContracts()
-	        throws Exception {
+	public List<StructureContractsDTO> getStructurePermissionContracts() throws Exception {
 
-	    String sql = """
-	        SELECT DISTINCT
-	            c.contract_id AS contract_id,
-	            c.contract_short_name AS contract_short_name
-	        FROM contract c
-	        INNER JOIN p6_activities p
-	            ON p.contract_id_fk = c.contract_id
-	        INNER JOIN structure s
-	            ON s.structure_id = p.structure_id_fk
-	        WHERE s.structure_id IS NOT NULL
-	        ORDER BY c.contract_short_name
-	        """;
+		String sql = """
+				SELECT DISTINCT
+				    c.contract_id AS contract_id,
+				    c.contract_short_name AS contract_short_name
+				FROM contract c
+				INNER JOIN p6_activities p
+				    ON p.contract_id_fk = c.contract_id
+				INNER JOIN structure s
+				    ON s.structure_id = p.structure_id_fk
+				WHERE s.structure_id IS NOT NULL
+				ORDER BY c.contract_short_name
+				""";
 
-	    return jdbcTemplate.query(sql, (rs, rowNum) ->
-	        StructureContractsDTO.builder()
-	            .contractId(rs.getString("contract_id"))
-	            .contractShortName(rs.getString("contract_short_name"))
-	            .build()
-	    );
+		return jdbcTemplate.query(sql,
+				(rs, rowNum) -> StructureContractsDTO.builder().contractId(rs.getString("contract_id"))
+						.contractShortName(rs.getString("contract_short_name")).build());
 	}
-	
+
 	@Override
-	public List<StructureTypesDTO> getStructureTypesByContractId(
-	        String contractId) throws Exception {
+	public List<StructureTypesDTO> getStructureTypesByContractId(String contractId) throws Exception {
 
-	    String sql = """
-	        SELECT DISTINCT
-	            st.structure_type AS structure_type_fk,
-	            st.structure_type AS structure_type
-	        FROM p6_activities p
-	        INNER JOIN structure s
-	            ON s.structure_id = p.structure_id_fk
-	        INNER JOIN structure_type st
-	            ON s.structure_type_fk = st.structure_type
-	        WHERE p.contract_id_fk = ?
-	        ORDER BY st.structure_type
-	        """;
+		String sql = """
+				SELECT DISTINCT
+				    st.structure_type AS structure_type_fk,
+				    st.structure_type AS structure_type
+				FROM p6_activities p
+				INNER JOIN structure s
+				    ON s.structure_id = p.structure_id_fk
+				INNER JOIN structure_type st
+				    ON s.structure_type_fk = st.structure_type
+				WHERE p.contract_id_fk = ?
+				ORDER BY st.structure_type
+				""";
 
-	    return jdbcTemplate.query(sql, (rs, rowNum) ->
-	        StructureTypesDTO.builder()
-	            .structureTypeFk(rs.getString("structure_type_fk"))
-	            .structureType(rs.getString("structure_type"))
-	            .build(),
-	        contractId
-	    );
+		return jdbcTemplate.query(sql,
+				(rs, rowNum) -> StructureTypesDTO.builder().structureTypeFk(rs.getString("structure_type_fk"))
+						.structureType(rs.getString("structure_type")).build(),
+				contractId);
 	}
-	
-	
+
 	@Override
-	public List<StructuresDTO> getStructuresByContractAndType(
-	        StructureFilterDTO filterDTO) throws Exception {
+	public List<StructuresDTO> getStructuresByContractAndType(StructureFilterDTO filterDTO) throws Exception {
 
-	    List<String> structureTypes = filterDTO.getStructureTypeFks();
+		List<String> structureTypes = filterDTO.getStructureTypeFks();
 
-	    if (structureTypes == null || structureTypes.isEmpty()) {
-	        return Collections.emptyList();
-	    }
+		if (structureTypes == null || structureTypes.isEmpty()) {
+			return Collections.emptyList();
+		}
 
-	    StringBuilder sql = new StringBuilder();
+		StringBuilder sql = new StringBuilder();
 
-	    sql.append("""
-	        SELECT DISTINCT
-	            s.structure_id AS structure_id_fk,
-	            s.structure AS structure
-	        FROM p6_activities p
-	        INNER JOIN structure s
-	            ON s.structure_id = p.structure_id_fk
-	        WHERE p.contract_id_fk = ?
-	          AND s.structure_type_fk IN (
-	        """);
+		sql.append("""
+				SELECT DISTINCT
+				    s.structure_id AS structure_id_fk,
+				    s.structure AS structure
+				FROM p6_activities p
+				INNER JOIN structure s
+				    ON s.structure_id = p.structure_id_fk
+				WHERE p.contract_id_fk = ?
+				  AND s.structure_type_fk IN (
+				""");
 
-	    // Generate placeholders (?, ?, ?) dynamically
-	    String placeholders = String.join(
-	        ",",
-	        Collections.nCopies(structureTypes.size(), "?")
-	    );
+		// Generate placeholders (?, ?, ?) dynamically
+		String placeholders = String.join(",", Collections.nCopies(structureTypes.size(), "?"));
 
-	    sql.append(placeholders).append(")");
-	    sql.append(" ORDER BY s.structure");
+		sql.append(placeholders).append(")");
+		sql.append(" ORDER BY s.structure");
 
-	    // Prepare parameters
-	    List<Object> params = new ArrayList<>();
-	    params.add(filterDTO.getContractId());
-	    params.addAll(structureTypes);
+		// Prepare parameters
+		List<Object> params = new ArrayList<>();
+		params.add(filterDTO.getContractId());
+		params.addAll(structureTypes);
 
-	    return jdbcTemplate.query(
-	        sql.toString(),
-	        params.toArray(),
-	        (rs, rowNum) -> StructuresDTO.builder()
-	            .structureIdFk(rs.getInt("structure_id_fk"))
-	            .structure(rs.getString("structure"))
-	            .build()
-	    );
+		return jdbcTemplate.query(sql.toString(), params.toArray(), (rs, rowNum) -> StructuresDTO.builder()
+				.structureIdFk(rs.getInt("structure_id_fk")).structure(rs.getString("structure")).build());
 	}
 
-	
-	
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public void saveUserReportPermissions(String userId, String userType, String userRole, String[] reportIds)
+			throws Exception {
+
+		if (userId == null || userId.trim().isEmpty()) {
+			throw new IllegalArgumentException("User ID is required");
+		}
+
+		// CAO gets all reports automatically.
+		// Do not store individual selections for CAO.
+		if ("CAO".equalsIgnoreCase(userType)) {
+			jdbcTemplate.update("DELETE FROM form_access WHERE access_type = 'user' AND access_value = ?", userId);
+			return;
+		}
+
+		// Only these roles should receive individually selected report access.
+		boolean eligible = "Super User".equalsIgnoreCase(userRole) || "Data Admin".equalsIgnoreCase(userRole)
+				|| "Contractor".equalsIgnoreCase(userRole) || "Engineer".equalsIgnoreCase(userRole);
+
+		if (!eligible) {
+			jdbcTemplate.update("DELETE FROM form_access WHERE access_type = 'user' AND access_value = ?", userId);
+			return;
+		}
+
+		// Remove this user's previous individual report selections only.
+		jdbcTemplate.update("DELETE FROM form_access WHERE access_type = 'user' AND access_value = ?", userId);
+
+		if (reportIds == null || reportIds.length == 0) {
+			return;
+		}
+
+		String insertSql = """
+				INSERT INTO form_access (form_id_fk, access_type, access_value)
+				SELECT f.form_id, 'user', ?
+				FROM form f
+				WHERE f.form_id = ?
+				  AND f.url_type = 'Reports'
+				  AND f.parent_form_id_sr_fk IS NOT NULL
+				""";
+
+		for (String reportId : reportIds) {
+			if (reportId == null || reportId.trim().isEmpty()) {
+				continue;
+			}
+
+			jdbcTemplate.update(insertSql, userId, reportId.trim());
+		}
+	}
+
+	@Override
+	public List<String> getUserReportPermissions(String userId) throws Exception {
+
+		String sql = """
+				SELECT form_id_fk
+				FROM form_access
+				WHERE access_type = 'user'
+				  AND access_value = ?
+				ORDER BY form_id_fk
+				""";
+
+		return jdbcTemplate.queryForList(sql, String.class, userId);
+	}
+
+	@Override
+	public List<Report> getAvailableReportsForUserForm() throws Exception {
+
+		String sql = """
+				SELECT
+				    form_id,
+				    form_name,
+				    module_name_fk,
+				    parent_form_id_sr_fk
+				FROM form
+				WHERE url_type = 'Reports'
+				  AND parent_form_id_sr_fk IS NOT NULL
+				ORDER BY module_name_fk, form_name
+				""";
+
+		return jdbcTemplate.query(sql, new BeanPropertyRowMapper<>(Report.class));
+	}
 
 }

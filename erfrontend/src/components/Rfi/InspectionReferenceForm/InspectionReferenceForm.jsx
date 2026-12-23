@@ -17,6 +17,7 @@ const InspectionReferenceForm = () => {
 	const [editingId, setEditingId] = useState(null); // track which row is being edited
 	const [editDescription, setEditDescription] = useState(""); // for editing description
 	const [editingEnclosureId, setEditingEnclosureId] = useState(null);
+	const [editingEnclosureIds, setEditingEnclosureIds] = useState([]); // Table 1: every row currently in edit mode (multiple allowed)
 	const [editInputs, setEditInputs] = useState({});
 	const [firstPageIndex, setFirstPageIndex] = useState(0);
 	const [firstSearchInput, setFirstSearchInput] = useState("");
@@ -82,7 +83,7 @@ const InspectionReferenceForm = () => {
 
 
 
-	const newRowRef = useRef(null);
+	const focusedRowIdRef = useRef(null); // row whose name input should (re)take focus after a re-render
 	
 	
 	
@@ -576,16 +577,22 @@ const InspectionReferenceForm = () => {
 		[openEnclosers]
 	);
 
-	const EditableCell = React.memo(({ value, onChange, inputRef }) => {
+	const EditableCell = React.memo(({ value, onChange, shouldFocus }) => {
+		const localRef = useRef(null);
+
 		useEffect(() => {
-			if (inputRef && inputRef.current) {
-				inputRef.current.focus();
+			if (shouldFocus && localRef.current) {
+				const el = localRef.current;
+				el.focus();
+				const len = el.value.length;
+				try { el.setSelectionRange(len, len); } catch (e) { /* ignore */ }
 			}
-		}, [inputRef]);
+			// eslint-disable-next-line react-hooks/exhaustive-deps
+		}, []);
 
 		return (
 			<input
-				ref={inputRef}
+				ref={localRef}
 				type="text"
 				value={value}
 				onChange={onChange}
@@ -596,7 +603,8 @@ const InspectionReferenceForm = () => {
 	});
 
 	const handleEditClick = (row) => {
-		setEditingEnclosureId(row.id);
+		focusedRowIdRef.current = row.id;
+		setEditingEnclosureIds(prev => (prev.includes(row.id) ? prev : [...prev, row.id]));
 		setEditInputs(prev => ({
 			...prev,
 			[row.id]: row.encloserName // prefill input
@@ -605,6 +613,7 @@ const InspectionReferenceForm = () => {
 
 	const handleInputChange = React.useCallback((id, e) => {
 		const { value } = e.target;
+		focusedRowIdRef.current = id;
 		setEditInputs(inputs => ({ ...inputs, [id]: value }));
 	}, []);
 
@@ -615,7 +624,7 @@ const InspectionReferenceForm = () => {
 		    accessor: "rfiCategory",
 		    Cell: ({ row }) => {
 		        const id = row.original.id;
-		        const isEditing = id === editingEnclosureId;
+		        const isEditing = editingEnclosureIds.includes(id);
 
 		        return isEditing ? (
 		            <select
@@ -650,12 +659,12 @@ const InspectionReferenceForm = () => {
 			accessor: "enclosure_name",
 			Cell: ({ row }) => {
 				const id = row.original.id;
-				const isEditing = id === editingEnclosureId;
+				const isEditing = editingEnclosureIds.includes(id);
 				return isEditing ? (
 					<EditableCell
 						value={editInputs[id] ?? ""}
 						onChange={(e) => handleInputChange(id, e)}
-						inputRef={newRowRef}
+						shouldFocus={focusedRowIdRef.current === id}
 					/>
 				) : (
 					row.original.encloserName || ""
@@ -667,7 +676,7 @@ const InspectionReferenceForm = () => {
 			accessor: "action", // matches backend field
 			Cell: ({ row }) => {
 				const id = row.original.id;
-				const isEditing = id === editingEnclosureId;
+				const isEditing = editingEnclosureIds.includes(id);
 
 				return isEditing ? (
 					<select
@@ -700,7 +709,7 @@ const InspectionReferenceForm = () => {
 		        } = row.original;
 
 		        const isEditing =
-		            id === editingEnclosureId;
+		            editingEnclosureIds.includes(id);
 
 		        return isEditing ? (
 		            <div className="irf-edit-inline">
@@ -751,7 +760,7 @@ const InspectionReferenceForm = () => {
 		        );
 		    }
 		}
-	], [editingEnclosureId, editInputs, handleInputChange]);
+	], [editingEnclosureIds, editInputs, handleInputChange]);
 
 	const firstTableInstance = useTable(
 		{
@@ -879,7 +888,8 @@ const InspectionReferenceForm = () => {
 			isNew: true,
 		};
 		setOpenEnclosers(prev => [...prev, newRow]);
-		setEditingEnclosureId(newId);
+		focusedRowIdRef.current = newId;
+		setEditingEnclosureIds(prev => [...prev, newId]); // keep previous unsaved rows in edit mode
 		setEditInputs(inputs => ({ ...inputs, [newId]: "" }));
 		setRowJustAdded(true); // mark that we just added a row
 	};
@@ -992,8 +1002,8 @@ const InspectionReferenceForm = () => {
 	            );
 	        }
 
-	        // Clear editing state
-	        setEditingEnclosureId(null);
+	        // Clear editing state for THIS row only
+	        setEditingEnclosureIds((prev) => prev.filter((x) => x !== id));
 
 	        setEditInputs((inputs) => {
 	            const copy = { ...inputs };
@@ -1013,10 +1023,12 @@ const InspectionReferenceForm = () => {
 	// Handler: Cancel row editing
 
 	const cancelEditingNewRow = (id) => {
-		setEditingEnclosureId(null);
+		setEditingEnclosureIds(prev => prev.filter(x => x !== id));
 		setEditInputs(inputs => {
 			const copy = { ...inputs };
 			delete copy[id];
+			delete copy[`${id}_action`];
+			delete copy[`${id}_rfiCategory`];
 			return copy;
 		});
 		const isNewRow = openEnclosers.find(item => item.id === id)?.isNew;
@@ -2989,53 +3001,38 @@ const handleThirdCancelEdit = (sr_no) => {
 		        if (isEditing || isNew) {
 
 		            return (
-		                <Select
-		                    isMulti
+						<Select
+						    isMulti
+						    isDisabled={!rfiCategory}
+						    options={categoryOptions}
+						    value={selectedOptions}
+						    onChange={(selectedValues) => {
+						        const newEnclosureIds = selectedValues
+						            ? selectedValues.map((option) => Number(option.value))
+						            : [];
 
-		                    isDisabled={
-		                        !rfiCategory
-		                    }
-
-		                    options={
-		                        categoryOptions
-		                    }
-
-		                    value={
-		                        selectedOptions
-		                    }
-
-		                    onChange={(
-		                        selectedValues
-		                    ) => {
-
-		                        const newEnclosureIds =
-		                            selectedValues
-		                                ? selectedValues.map(
-		                                      (option) =>
-		                                          Number(
-		                                              option.value
-		                                          )
-		                                  )
-		                                : [];
-
-
-		                        handleThirdInputChange(
-		                            sr_no,
-		                            "enclosures",
-		                            newEnclosureIds
-		                        );
-		                    }}
-
-		                    placeholder={
-		                        rfiCategory
-		                            ? "Select Enclosures"
-		                            : "Select RFI Category first"
-		                    }
-
-		                    className="react-select-container"
-
-		                    classNamePrefix="react-select"
-		                />
+						        handleThirdInputChange(
+						            sr_no,
+						            "enclosures",
+						            newEnclosureIds
+						        );
+						    }}
+						    placeholder={
+						        rfiCategory
+						            ? "Select Enclosures"
+						            : "Select RFI Category first"
+						    }
+						    className="react-select-container"
+						    classNamePrefix="react-select"
+						    menuPortalTarget={document.body}
+						    menuPosition="fixed"
+						    styles={{
+						        menuPortal: (base) => ({
+						            ...base,
+						            zIndex: 99999
+						        })
+						    }}
+						/>
 		            );
 		        }
 

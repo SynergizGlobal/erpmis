@@ -255,7 +255,7 @@ function drawingStatus(s) {
 const FRONT_OPTIONS = ['Available', 'Partially Available', 'Not Available', 'N/A']
 const UTILITY_OPTIONS = ['Completed', 'In Progress', 'Pending', 'Not Required']
 const DRAWING_OPTIONS = ['Approved', 'Under Review']
-const EXCEPTION_OPTIONS = ['Drawing Pending', 'Open Issues', 'On Track']
+const EXCEPTION_OPTIONS = ['Drawing Pending', 'Open Issues']
 
 function tone(status) {
   switch (status) {

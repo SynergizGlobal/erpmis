@@ -66,4 +66,23 @@ public interface IIssueRepo {
 
 	boolean readIssueMessage(String message_id) throws Exception;
 
+    // Verification by the Construction Site Office
+    boolean needsVerification(String userId) throws Exception;
+
+    List<String> getIssueVerifiers(String contractId, String creatorUserId) throws Exception;
+
+    boolean isIssueVerifier(String issueId, String userId) throws Exception;
+
+    boolean verifyIssue(Issue obj) throws Exception;
+
+    // New workflow: who closes, who assigns while raising, and the contract's Assign / Escalate list
+    boolean isDyCeOffice(String issueId, String userId) throws Exception;
+
+    boolean isSiteOfficeUser(String userId) throws Exception;
+
+    List<Issue> getIssueHierarchyUsers(String contractId) throws Exception;
+
+    boolean isInIssueHierarchy(String contractId, String userId) throws Exception;
+
+
 }

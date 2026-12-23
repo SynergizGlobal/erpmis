@@ -99,6 +99,7 @@ export default function Works() {
           <GanttBarChart
             excelData={dbData}   
             onSegmentClick={handleSegmentClick}
+            disableClick
           />
         )}
       </Dashboard>

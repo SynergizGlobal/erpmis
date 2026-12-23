@@ -442,6 +442,16 @@ export default function QualitySafetyRFI() {
 	        });
 	}, []);
 	
+	
+
+	const [rfiStatus, setRfiStatus] = useState("");
+
+	const [canCreateWork, setCanCreateWork] = useState(false);
+
+	const [reopeningRfi, setReopeningRfi] = useState(false);
+	
+	
+	
     useEffect(() => {
         if (!editingRfiId) return;
 
@@ -451,6 +461,9 @@ export default function QualitySafetyRFI() {
                 if (!rfi) return;
 
 				setRfiIdentifier(rfi.rfi_Id ?? rfi.rfi_id ?? rfi.rfiId ?? "");
+				
+				// Get RFI status
+				setRfiStatus(rfi.status || "");
 
                 const enclosureIds = rfi.enclosuresList
                     ?? (rfi.enclosures ? rfi.enclosures.split(",") : []);
@@ -469,11 +482,7 @@ export default function QualitySafetyRFI() {
                     dateOfInspection: rfi.dateOfInspection ?? "",
                     description: rfi.description ?? "",
                 }));
-                // Which of Quality/Safety was picked is stored in
-                // rfi.rfiDescription itself (comma-joined, same mechanism
-                // Work RFI uses for its real descriptions) -- not in
-                // rfiCategory, which is always QUALITY_OR_SAFETY for every
-                // row saved through this page.
+
                 const rfiDescriptionIds = rfi.rfiDescriptionList
                     ?? (rfi.rfiDescription ? rfi.rfiDescription.split(",") : []);
                 setSelectedRfiDescriptions(rfiDescriptionIds);
@@ -484,7 +493,76 @@ export default function QualitySafetyRFI() {
                 alert("Could not load this RFI for editing.");
             });
     }, [editingRfiId]);
+	
+	
+	
+	
+	const checkWorkCreatePermission = async () => {
+	    try {
+	        const response = await api.get(
+	            `${API_BASE_URL}/rfi/api/can-create`,
+	            {
+	                params: {
+	                    rfiCategory: "QUALITY_OR_SAFETY"
+	                },
+	                withCredentials: true
+	            }
+	        );
 
+	        setCanCreateWork(response.data?.canCreate === true);
+
+	    } catch (error) {
+	        setCanCreateWork(false);
+	        console.error("QUALITY OR SAFETY RFI create permission check failed:", error);
+	    }
+	};
+
+	useEffect(() => {
+		if (!isViewMode) return;
+	    checkWorkCreatePermission();
+	}, [API_BASE_URL]);
+
+	
+	const handleReopenRfi = async (rfiId) => {
+	    if (!rfiId) {
+	        alert("RFI ID is missing.");
+	        return;
+	    }
+
+	    if (!window.confirm(
+	        "Are you sure you want to reopen this QUALITY OR SAFETY RFI and send it for DY_CE validation?"
+	    )) {
+	        return;
+	    }
+
+	    try {
+	        setReopeningRfi(true);
+
+	        const response = await api.post(
+	            `${API_BASE_URL}/rfi/reopen/${rfiId}`,
+	            {},
+	            {
+	                withCredentials: true
+	            }
+	        );
+
+	        alert(response.data || "QUALITY OR SAFETY RFI reopened successfully.");
+
+	        navigate("/rfi/quality-safety-list");
+
+	    } catch (error) {
+	        console.error("QUALITY OR SAFETY RFI reopen failed:", error);
+
+	        alert(
+	            error.response?.data ||
+	            "Failed to reopen QUALITY OR SAFETY RFI."
+	        );
+	    } finally {
+	        setReopeningRfi(false);
+	    }
+	};
+	
+	
     const handleRfiDescriptionToggle = (idStr) => {
         // Quality/Safety are mutually exclusive -- selecting one replaces
         // any previous selection instead of adding to it.
@@ -559,11 +637,24 @@ export default function QualitySafetyRFI() {
                 alert("Please select Contractor's Representative.");
                 return;
             }
-            if (isRescheduleAction &&
-                (!form.typeOfRfi || !form.dateOfInspection || !form.timeOfInspection)) {
-                alert("For Reschedule, select Type of RFI, Date of Inspection and Time of Inspection.");
-                return;
-            }
+			if (isRescheduleAction) {
+
+			    if (!form.typeOfRfi || !form.dateOfInspection || !form.timeOfInspection) {
+			        alert("For Reschedule, select Type of RFI, Date of Inspection and Time of Inspection.");
+			        return;
+			    }
+
+			    const today = new Date();
+			    today.setHours(0, 0, 0, 0);
+
+			    const selectedDate = new Date(form.dateOfInspection);
+			    selectedDate.setHours(0, 0, 0, 0);
+
+			    if (selectedDate < today) {
+			        alert("Date of Inspection cannot be earlier than today.");
+			        return;
+			    }
+			}
         } else {
             if (!form.project || !form.contract) {
             alert("Please select Project and Contract");
@@ -603,33 +694,43 @@ export default function QualitySafetyRFI() {
         };
 
         setSaving(true);
-        try {
-            const res = await fetch(
-                isEditMode
-                    ? `${API_BASE_URL}/rfi/api/qualityRfi/${editingRfiId}`
-                    : `${API_BASE_URL}/rfi/api/qualityRfi/create`,
-                {
-                    method: isEditMode ? "PUT" : "POST",
-                    headers: { "Content-Type": "application/json" },
-                    credentials: "include",
-                    body: JSON.stringify(payload),
-                }
-            );
-            if (!res.ok) {
-                const serverMessage = await res.text().catch(() => "");
-                throw new Error(serverMessage || `Request failed with status ${res.status}`);
-            }
-            alert(
-                `${pickedLabel === "safety" ? "Safety" : "Quality"} RFI ${isEditMode ? "updated" : "created"} successfully.`
-            );
-            if (!isEditMode) {
-                resetForm();
-            }
-            navigate(-1);
-        } catch (err) {
-            console.error(err);
-            alert(`Server error: ${err.message}`);
-        } finally {
+		try {
+		    const response = isEditMode
+		        ? await api.put(
+		            `${API_BASE_URL}/rfi/api/qualityRfi/${editingRfiId}`,
+		            payload,
+		            { withCredentials: true }
+		        )
+		        : await api.post(
+		            `${API_BASE_URL}/rfi/api/qualityRfi/create`,
+		            payload,
+		            { withCredentials: true }
+		        );
+
+		    const savedRfiId = response.data?.rfi_Id ?? response.data?.id;
+
+		    alert(
+		        savedRfiId
+		            ? `${pickedLabel === "safety" ? "Safety" : "Quality"} RFI ${savedRfiId} ${isEditMode ? "updated" : "created"} successfully.`
+		            : `${pickedLabel === "safety" ? "Safety" : "Quality"} RFI ${isEditMode ? "updated" : "created"} successfully.`
+		    );
+
+		    if (!isEditMode) {
+		        resetForm();
+		    }
+
+		    navigate(-1);
+
+		} catch (error) {
+		    console.error("Quality/Safety RFI save error:", error);
+
+		    alert(
+		        error.response?.data?.message ||
+		        error.response?.data ||
+		        error.message ||
+		        "Failed to save RFI. Please try again."
+		    );
+		} finally {
             setSaving(false);
         }
     };
@@ -771,20 +872,36 @@ export default function QualitySafetyRFI() {
 
                 {/* ── Action / Type of RFI / Contractor Representative -- matching Work RFI exactly ── */}
 
-                    <div className="form-field">
-                        <label>Action <span className={styles.required}>*</span></label>
-						<select
-						    className="form-control"
-						    value={form.action}
-						    onChange={e => handleChange("action", e.target.value)}
-						    disabled={!isEditMode}
-						>
-						{!isEditMode && <option value="Create">Create</option>}
-						<option value="Reschedule">Reschedule</option>
-						<option value="Update">Update</option>
-						<option value="Reassign">Reassign</option>
-						</select>
-                    </div>
+				<div className="form-field">
+				    <label>Action <span className={styles.required}>*</span></label>
+
+				    <select
+				        className="form-control"
+				        value={form.action}
+				        onChange={e => handleChange("action", e.target.value)}
+				        disabled={!isEditMode}
+				    >
+				        {!isEditMode && (
+				            <option value="Create">Create</option>
+				        )}
+
+						{isEditMode && rfiStatus === "CANCELLED" && (
+							<>
+							<option value="">Select...</option>
+						    <option value="Reschedule">Reschedule</option>
+							</>
+						)}
+
+				        {isEditMode && rfiStatus !== "CANCELLED" && (
+				            <>
+							    <option value="">Select...</option>
+				                <option value="Update">Update</option>
+				                <option value="Reassign">Reassign</option>
+								<option value="Reschedule">Reschedule</option>
+				            </>
+				        )}
+				    </select>
+				</div>
 
                     <div className="form-field">
                         <label>Type of RFI</label>
@@ -904,6 +1021,7 @@ export default function QualitySafetyRFI() {
                     >
                         {isViewMode ? "Close" : "Cancel"}
                     </button>
+					
                 </div>
             </div>
         </div>

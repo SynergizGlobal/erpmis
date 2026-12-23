@@ -52,4 +52,8 @@ public interface RfiLogDTO {
     String getNameOfRepresentative();
 
     String getTxnId();
+    
+    Boolean getIsRfiReOpened();
+    
+    String getIsRfiRequired();
 }

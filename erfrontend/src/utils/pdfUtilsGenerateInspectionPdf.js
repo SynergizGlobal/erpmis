@@ -536,6 +536,9 @@ export async function generateInspectionPdfRfiNo(
     const rfiCategory =
         rfiData?.rfiCategory || "";
 
+    const isWorkRfi =
+        String(rfiCategory).trim().toUpperCase() === "WORK";
+
     const contract =
         rfiData?.contract || "";
 
@@ -776,7 +779,7 @@ export async function generateInspectionPdfRfiNo(
         .setFontSize(16);
 
     doc.text(
-        "Eastern Railway",
+        "South Western Railway",
         320,
         55,
         {
@@ -1023,7 +1026,7 @@ export async function generateInspectionPdfRfiNo(
 	);
 
 	doc.text(
-	    "Engineer :- Eastern Railway",
+	    "Engineer :- South Western Railway",
 	    boxX + 10,
 	    engineerY + 14,
 	    {
@@ -1107,6 +1110,69 @@ export async function generateInspectionPdfRfiNo(
 	);
 
 
+	const authorityEngineerY =
+	    contractorY + contractorHeight;
+
+	const authorityEngineerHeight = 20;
+
+	const authorityEngineerText =
+	    `Authority Engineer :- ${rfiData?.authorityEngineer || ""}`;
+
+	doc.setFillColor(
+	    255,
+	    255,
+	    255
+	);
+
+	doc.rect(
+	    boxX,
+	    authorityEngineerY,
+	    boxWidth,
+	    authorityEngineerHeight,
+	    "F"
+	);
+
+	doc.setFont(
+	    "helvetica",
+	    "normal"
+	);
+
+	doc.setTextColor(
+	    0,
+	    0,
+	    0
+	);
+
+	let authorityEngineerFont = 11;
+
+	while (authorityEngineerFont > 7) {
+
+	    doc.setFontSize(
+	        authorityEngineerFont
+	    );
+
+	    if (
+	        doc.getTextWidth(
+	            authorityEngineerText
+	        ) <= boxWidth - 20
+	    ) {
+	        break;
+	    }
+
+	    authorityEngineerFont--;
+	}
+
+	doc.setFontSize(
+	    authorityEngineerFont
+	);
+
+	doc.text(
+	    authorityEngineerText,
+	    boxX + 10,
+	    authorityEngineerY + 14
+	);
+
+
 	// ==========================================
 	// RESET FILL COLOUR
 	// ==========================================
@@ -1130,7 +1196,7 @@ export async function generateInspectionPdfRfiNo(
 	doc.text(
 	    "Part - I :",
 	    40,
-	    185
+	    205
 	);
 
 
@@ -1167,7 +1233,7 @@ export async function generateInspectionPdfRfiNo(
 	doc.text(
 	    rfiNoLines,
 	    300,
-	    185,
+	    205,
 	    {
 	        maxWidth: rfiNoMaxWidth,
 	        lineHeightFactor: 1.2
@@ -1185,52 +1251,52 @@ export async function generateInspectionPdfRfiNo(
     doc.text(
         "Name of Contractor's Representative :",
         40,
-        205
+        225
     );
 
 	doc.text(
 	    contractorRep || "NA",
 	    212,
-	    205
+	    225
 	);
 
 
     doc.text(
         "Contractor Submitted On:",
         350,
-        205
+        225
     );
 
     doc.text(
         conSubOn,
         465,
-        205
+        225
     );
 
 
     doc.text(
         "RFI Raised On:",
         40,
-        225
+        245
     );
 
     doc.text(
         formattedRaisedOn,
         130,
-        225
+        245
     );
 
 
     doc.text(
         "Engineer Submitted On:",
         350,
-        225
+        245
     );
 
     doc.text(
         enggSubOn,
         465,
-        225
+        245
     );
 
 
@@ -1278,13 +1344,25 @@ export async function generateInspectionPdfRfiNo(
                 normalizedStructureType
             );
 
+        const isTunnelOrTrackWork =
+            [
+                "tunnel",
+                "trackwork"
+            ].includes(
+                normalizedStructureType
+            );
+
 
         inspectionDetailsLabel =
             isEarthworkOrBlanketing
 
                 ? "Structure Type/Structure/Component/Element/Chainage From/Chainage To/Layer/Rfi-Description :"
 
-                : "Structure Type/Structure/Component/Element/Activity/Rfi-Description :";
+                : isTunnelOrTrackWork
+
+                    ? "Structure Type/Structure/Component/Element/Chainage From/Chainage To/Rfi-Description :"
+
+                    : "Structure Type/Structure/Component/Element/Activity/Rfi-Description :";
 
     }
 
@@ -1319,7 +1397,7 @@ export async function generateInspectionPdfRfiNo(
     doc.text(
         inspectionDetailsLabel,
         40,
-        245
+        265
     );
 
 
@@ -1370,13 +1448,25 @@ export async function generateInspectionPdfRfiNo(
                 normalizedStructureType
             );
 
+        const isTunnelOrTrackWork =
+            [
+                "tunnel",
+                "trackwork"
+            ].includes(
+                normalizedStructureType
+            );
+
 
         inspectionDetailsText =
             isEarthworkOrBlanketing
 
                 ? `${structureType}/${Structure}/${Component}/${Element}/${chainageFrom}/${chainageTo}/${layer}/${rfiSelectedDescription}`
 
-                : `${structureType}/${Structure}/${Component}/${Element}/${activity}/${rfiSelectedDescription}`;
+                : isTunnelOrTrackWork
+
+                    ? `${structureType}/${Structure}/${Component}/${Element}/${chainageFrom}/${chainageTo}/${rfiSelectedDescription}`
+
+                    : `${structureType}/${Structure}/${Component}/${Element}/${activity}/${rfiSelectedDescription}`;
 
     }
 
@@ -1411,7 +1501,7 @@ export async function generateInspectionPdfRfiNo(
     doc.text(
         inspectionDetailsText,
         40,
-        260,
+        280,
         {
             maxWidth: 500
         }
@@ -1431,7 +1521,7 @@ export async function generateInspectionPdfRfiNo(
     doc.text(
         "RFI Description:",
         40,
-        317
+        337
     );
 
 
@@ -1443,7 +1533,7 @@ export async function generateInspectionPdfRfiNo(
 
     doc.rect(
         40,
-        328,
+        348,
         510,
         40
     );
@@ -1452,7 +1542,7 @@ export async function generateInspectionPdfRfiNo(
     doc.text(
         rfiDescription,
         45,
-        343,
+        363,
         {
             maxWidth: 500
         }
@@ -1473,7 +1563,7 @@ export async function generateInspectionPdfRfiNo(
     doc.text(
         "Part - II : Engineer's Remarks",
         40,
-        445
+        465
     );
 
 
@@ -1488,25 +1578,25 @@ export async function generateInspectionPdfRfiNo(
     doc.text(
         "Submitted By",
         50,
-        460
+        480
     );
 
     doc.text(
         "Received By",
         350,
-        460
+        480
     );
 
     doc.text(
         "Contractor",
         50,
-        475
+        495
     );
 
     doc.text(
         "Engineer",
         350,
-        475
+        495
     );
 
 
@@ -1514,7 +1604,7 @@ export async function generateInspectionPdfRfiNo(
 
     doc.rect(
         50,
-        490,
+        510,
         12,
         12
     );
@@ -1524,7 +1614,7 @@ export async function generateInspectionPdfRfiNo(
 
     doc.rect(
         350,
-        490,
+        510,
         12,
         12
     );
@@ -1541,16 +1631,16 @@ export async function generateInspectionPdfRfiNo(
 
         doc.line(
             52,
-            496,
+            516,
             55,
-            499
+            519
         );
 
         doc.line(
             55,
-            499,
+            519,
             60,
-            492
+            512
         );
 
         doc.setLineWidth(
@@ -1570,16 +1660,16 @@ export async function generateInspectionPdfRfiNo(
 
         doc.line(
             352,
-            496,
+            516,
             355,
-            499
+            519
         );
 
         doc.line(
             355,
-            499,
+            519,
             360,
-            492
+            512
         );
 
         doc.setLineWidth(
@@ -1592,13 +1682,13 @@ export async function generateInspectionPdfRfiNo(
     doc.text(
         "Approved",
         70,
-        500
+        520
     );
 
     doc.text(
         "Not Approved",
         370,
-        500
+        520
     );
 
 
@@ -1616,7 +1706,7 @@ export async function generateInspectionPdfRfiNo(
     doc.text(
         "Remarks:",
         40,
-        530
+        550
     );
 
 
@@ -1629,7 +1719,7 @@ export async function generateInspectionPdfRfiNo(
 
 
     const remarksY =
-        550;
+        570;
 
 
     const remarkText =
@@ -2020,7 +2110,9 @@ export async function generateInspectionPdfRfiNo(
 
                 head: [
                     [
-						"Activity",
+                        ...(isWorkRfi
+                            ? ["Component", "Element", "Activity"]
+                            : []),
                         "Type of Measurement",
                         "Units",
                         "L",
@@ -2035,7 +2127,14 @@ export async function generateInspectionPdfRfiNo(
                 body:
                     measurements.map(
                         (m) => [
-							m?.activityName || "",
+
+                            ...(isWorkRfi
+                                ? [
+                                    m?.component || "",
+                                    m?.element || "",
+                                    m?.activityName || ""
+                                ]
+                                : []),
 
                             m?.type ||
                                 "",

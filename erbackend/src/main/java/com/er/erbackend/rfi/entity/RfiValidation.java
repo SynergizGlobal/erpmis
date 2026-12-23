@@ -1,10 +1,14 @@
 package com.er.erbackend.rfi.entity;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.er.erbackend.rfi.constants.EnumValidation;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -14,6 +18,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -56,6 +61,10 @@ public class RfiValidation {
 	private EnumValidation validationAuthority;
 	
 	
+	@Column(name = "sent_by_user_id", length = 100)
+	private String sentByUserId;
+	
+	
 	@Column(name = "sent_to_user_id", length = 100)
 	private String sentToUserId;
 
@@ -78,4 +87,16 @@ public class RfiValidation {
 	
 	@Column(name = "validated_on", columnDefinition = "TIMESTAMP")
 	private LocalDateTime validatedOn;
+	
+	@OneToMany(mappedBy = "rfiValidation",
+	           cascade = CascadeType.ALL,
+	           orphanRemoval = true)
+	@JsonManagedReference
+	private List<ValidationSiteImages> validationSiteImages = new ArrayList<>();
+
+	@OneToMany(mappedBy = "rfiValidation",
+	           cascade = CascadeType.ALL,
+	           orphanRemoval = true)
+	@JsonManagedReference
+	private List<ValidationFileUploads> validationFileUploads = new ArrayList<>();
 }

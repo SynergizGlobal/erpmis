@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -16,6 +17,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,8 +26,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
-import com.er.erbackend.rfi.constants.EnumValidation;
 import com.er.erbackend.rfi.dto.ContractFilterDto;
 import com.er.erbackend.rfi.dto.GetRfiDTO;
 import com.er.erbackend.rfi.dto.ProjectFilterDto;
@@ -121,10 +124,10 @@ public class RfiValidateController {
 
 
 
-	@GetMapping(value ="/getRfiReportDetail/{rfiId}",
+	@GetMapping(value ="/getRfiReportDetail/{rfiId}/{validationId}",
 			produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<RfiDetailsDTO> getRfiPreview(@PathVariable Long rfiId) {
-		RfiDetailsDTO dto = rfiValidationService.getRfiPreview(rfiId);
+	public ResponseEntity<RfiDetailsDTO> getRfiPreview(@PathVariable Long rfiId, @PathVariable Long validationId) {
+		RfiDetailsDTO dto = rfiValidationService.getRfiPreview(rfiId,validationId);
 	    if (dto.getReportDetails() == null) {
 	        return ResponseEntity.noContent().build();
 	    }
@@ -346,6 +349,287 @@ public class RfiValidateController {
 			return ResponseEntity.ok("RFI validated successfully.");
 		}
 	}
+	
+	@PostMapping(
+		    value = "/upload-site-img",
+		    consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+		)
+		public ResponseEntity<?> uploadSiteImages(
+		        @RequestParam("validationId") Long validationId,
+		        @RequestParam("rfiId") Long rfiId,
+		        @RequestParam("files") List<MultipartFile> files,
+		        HttpSession session) {
 
+		    try {
+
+		        Object sessionUserId = session.getAttribute("userId");
+
+		        if (sessionUserId == null
+		                || sessionUserId.toString().isBlank()) {
+
+		            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+		                    Map.of(
+		                            "success", false,
+		                            "message", "Your login session has expired. Please login again."
+		                    )
+		            );
+		        }
+
+		        String userId = sessionUserId.toString();
+
+		        String message = rfiValidationService.uploadSiteImages(
+		                validationId,
+		                rfiId,
+		                files,
+		                userId
+		        );
+
+		        return ResponseEntity.ok(
+		                Map.of(
+		                        "success", true,
+		                        "message", message
+		                )
+		        );
+
+		    } catch (Exception e) {
+
+		        return ResponseEntity.badRequest().body(
+		                Map.of(
+		                        "success", false,
+		                        "message", e.getMessage() != null
+		                                ? e.getMessage()
+		                                : "Failed to upload site images."
+		                )
+		        );
+		    }
+		}
+	
+	
+	
+	@PostMapping(
+		    value = "/upload-file",
+		    consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+		)
+		public ResponseEntity<?> uploadValidationFiles(
+		        @RequestParam("validationId") Long validationId,
+		        @RequestParam("rfiId") Long rfiId,
+		        @RequestParam("files") List<MultipartFile> files,
+		        @RequestParam(value = "description", required = false) String description,
+		        HttpSession session) {
+
+		    try {
+
+		        Object sessionUserId = session.getAttribute("userId");
+
+		        if (sessionUserId == null
+		                || sessionUserId.toString().isBlank()) {
+
+		            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+		                    Map.of(
+		                            "success", false,
+		                            "message", "Your login session has expired. Please login again."
+		                    )
+		            );
+		        }
+
+		        String userId = sessionUserId.toString();
+
+		        String message = rfiValidationService.uploadValidationFiles(
+		                validationId,
+		                rfiId,
+		                files,
+		                description,
+		                userId
+		        );
+
+		        return ResponseEntity.ok(
+		                Map.of(
+		                        "success", true,
+		                        "message", message
+		                )
+		        );
+
+		    } catch (Exception e) {
+
+		        return ResponseEntity.badRequest().body(
+		                Map.of(
+		                        "success", false,
+		                        "message", e.getMessage() != null
+		                                ? e.getMessage()
+		                                : "Failed to upload validation files."
+		                )
+		        );
+		    }
+		}
+	
+	
+	
+	@DeleteMapping("/site-img-delete")
+	public ResponseEntity<?> deleteValidationSiteImage(
+	        @RequestParam("id") Long id,
+	        HttpSession session) {
+
+	    try {
+
+	        Object userId = session.getAttribute("userId");
+
+	        if (userId == null || userId.toString().isBlank()) {
+	            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+	                    Map.of(
+	                            "success", false,
+	                            "message", "Your login session has expired. Please login again."
+	                    )
+	            );
+	        }
+
+	        String message =
+	                rfiValidationService.deleteValidationSiteImage(id);
+
+	        return ResponseEntity.ok(
+	                Map.of(
+	                        "success", true,
+	                        "message", message
+	                )
+	        );
+
+	    } catch (Exception e) {
+
+	        return ResponseEntity.badRequest().body(
+	                Map.of(
+	                        "success", false,
+	                        "message", e.getMessage() != null
+	                                ? e.getMessage()
+	                                : "Failed to delete site image."
+	                )
+	        );
+	    }
+	}
+	
+	
+	@DeleteMapping("/file-delete")
+	public ResponseEntity<?> deleteValidationFile(
+	        @RequestParam("id") Long id,
+	        HttpSession session) {
+
+	    try {
+
+	        Object userId = session.getAttribute("userId");
+
+	        if (userId == null || userId.toString().isBlank()) {
+	            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+	                    Map.of(
+	                            "success", false,
+	                            "message", "Your login session has expired. Please login again."
+	                    )
+	            );
+	        }
+
+	        String message =
+	                rfiValidationService.deleteValidationFile(id);
+
+	        return ResponseEntity.ok(
+	                Map.of(
+	                        "success", true,
+	                        "message", message
+	                )
+	        );
+
+	    } catch (Exception e) {
+
+	        return ResponseEntity.badRequest().body(
+	                Map.of(
+	                        "success", false,
+	                        "message", e.getMessage() != null
+	                                ? e.getMessage()
+	                                : "Failed to delete validation file."
+	                )
+	        );
+	    }
+	}
+	
+
+	
+	@GetMapping("/get-details")
+	public ResponseEntity<?> getValidationDetails(
+	        @RequestParam("validationId") Long validationId,
+	        HttpSession session) {
+
+	    try {
+	        Object userId = session.getAttribute("userId");
+
+	        if (userId == null || userId.toString().isBlank()) {
+	            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+	                    Map.of(
+	                            "success", false,
+	                            "message", "Your login session has expired. Please login again."
+	                    )
+	            );
+	        }
+
+	        Map<String, Object> data =
+	                rfiValidationService.getValidationDetails(validationId);
+
+	        return ResponseEntity.ok(
+	                Map.of(
+	                        "success", true,
+	                        "data", data
+	                )
+	        );
+
+	    } catch (ResponseStatusException e) {
+
+	        return ResponseEntity.status(e.getStatusCode()).body(
+	                Map.of(
+	                        "success", false,
+	                        "message", e.getReason() != null
+	                                ? e.getReason()
+	                                : "Failed to fetch validation details."
+	                )
+	        );
+
+	    } catch (Exception e) {
+
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+	                Map.of(
+	                        "success", false,
+	                        "message", "Failed to fetch validation details."
+	                )
+	        );
+	    }
+	}
+	
+	@GetMapping("/view-site-image")
+	public ResponseEntity<Resource> viewSiteImage(
+	        @RequestParam("id") Long id,
+	        HttpSession session) {
+
+	    validateSession(session);
+
+	    return rfiValidationService.viewValidationSiteImage(id);
+	}
+
+
+	@GetMapping("/view-file")
+	public ResponseEntity<Resource> viewFile(
+	        @RequestParam("id") Long id,
+	        HttpSession session) {
+
+	    validateSession(session);
+
+	    return rfiValidationService.viewValidationFile(id);
+	}
+
+
+	private void validateSession(HttpSession session) {
+
+	    Object userId = session.getAttribute("userId");
+
+	    if (userId == null || userId.toString().isBlank()) {
+	        throw new ResponseStatusException(
+	                HttpStatus.UNAUTHORIZED,
+	                "Your login session has expired. Please login again."
+	        );
+	    }
+	}
 
 }

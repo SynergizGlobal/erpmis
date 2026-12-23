@@ -49,62 +49,107 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	IFormsHistoryDao formsHistoryDao;
 	
 	@Override
-	public List<UtilityShifting> getImpactedContractsListForUtilityShifting(UtilityShifting obj) throws Exception{
-		List<UtilityShifting> objsList = null;
+	public List<UtilityShifting> getImpactedContractsListForUtilityShifting(UtilityShifting obj) throws Exception {
+
 		try {
-			// PostgreSQL: [user] -> "user"
-			String qry ="select distinct a.contract_id_fk,c.hod_user_id_fk,c.contract_name,c.contract_short_name,c.project_id_fk "
-					+ "from p6_activities a "
-					+ "left join contract c on c.contract_id = a.contract_id_fk "
-					+ "left join contract_executive c1 on c1.contract_id_fk = c.contract_id "
-					+ "left join utility_shifting u1 on u1.project_id_fk = c.project_id_fk  "
-					+ "left join utility_shifting_executives us on u1.project_id_fk = us.project_id_fk  "					
-					+ "LEFT JOIN \"user\" u ON c.hod_user_id_fk= u.user_id "
-					+ "where a.contract_id_fk is not null ";
-			
-			int arrSize = 0;			
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				qry = qry + " and c.project_id_fk = ? ";
-				arrSize++;
+			StringBuilder qry = new StringBuilder();
+
+			qry.append("SELECT DISTINCT " + "c.contract_id AS contract_id_fk, " + "c.hod_user_id_fk, "
+					+ "c.contract_name, " + "c.contract_short_name, " + "c.project_id_fk " + "FROM contract c "
+					+ "WHERE c.contract_id IS NOT NULL " + "AND EXISTS ( " + "    SELECT 1 FROM p6_activities a "
+					+ "    WHERE a.contract_id_fk = c.contract_id " + ") ");
+
+			List<Object> params = new ArrayList<>();
+
+			// Project filter
+			if (obj != null && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+
+				qry.append(" AND c.project_id_fk = ? ");
+				params.add(obj.getProject_id_fk());
 			}
-		
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) 
-			{			
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
-					qry = qry + " and c1.department_id_fk = ? and u.department_fk = ? ";
-					arrSize++;
-					arrSize++;
+
+			// Apply access restrictions for non-IT Admin users
+			if (obj != null && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
+
+				// Department restriction
+				if (!StringUtils.isEmpty(obj.getDepartment_fk())) {
+
+					qry.append(" AND EXISTS ( " + "   SELECT 1 " + "   FROM contract_executive c1 "
+							+ "   JOIN \"user\" u " + "     ON u.user_id = c.hod_user_id_fk "
+							+ "   WHERE c1.contract_id_fk = c.contract_id " + "     AND c1.department_id_fk = ? "
+							+ "     AND u.department_fk = ? " + " ) ");
+
+					params.add(obj.getDepartment_fk());
+					params.add(obj.getDepartment_fk());
 				}
-				qry = qry + " and us.executive_user_id_fk = ? ";
-				arrSize++;				
-			}			
-			qry = qry + " order by a.contract_id_fk asc";
-			
-			Object[] pValues = new Object[arrSize];
-			
-			int i = 0;			
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				pValues[i++] = obj.getProject_id_fk();
+
+				// Executive user restriction
+				qry.append(" AND EXISTS ( " + "   SELECT 1 " + "   FROM utility_shifting_executives us "
+						+ "   WHERE us.project_id_fk = c.project_id_fk " + "     AND us.executive_user_id_fk = ? "
+						+ " ) ");
+
+				params.add(obj.getUser_id());
 			}
-				
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) 
-			{			
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
-					pValues[i++] = obj.getDepartment_fk();
-					pValues[i++] = obj.getDepartment_fk();
-				
-				}
-				pValues[i++] = obj.getUser_id();
-			}			
-				
-			objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
-				
-		}catch(Exception e){ 
-			throw new Exception(e);
+
+			qry.append(" ORDER BY c.contract_id ASC ");
+
+			return jdbcTemplate.query(qry.toString(), params.toArray(),
+					new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
+
+		} catch (Exception e) {
+			logger.error("Error loading impacted contracts for Utility Report", e);
+			throw new Exception("Unable to load impacted contracts", e);
 		}
-		return objsList;
 	}
+	
 	@Override
+	public List<UtilityShifting> getProjectListFilter(UtilityShifting obj) throws Exception  {
+	    List<UtilityShifting> objsList = null;
+	    try {
+	        String qry = "SELECT DISTINCT i.project_id_fk, p.project_name "
+	                + "FROM utility_shifting i "
+	                + "LEFT JOIN contract c ON i.impacted_contract_id_fk = c.contract_id "
+	                + "LEFT JOIN utility_shifting_executives us ON i.project_id_fk = us.project_id_fk "
+	                + "LEFT JOIN project p ON i.project_id_fk = p.project_id "
+	                + "WHERE i.project_id_fk IS NOT NULL AND i.project_id_fk <> '' ";
+
+	        List<Object> params = new ArrayList<>();
+
+	        if (!StringUtils.isEmpty(obj.getLocation_name())) {
+	            qry += " AND i.location_name = ? ";
+	            params.add(obj.getLocation_name());
+	        }
+	        if (!StringUtils.isEmpty(obj.getUtility_category_fk())) {
+	            qry += " AND i.utility_category_fk = ? ";
+	            params.add(obj.getUtility_category_fk());
+	        }
+	        if (!StringUtils.isEmpty(obj.getUtility_type_fk())) {
+	            qry += " AND i.utility_type_fk = ? ";
+	            params.add(obj.getUtility_type_fk());
+	        }
+	        if (!StringUtils.isEmpty(obj.getShifting_status_fk())) {
+	            qry += " AND i.shifting_status_fk = ? ";
+	            params.add(obj.getShifting_status_fk());
+	        }
+	        if (!StringUtils.isEmpty(obj.getDepartment_fk())) {
+	            qry += " AND c.department_fk = ? ";
+	            params.add(obj.getDepartment_fk());
+	        }
+	        if (!CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
+	            qry += " AND us.executive_user_id_fk = ? ";
+	            params.add(obj.getUser_id());
+	        }
+	        qry += " ORDER BY p.project_name ";
+
+	        objsList = jdbcTemplate.query(qry, params.toArray(),
+	                new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+	    return objsList;
+	}
+
+    @Override
 	public List<UtilityShifting> getLocationListFilter(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
@@ -124,7 +169,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				qry = qry + " and impacted_contract_id_fk = ? ";
 				arrSize++;
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getCategory_fk())) {
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getUtility_category_fk())) {
 				qry = qry + " and utility_category_fk = ? ";
 				arrSize++;
 			}
@@ -132,7 +177,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				qry = qry + " and utility_type_fk = ? ";
 				arrSize++;
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus_fk())) {
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getShifting_status_fk())) {
 				qry = qry + " and shifting_status_fk = ? ";
 				arrSize++;
 			}
@@ -156,14 +201,14 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
 				pValues[i++] = obj.getContract_id_fk();
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getCategory_fk())) {
-				pValues[i++] = obj.getCategory_fk();
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getUtility_category_fk())) {
+				pValues[i++] = obj.getUtility_category_fk();
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getUtility_type_fk())) {
 				pValues[i++] = obj.getUtility_type_fk();
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus_fk())) {
-				pValues[i++] = obj.getStatus_fk();
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getShifting_status_fk())) {
+				pValues[i++] = obj.getShifting_status_fk();
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
 				pValues[i++] = obj.getDepartment_fk();
@@ -177,7 +222,8 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 		}
 		return objsList;
 	}
-	@Override
+
+    @Override
 	public List<UtilityShifting> getUtilityCategoryListFilter(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
@@ -185,7 +231,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 			String qry = "SELECT utility_category_fk " + "from utility_shifting i "
 					+ "LEFT JOIN contract c on i.impacted_contract_id_fk = c.contract_id "
 					
-					+ "left join utility_shifting_executives us on c.project_id_fk = us.project_id_fk  "
+					+ "left join utility_shifting_executives us on i.project_id_fk = us.project_id_fk  "
 					+ "LEFT JOIN \"user\" u on c.hod_user_id_fk = u.user_id "
 					+ "where i.project_id_fk is not null and i.project_id_fk <> '' ";
 
@@ -194,19 +240,19 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				qry = qry + " and i.project_id_fk = ? ";
 				arrSize++;
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
-				qry = qry + " and impacted_contract_id_fk = ? ";
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLocation_name())) {
+				qry = qry + " and i.location_name = ? ";
 				arrSize++;
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getCategory_fk())) {
-				qry = qry + " and utility_category_fk = ? ";
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+				qry = qry + " and impacted_contract_id_fk = ? ";
 				arrSize++;
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getUtility_type_fk())) {
 				qry = qry + " and utility_type_fk = ? ";
 				arrSize++;
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus_fk())) {
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getShifting_status_fk())) {
 				qry = qry + " and shifting_status_fk = ? ";
 				arrSize++;
 			}
@@ -227,17 +273,17 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
 			}
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLocation_name())) {
+				pValues[i++] = obj.getLocation_name();
+			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
 				pValues[i++] = obj.getContract_id_fk();
-			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getCategory_fk())) {
-				pValues[i++] = obj.getCategory_fk();
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getUtility_type_fk())) {
 				pValues[i++] = obj.getUtility_type_fk();
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus_fk())) {
-				pValues[i++] = obj.getStatus_fk();
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getShifting_status_fk())) {
+				pValues[i++] = obj.getShifting_status_fk();
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
 				pValues[i++] = obj.getDepartment_fk();
@@ -251,7 +297,8 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 		}
 		return objsList;
 	}
-	@Override
+
+    @Override
 	public List<UtilityShifting> getUtilityTypeListFilter(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
@@ -268,15 +315,19 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				qry = qry + " and i.project_id_fk = ? ";
 				arrSize++;
 			}
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLocation_name())) {
+				qry = qry + " and i.location_name = ? ";
+				arrSize++;
+			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
 				qry = qry + " and impacted_contract_id_fk = ? ";
 				arrSize++;
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getCategory_fk())) {
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getUtility_category_fk())) {
 				qry = qry + " and utility_category_fk = ? ";
 				arrSize++;
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus_fk())) {
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getShifting_status_fk())) {
 				qry = qry + " and shifting_status_fk = ? ";
 				arrSize++;
 			}
@@ -297,14 +348,17 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
 			}
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLocation_name())) {
+				pValues[i++] = obj.getLocation_name();
+			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
 				pValues[i++] = obj.getContract_id_fk();
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getCategory_fk())) {
-				pValues[i++] = obj.getCategory_fk();
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getUtility_category_fk())) {
+				pValues[i++] = obj.getUtility_category_fk();
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus_fk())) {
-				pValues[i++] = obj.getStatus_fk();
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getShifting_status_fk())) {
+				pValues[i++] = obj.getShifting_status_fk();
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
 				pValues[i++] = obj.getDepartment_fk();
@@ -318,7 +372,8 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 		}
 		return objsList;
 	}
-	@Override
+
+    @Override
 	public List<UtilityShifting> getUtilityStatusListFilter(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
@@ -335,11 +390,15 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				qry = qry + " and i.project_id_fk = ? ";
 				arrSize++;
 			}
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLocation_name())) {
+				qry = qry + " and i.location_name = ? ";
+				arrSize++;
+			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
 				qry = qry + " and impacted_contract_id_fk = ? ";
 				arrSize++;
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getCategory_fk())) {
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getUtility_category_fk())) {
 				qry = qry + " and utility_category_fk = ? ";
 				arrSize++;
 			}
@@ -348,10 +407,6 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				arrSize++;
 			}
 			
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus_fk())) {
-				qry = qry + " and shifting_status_fk = ? ";
-				arrSize++;
-			}
 
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
 				qry = qry + " and c.department_fk = ? ";
@@ -369,17 +424,17 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
 			}
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLocation_name())) {
+				pValues[i++] = obj.getLocation_name();
+			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
 				pValues[i++] = obj.getContract_id_fk();
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getCategory_fk())) {
-				pValues[i++] = obj.getCategory_fk();
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getUtility_category_fk())) {
+				pValues[i++] = obj.getUtility_category_fk();
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getUtility_type_fk())) {
 				pValues[i++] = obj.getUtility_type_fk();
-			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus_fk())) {
-				pValues[i++] = obj.getStatus_fk();
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
 				pValues[i++] = obj.getDepartment_fk();
@@ -485,148 +540,205 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 		}
 		return objsList;
 	}
+//	@Override
+//	public List<UtilityShifting> getReqStageList(UtilityShifting obj) throws Exception {
+//		List<UtilityShifting> objsList = null;
+//		try {
+//			// PostgreSQL: [user] -> "user"
+//			String qry ="select distinct a.component as requirement_stage_fk "
+//					+ "from p6_activities a "
+//					+ "left join contract c on c.contract_id = a.contract_id_fk "
+//					+ "left join contract_executive c1 on c1.contract_id_fk = c.contract_id "
+//					+ "left join utility_shifting u1 on u1.project_id_fk = c.project_id_fk  "
+//					+ "left join utility_shifting_executives us on u1.project_id_fk = us.project_id_fk  "					
+//					+ "LEFT JOIN \"user\" u ON c.hod_user_id_fk= u.user_id "
+//					+ "where a.component is not null ";
+//			
+//			int arrSize = 0;	
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getImpacted_contract_id_fk())) {
+//				qry = qry + " and a.contract_id_fk = ? ";
+//				arrSize++;
+//			}
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+//				qry = qry + " and c.project_id_fk = ? ";
+//				arrSize++;
+//			}
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+//				qry = qry + " and project_id_fk = ? ";
+//				arrSize++;
+//			}			
+//			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) 
+//			{			
+//				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
+//					qry = qry + " and c1.department_id_fk = ? and u.department_fk = ? ";
+//					arrSize++;
+//					arrSize++;
+//				}
+//				qry = qry + " and us.executive_user_id_fk = ? ";
+//				arrSize++;				
+//			}			
+//			qry = qry + " order by a.component asc";
+//			
+//			Object[] pValues = new Object[arrSize];
+//			
+//			int i = 0;	
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getImpacted_contract_id_fk())) {
+//				pValues[i++] = obj.getImpacted_contract_id_fk();
+//			}
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+//				pValues[i++] = obj.getProject_id_fk();
+//			}
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+//				pValues[i++] = obj.getProject_id_fk();
+//			}				
+//			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) 
+//			{			
+//				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
+//					pValues[i++] = obj.getDepartment_fk();
+//					pValues[i++] = obj.getDepartment_fk();
+//				
+//				}
+//				pValues[i++] = obj.getUser_id();
+//			}			
+//				
+//			objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
+//				
+//		}catch(Exception e){ 
+//			throw new Exception(e);
+//		}
+//		return objsList;
+//	}
 	@Override
 	public List<UtilityShifting> getReqStageList(UtilityShifting obj) throws Exception {
-		List<UtilityShifting> objsList = null;
-		try {
-			// PostgreSQL: [user] -> "user"
-			String qry ="select distinct a.component as requirement_stage_fk "
-					+ "from p6_activities a "
-					+ "left join contract c on c.contract_id = a.contract_id_fk "
-					+ "left join contract_executive c1 on c1.contract_id_fk = c.contract_id "
-					+ "left join utility_shifting u1 on u1.project_id_fk = c.project_id_fk  "
-					+ "left join utility_shifting_executives us on u1.project_id_fk = us.project_id_fk  "					
-					+ "LEFT JOIN \"user\" u ON c.hod_user_id_fk= u.user_id "
-					+ "where a.component is not null ";
-			
-			int arrSize = 0;	
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getImpacted_contract_id_fk())) {
-				qry = qry + " and a.contract_id_fk = ? ";
-				arrSize++;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				qry = qry + " and c.project_id_fk = ? ";
-				arrSize++;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				qry = qry + " and project_id_fk = ? ";
-				arrSize++;
-			}			
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) 
-			{			
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
-					qry = qry + " and c1.department_id_fk = ? and u.department_fk = ? ";
-					arrSize++;
-					arrSize++;
-				}
-				qry = qry + " and us.executive_user_id_fk = ? ";
-				arrSize++;				
-			}			
-			qry = qry + " order by a.component asc";
-			
-			Object[] pValues = new Object[arrSize];
-			
-			int i = 0;	
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getImpacted_contract_id_fk())) {
-				pValues[i++] = obj.getImpacted_contract_id_fk();
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				pValues[i++] = obj.getProject_id_fk();
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				pValues[i++] = obj.getProject_id_fk();
-			}				
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) 
-			{			
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
-					pValues[i++] = obj.getDepartment_fk();
-					pValues[i++] = obj.getDepartment_fk();
-				
-				}
-				pValues[i++] = obj.getUser_id();
-			}			
-				
-			objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
-				
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
+	    try {
+	        StringBuilder qry = new StringBuilder(
+	            "select distinct a.component as requirement_stage_fk "
+	          + "from p6_activities a where a.component is not null ");
+	        List<Object> params = new ArrayList<>();
+	        appendActivityFilters(qry, params, obj);
+	        qry.append(" order by a.component asc");
+	        return jdbcTemplate.query(qry.toString(), params.toArray(),
+	                new BeanPropertyRowMapper<>(UtilityShifting.class));
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
 	}
+	private void appendActivityFilters(StringBuilder qry, List<Object> params, UtilityShifting obj) {
+	    if (obj == null) return;
+
+	    if (!StringUtils.isEmpty(obj.getProject_id_fk())) {
+	        qry.append(" and exists (select 1 from contract c "
+	                 + "where c.contract_id = a.contract_id_fk and c.project_id_fk = ?) ");
+	        params.add(obj.getProject_id_fk());
+	    }
+	    if (!CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
+	        if (!StringUtils.isEmpty(obj.getDepartment_fk())) {
+	            qry.append(" and exists (select 1 from contract c "
+	                     + "join contract_executive c1 on c1.contract_id_fk = c.contract_id "
+	                     + "join \"user\" u on u.user_id = c.hod_user_id_fk "
+	                     + "where c.contract_id = a.contract_id_fk "
+	                     + "and c1.department_id_fk = ? and u.department_fk = ?) ");
+	            params.add(obj.getDepartment_fk());
+	            params.add(obj.getDepartment_fk());
+	        }
+	        qry.append(" and exists (select 1 from contract c "
+	                 + "join utility_shifting u1 on u1.project_id_fk = c.project_id_fk "
+	                 + "join utility_shifting_executives us on us.project_id_fk = u1.project_id_fk "
+	                 + "where c.contract_id = a.contract_id_fk and us.executive_user_id_fk = ?) ");
+	        params.add(obj.getUser_id());
+	    }
+	}
+//	@Override
+//	public List<UtilityShifting> getImpactedElementList(UtilityShifting obj) throws Exception {
+//		List<UtilityShifting> objsList = null;
+//		try {
+//			// PostgreSQL: [user] -> "user"
+//			String qry ="select distinct a.component_id as impacted_element "
+//					+ "from p6_activities a "
+//					+ "left join contract c on c.contract_id = a.contract_id_fk "
+//					+ "left join contract_executive c1 on c1.contract_id_fk = c.contract_id "
+//					+ "left join utility_shifting u1 on u1.project_id_fk = c.project_id_fk  "
+//					+ "left join utility_shifting_executives us on u1.project_id_fk = us.project_id_fk  "					
+//					+ "LEFT JOIN \"user\" u ON c.hod_user_id_fk= u.user_id "
+//					+ "where a.component_id is not null ";
+//			
+//			int arrSize = 0;	
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getRequirement_stage_fk())) {
+//				qry = qry + " and a.component = ? ";
+//				arrSize++;
+//			}
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getImpacted_contract_id_fk())) {
+//				qry = qry + " and a.contract_id_fk = ? ";
+//				arrSize++;
+//			}
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+//				qry = qry + " and c.project_id_fk = ? ";
+//				arrSize++;
+//			}
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+//				qry = qry + "and project_id_fk = ? ";
+//				arrSize++;
+//			}			
+//			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) 
+//			{			
+//				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
+//					qry = qry + " and c1.department_id_fk = ? and u.department_fk = ? ";
+//					arrSize++;
+//					arrSize++;
+//				}
+//				qry = qry + " and us.executive_user_id_fk = ? ";
+//				arrSize++;				
+//			}			
+//			qry = qry + " order by a.component_id asc";
+//			
+//			Object[] pValues = new Object[arrSize];
+//			
+//			int i = 0;	
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getRequirement_stage_fk())) {
+//				pValues[i++] = obj.getRequirement_stage_fk();
+//			}
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getImpacted_contract_id_fk())) {
+//				pValues[i++] = obj.getImpacted_contract_id_fk();
+//			}
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+//				pValues[i++] = obj.getProject_id_fk();
+//			}
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+//				pValues[i++] = obj.getProject_id_fk();
+//			}				
+//			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) 
+//			{			
+//				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
+//					pValues[i++] = obj.getDepartment_fk();
+//					pValues[i++] = obj.getDepartment_fk();
+//				
+//				}
+//				pValues[i++] = obj.getUser_id();
+//			}			
+//				
+//			objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
+//				
+//		}catch(Exception e){ 
+//			throw new Exception(e);
+//		}
+//		return objsList;
+//	}
+	
+	
 	@Override
 	public List<UtilityShifting> getImpactedElementList(UtilityShifting obj) throws Exception {
-		List<UtilityShifting> objsList = null;
-		try {
-			// PostgreSQL: [user] -> "user"
-			String qry ="select distinct a.component_id as impacted_element "
-					+ "from p6_activities a "
-					+ "left join contract c on c.contract_id = a.contract_id_fk "
-					+ "left join contract_executive c1 on c1.contract_id_fk = c.contract_id "
-					+ "left join utility_shifting u1 on u1.project_id_fk = c.project_id_fk  "
-					+ "left join utility_shifting_executives us on u1.project_id_fk = us.project_id_fk  "					
-					+ "LEFT JOIN \"user\" u ON c.hod_user_id_fk= u.user_id "
-					+ "where a.component_id is not null ";
-			
-			int arrSize = 0;	
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getRequirement_stage_fk())) {
-				qry = qry + " and a.component = ? ";
-				arrSize++;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getImpacted_contract_id_fk())) {
-				qry = qry + " and a.contract_id_fk = ? ";
-				arrSize++;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				qry = qry + " and c.project_id_fk = ? ";
-				arrSize++;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				qry = qry + "and project_id_fk = ? ";
-				arrSize++;
-			}			
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) 
-			{			
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
-					qry = qry + " and c1.department_id_fk = ? and u.department_fk = ? ";
-					arrSize++;
-					arrSize++;
-				}
-				qry = qry + " and us.executive_user_id_fk = ? ";
-				arrSize++;				
-			}			
-			qry = qry + " order by a.component_id asc";
-			
-			Object[] pValues = new Object[arrSize];
-			
-			int i = 0;	
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getRequirement_stage_fk())) {
-				pValues[i++] = obj.getRequirement_stage_fk();
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getImpacted_contract_id_fk())) {
-				pValues[i++] = obj.getImpacted_contract_id_fk();
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				pValues[i++] = obj.getProject_id_fk();
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				pValues[i++] = obj.getProject_id_fk();
-			}				
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) 
-			{			
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
-					pValues[i++] = obj.getDepartment_fk();
-					pValues[i++] = obj.getDepartment_fk();
-				
-				}
-				pValues[i++] = obj.getUser_id();
-			}			
-				
-			objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
-				
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
+	    try {
+	        StringBuilder qry = new StringBuilder(
+	            "select distinct a.component_id as impacted_element "
+	          + "from p6_activities a where a.component_id is not null ");
+	        List<Object> params = new ArrayList<>();
+	        appendActivityFilters(qry, params, obj);
+	        qry.append(" order by a.component_id asc");
+	        return jdbcTemplate.query(qry.toString(), params.toArray(),
+	                new BeanPropertyRowMapper<>(UtilityShifting.class));
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
 	}
 	@Override
 	public List<UtilityShifting> getProjectsListForUtilityShifting(UtilityShifting obj) throws Exception {
@@ -1177,7 +1289,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 			
 		
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				qry = qry + " and c.project_id_fk = ? ";
+				qry = qry + " and s.project_id_fk = ? ";
 				arrSize++;
 			}
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLocation_name())) {
@@ -1257,17 +1369,6 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 			String searchParameter) throws Exception{
 		List<UtilityShifting> objsList = null;
 		try {
-//			String qry = "SELECT distinct s.*,s.modified_by,FORMAT(s.modified_date,'dd-MM-yyyy') as modified_date,\r\n"
-//					+ "s.hod_user_id_fk,u.user_name,u.designation,chainage, COALESCE(s.modified_date, c.created_date) as progress_date\r\n"
-//					+ "from utility_shifting s \r\n"
-//					+ "LEFT OUTER JOIN contract c ON s.impacted_contract_id_fk  = c.contract_id \r\n"
-//					+ "left join utility_shifting_executives us on c.project_id_fk = us.project_id_fk\r\n"
-//					+ "LEFT OUTER JOIN project p ON us.project_id_fk  = p.project_id \r\n"
-//					+ "LEFT OUTER JOIN [user] u on s.hod_user_id_fk = u.user_id \r\n"
-//					+ "where utility_shifting_id is not null\r\n"
-//					+ "";
-//			
-			// PostgreSQL: FORMAT() -> TO_CHAR(), [user] -> "user"
 			String qry =
 				    "SELECT DISTINCT s.*, " +
 				    "       s.modified_by, " +
@@ -1276,7 +1377,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				    "       COALESCE(s.modified_date, s.created_date) AS progress_date " +
 				    "FROM utility_shifting s " +
 				    "LEFT JOIN contract c ON s.impacted_contract_id_fk = c.contract_id " +
-				    "LEFT JOIN utility_shifting_executives us ON c.project_id_fk = us.project_id_fk " +
+				    "LEFT JOIN utility_shifting_executives us ON s.project_id_fk = us.project_id_fk " +
 				    "LEFT JOIN project p ON us.project_id_fk = p.project_id " +
 				    "LEFT JOIN \"user\" u ON s.hod_user_id_fk = u.user_id " +
 				    "WHERE s.utility_shifting_id IS NOT NULL ";
@@ -1285,7 +1386,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 			int arrSize = 0;
 		
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-				qry = qry + " and c.project_id_fk = ? ";
+				qry = qry + " and s.project_id_fk = ? ";
 				arrSize++;
 			}
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLocation_name())) {
@@ -2055,11 +2156,11 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	                    String[] splitLongitude2 = splitLongitude.split(",");
 
 	                    if (splitChainage2.length < 2 || splitLatitude2.length < 2 || splitLongitude2.length < 2) {
-	                        // only 1 chainage point returned → use directly
+	                        // only 1 chainage point returned â†’ use directly
 	                        obj.setLatitude(splitLatitude2[0]);
 	                        obj.setLongitude(splitLongitude2[0]);
 	                    } else {
-	                        // 2 points returned → interpolate coordinates
+	                        // 2 points returned â†’ interpolate coordinates
 	                        String a1 = splitChainage2[0];
 	                        String x1 = splitLatitude2[0];
 	                        String y1 = splitLongitude2[0];
@@ -2092,7 +2193,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	                    }
 
 	                } else if (getChainageCoordinates != null && !getChainageCoordinates.isEmpty()) {
-	                    // chainage lookup empty → use lat/lng directly (fixed: no String.valueOf on nullable String)
+	                    // chainage lookup empty â†’ use lat/lng directly (fixed: no String.valueOf on nullable String)
 	                    obj.setLatitude(getChainageCoordinates.get(0).getLatitude());
 	                    obj.setLongitude(getChainageCoordinates.get(0).getLongitude());
 	                }
@@ -2134,7 +2235,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	            paramSource.addValue("longitude", parseNumericOrNull(obj.getLongitude(), "Longitude"));
 
 	            if (StringUtils.hasText(utility_shifting_id)) {
-	                // ✅ Record already exists → UPDATE
+	                // âœ… Record already exists â†’ UPDATE
 	                obj.setUtility_shifting_id(utility_shifting_id);
 	                paramSource.addValue("utility_shifting_id", obj.getUtility_shifting_id());
 
@@ -2146,7 +2247,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	                }
 
 	            } else {
-	                // ✅ New record → INSERT with freshly generated ID
+	                // âœ… New record â†’ INSERT with freshly generated ID
 	                String usId = getAutoGeneratedUSId(obj);
 	                obj.setUtility_shifting_id(usId);
 	                paramSource.addValue("utility_shifting_id", obj.getUtility_shifting_id());
@@ -2437,5 +2538,12 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 			throw new Exception(e);
 		}		
 		return count;
-	}	
+	}
+
+	@Override
+	public List<UtilityShifting> getRDetailsListByIds(List<String> ids) throws Exception {
+		// TODO Auto-generated method stub
+		return null;
+	}
+	
 }

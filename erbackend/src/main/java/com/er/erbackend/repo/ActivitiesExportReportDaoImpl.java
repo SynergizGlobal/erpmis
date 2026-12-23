@@ -969,5 +969,155 @@ public class ActivitiesExportReportDaoImpl implements ActivitiesExportReportDao{
 	    return objsList;
 	}
 
+	@Override
+	public List<StripChart> getProjectsFilterListInActivitiesExportReport(
+	        StripChart obj, String userId, boolean fullAccess) throws Exception {
+
+	    try {
+	        StringBuilder qry = new StringBuilder();
+
+	        qry.append(
+	            "SELECT DISTINCT " +
+	            "p.project_id AS project_id, " +
+	            "p.project_name " +
+	            "FROM p6_activities a " +
+	            "INNER JOIN contract c ON a.contract_id_fk = c.contract_id " +
+	            "INNER JOIN project p ON c.project_id_fk = p.project_id " +
+	            "LEFT JOIN contractor c1 ON c1.contractor_id = c.contractor_id_fk " +
+	            "WHERE p.project_id IS NOT NULL " +
+	            "AND p.project_id <> '' "
+	        );
+
+	        List<Object> params = new ArrayList<>();
+
+	        // Restrict projects through the user's assigned contracts.
+	        if (!fullAccess) {
+	            qry.append(
+	                " AND EXISTS ( " +
+	                "   SELECT 1 " +
+	                "   FROM contract_executive ce " +
+	                "   WHERE ce.contract_id_fk = c.contract_id " +
+	                "   AND ce.executive_user_id_fk = ? " +
+	                " ) "
+	            );
+
+	            params.add(userId);
+	        }
+
+	        // Retain existing contractor-specific filtering.
+	        if ("Contractor".equalsIgnoreCase(
+	                obj.getUser_role_code() != null
+	                        ? obj.getUser_role_code().trim()
+	                        : "")) {
+
+	            qry.append(" AND c1.contractor_name = ? ");
+	            params.add(obj.getUser_name());
+	        }
+
+	        if (obj.getContract_id_fk() != null
+	                && !obj.getContract_id_fk().trim().isEmpty()) {
+
+	            qry.append(" AND c.contract_id = ? ");
+	            params.add(obj.getContract_id_fk());
+	        }
+
+	        if (obj.getProject_id() != null
+	                && !obj.getProject_id().trim().isEmpty()) {
+
+	            qry.append(" AND c.project_id_fk = ? ");
+	            params.add(obj.getProject_id());
+	        }
+
+	        qry.append(" ORDER BY p.project_id ");
+
+	        return jdbcTemplate.query(
+	                qry.toString(),
+	                params.toArray(),
+	                new BeanPropertyRowMapper<>(StripChart.class)
+	        );
+
+	    } catch (Exception e) {
+	        throw new Exception(
+	                "Error fetching Activities Export projects", e
+	        );
+	    }
+	}
+
+	@Override
+	public List<StripChart> getContractListInActivitiesExportReport(
+	        StripChart obj, String userId, boolean fullAccess) throws Exception {
+
+	    try {
+	        StringBuilder qry = new StringBuilder();
+
+	        qry.append(
+	            "SELECT DISTINCT " +
+	            "c.project_id_fk AS project_id_fk, " +
+	            "p.project_name, " +
+	            "c.contract_id AS contract_id_fk, " +
+	            "c.contract_short_name " +
+	            "FROM p6_activities a " +
+	            "INNER JOIN contract c ON a.contract_id_fk = c.contract_id " +
+	            "LEFT JOIN contractor c1 ON c1.contractor_id = c.contractor_id_fk " +
+	            "LEFT JOIN project p ON c.project_id_fk = p.project_id " +
+	            "WHERE a.contract_id_fk IS NOT NULL " +
+	            "AND a.contract_id_fk <> '' "
+	        );
+
+	        List<Object> params = new ArrayList<>();
+
+	        // Restrict contracts to the user's User Form assignments.
+	        if (!fullAccess) {
+	            qry.append(
+	                " AND EXISTS ( " +
+	                "   SELECT 1 " +
+	                "   FROM contract_executive ce " +
+	                "   WHERE ce.contract_id_fk = c.contract_id " +
+	                "   AND ce.executive_user_id_fk = ? " +
+	                " ) "
+	            );
+
+	            params.add(userId);
+	        }
+
+	        // Retain existing contractor-specific filtering.
+	        if ("Contractor".equalsIgnoreCase(
+	                obj.getUser_role_code() != null
+	                        ? obj.getUser_role_code().trim()
+	                        : "")) {
+
+	            qry.append(" AND c1.contractor_name = ? ");
+	            params.add(obj.getUser_name());
+	        }
+
+	        if (obj.getContract_id_fk() != null
+	                && !obj.getContract_id_fk().trim().isEmpty()) {
+
+	            qry.append(" AND c.contract_id = ? ");
+	            params.add(obj.getContract_id_fk());
+	        }
+
+	        if (obj.getProject_id() != null
+	                && !obj.getProject_id().trim().isEmpty()) {
+
+	            qry.append(" AND c.project_id_fk = ? ");
+	            params.add(obj.getProject_id());
+	        }
+
+	        qry.append(" ORDER BY c.contract_id ");
+
+	        return jdbcTemplate.query(
+	                qry.toString(),
+	                params.toArray(),
+	                new BeanPropertyRowMapper<>(StripChart.class)
+	        );
+
+	    } catch (Exception e) {
+	        throw new Exception(
+	                "Error fetching Activities Export contracts", e
+	        );
+	    }
+	}
+
 	
 }

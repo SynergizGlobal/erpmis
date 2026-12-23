@@ -36,6 +36,8 @@ import com.er.erbackend.rfi.dto.RfiLogWrappedDTO;
 import com.er.erbackend.rfi.dto.RfiValidationHistoryDTO;
 import com.er.erbackend.rfi.dto.StructureFilterDto;
 import com.er.erbackend.rfi.dto.StructureTypeFilterDto;
+import com.er.erbackend.rfi.dto.ValidationFileProjection;
+import com.er.erbackend.rfi.dto.ValidationSiteImageProjection;
 import com.er.erbackend.rfi.dto.WorkInspectionDetailsDTO;
 import com.er.erbackend.rfi.repository.ChecklistDescriptionRepository;
 import com.er.erbackend.rfi.repository.MeasurementsRepository;
@@ -702,19 +704,54 @@ public class RfiLogServiceImpl implements RfiLogService {
 	    List<RfiValidationHistoryDTO> validationList = new ArrayList<>();
 
 	    if (validationRecords != null) {
-	        for (Object[] row : validationRecords) {
 
-	            validationList.add(new RfiValidationHistoryDTO(
-	                    null, // id is not selected by the query
-	                    row[0] != null ? row[0].toString() : "", // validationType
-	                    row[1] != null ? row[1].toString() : "", // validatorName
-	                    row[2] != null ? row[2].toString() : "Pending", // status
-	                    row[3] != null ? row[3].toString() : "", // validatedOn
-	                    row[4] != null ? row[4].toString() : "", // remarks
-	                    row[5] != null ? row[5].toString() : ""  // comment
-	            ));
-	        }
+		    if (validationRecords != null) {
+		        for (Object[] row : validationRecords) {
+
+		            Long historyValidationId =
+		                    row[0] != null
+		                            ? ((Number) row[0]).longValue()
+		                            : null;
+
+		            // Fetch site images for this validation row.
+		            List<ValidationSiteImageProjection> siteImages =
+		                    historyValidationId != null
+		                            ? rfiValidationRepository.findValidationSiteImages(
+		                                    historyValidationId,
+		                                    rfiId
+		                            )
+		                            : new ArrayList<>();
+
+		            // Fetch supporting files for this validation row.
+		            List<ValidationFileProjection> files =
+		                    historyValidationId != null
+		                            ? rfiValidationRepository.findValidationFiles(
+		                                    historyValidationId,
+		                                    rfiId
+		                            )
+		                            : new ArrayList<>();
+
+		            RfiValidationHistoryDTO historyDTO =
+		                    new RfiValidationHistoryDTO(
+		                            historyValidationId,
+		                            row[1] != null ? row[1].toString() : "",
+		                            row[2] != null ? row[2].toString() : "",
+		                            row[3] != null ? row[3].toString() : "",
+		                            row[4] != null ? row[4].toString() : "Pending",
+		                            row[5] != null ? row[5].toString() : "",
+		                            row[6] != null ? row[6].toString() : "",
+		                            row[7] != null ? row[7].toString() : "Pending",
+		                            row[8] != null ? row[8].toString() : "Pending",
+		                            siteImages,
+		                            files
+		                    );
+
+		            validationList.add(historyDTO);
+		        }
+	    
 	    }
+		    
+}
 
 	    return new RfiLogWrappedDTO(report, checklist, enclosures, measurementDetails,materialDetails,
 	            workDetails,validationList);

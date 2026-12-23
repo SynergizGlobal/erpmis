@@ -124,5 +124,8 @@ public class PrivateLand {
  private String stage25Status;
  private String stage25Remarks;
  
+ private String landPlanFileKey, jmSheetFileKey;
+ private String landPlanFileName, jmSheetFileName;
+ 
  
 }

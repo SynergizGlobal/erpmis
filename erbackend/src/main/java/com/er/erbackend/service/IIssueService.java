@@ -67,5 +67,25 @@ public interface IIssueService {
 	
 	boolean readIssueMessage(String message_id) throws Exception;
 
+	// Verification by the Construction Site Office
+    boolean needsVerification(String userId) throws Exception;
+
+    List<String> getIssueVerifiers(String contractId, String creatorUserId) throws Exception;
+
+    boolean isIssueVerifier(String issueId, String userId) throws Exception;
+
+    boolean verifyIssue(Issue obj) throws Exception;
+
+    // New workflow
+    boolean isDyCeOffice(String issueId, String userId) throws Exception;
+
+    boolean isSiteOfficeUser(String userId) throws Exception;
+
+    List<Issue> getIssueHierarchyUsers(String contractId) throws Exception;
+
+    boolean isInIssueHierarchy(String contractId, String userId) throws Exception;
+
+    /** Error message when this update breaks the workflow rules, or null when it is allowed. */
+    String checkWorkflow(Issue saved, Issue obj, String userId) throws Exception;
 
 }

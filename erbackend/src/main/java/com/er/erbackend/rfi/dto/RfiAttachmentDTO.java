@@ -12,4 +12,6 @@ public class RfiAttachmentDTO {
     private String fileDescription;
 
     private String attachmentFileName;
+    
+    private String uploadedBy;
 }

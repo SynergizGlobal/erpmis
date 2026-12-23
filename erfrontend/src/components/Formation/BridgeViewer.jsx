@@ -13,7 +13,10 @@ import {
   getBridgeSelection,
   getBridgeInfo,
   getReturnPath,
+  setBridgeSelection,
 } from "./services/bridgeConfigStore";
+import { useFormation } from "./hooks/useFormation";
+import { miniFor } from "./utils/formationRender";
 import { setRfiContext } from "./services/rfiContextStore";
 import "./styles/bridge-viewer.css";
 import { getBridgeRfis, openRfiDoc } from "./services/formationService";
@@ -60,7 +63,7 @@ function ciGet(map, key) {
 const statusFromPct = (p) =>
   p == null ? null : p >= 0.999 ? "completed" : p >= 0.9 ? "almost" : p > 0 ? "inprogress" : "notstarted";
 
-export default function BridgeViewer({ onBack }) {
+function BridgeViewerCore({ onBack }) {
   const canvasRef = useRef(null);
   const hudRef = useRef(null);
   const titleRef = useRef(null);
@@ -84,7 +87,7 @@ export default function BridgeViewer({ onBack }) {
   const [wireOn, setWireOn] = useState(false);
   const [progOn, setProgOn] = useState(false);
   const [groundMode, setGroundMode] = useState("xray");
-  const returnTo = useRef(getReturnPath("/swrpmis/bridges"));
+  const returnTo = useRef(getReturnPath("/erpmis/bridges"));
   const controlsApi = useRef({});
   const navigate = useNavigate();
 
@@ -362,19 +365,20 @@ export default function BridgeViewer({ onBack }) {
         return;
       }
       if (timelineRef.current) timelineRef.current.style.display = "flex";
-      // Open the timeline at the bridge's ACTUAL overall progress (not a 100% sweep), and label the
-      // scale with the real build window: min(actual start) -> max(actual finish) of the bridge.
-      const _pv = (o) => (o.userData.pct != null ? o.userData.pct : o.userData.status === "completed" ? 1 : o.userData.status === "almost" ? 0.95 : o.userData.status === "inprogress" ? 0.5 : 0);
-      const _ov = (REALPROG && REALPROG["__overall"] != null) ? Math.round(REALPROG["__overall"] * 100)
-        : (partObjs && partObjs.length ? Math.round((partObjs.reduce((a, o) => a + _pv(o), 0) / partObjs.length) * 100) : 0);
+      // Show the bridge's ACTUAL per-part status by default: colour EVERY finished part, regardless of
+      // where it falls in the build order. The old default cut the reveal at the weighted overall %
+      // (e.g. 42%), which wrongly hid parts that are actually complete but built later in the sequence
+      // (side walls, top haunch, top slab) - you only saw them by dragging the bar to 100%. The slider
+      // stays as an optional construction REPLAY: drag left to step back through the build order. The
+      // headline weighted % still shows in the progress legend ("Bridge · NN%").
       const _dp = (config && config.dbProgress) || {};
       const _fmt = (d) => { if (!d) return null; try { return new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }); } catch (e) { return String(d); } };
       const _d0 = _fmt(_dp.minDate), _d1 = _fmt(_dp.maxDate);
-      if (tlRef.current) tlRef.current.value = String(_ov);
-      if (tlpctRef.current) tlpctRef.current.textContent = _ov + "%";
+      if (tlRef.current) tlRef.current.value = "100";
+      if (tlpctRef.current) tlpctRef.current.textContent = "100%";
       if (tlnoteRef.current) tlnoteRef.current.textContent =
-        (_d0 && _d1) ? `${_d0} → ${_d1} · ${_ov}% complete` : (REALPROG ? `${_ov}% complete` : "demo sweep");
-      paint(_ov / 100);
+        (_d0 && _d1) ? `${_d0} → ${_d1} · actual status` : (REALPROG ? "actual status · drag to replay build" : "demo sweep");
+      paint(1);
     }
 
     const GST = ["xray", "solid", "off"];
@@ -614,7 +618,7 @@ export default function BridgeViewer({ onBack }) {
           <div className="lib" ref={libRef} style={{ display: "none" }} />
         </div>
       )}
-      <button className="backbtn" onClick={() => (onBack ? onBack(returnTo.current) : navigate(returnTo.current.replace(/^\/swrpmis/, "") || "/"))}>&larr; Back</button>
+      <button className="backbtn" onClick={() => (onBack ? onBack(returnTo.current) : navigate(returnTo.current.replace(/^\/erpmis/, "") || "/"))}>&larr; Back</button>
       <div className="btns">
         <button className={progOn ? "on" : ""} onClick={() => controlsApi.current.toggleProgress?.()}>Progress</button>
         <button onClick={() => controlsApi.current.cycleGround?.()}>
@@ -710,4 +714,68 @@ export default function BridgeViewer({ onBack }) {
       )}
     </div>
   );
+}
+
+// ── UNIQUE SHAREABLE LINK per bridge ──────────────────────────────────────
+// The existing /bridge-viewer route now also accepts the bridge in the URL:
+//
+//     /erpmis/bridge-viewer?project=P01&structure=MNB%2025%20CH%2025631%20(RCC%20BOX)
+//
+// Until now the 3D could only be opened by clicking a bridge on the execution strip chart
+// (the click hands the bridge over in sessionStorage), so no bridge had a link other pages -
+// e.g. the Progress Table - could attach. With ?project=&structure= present, we rebuild exactly
+// what that click does (same p02 data, served instantly from the backend's warm cache) and then
+// open the same viewer. Without those params, behaviour is unchanged.
+const _norm = (s) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+
+function BridgeLinkLoader({ project, structure }) {
+  const navigate = useNavigate();
+  const { data, error, loading } = useFormation(project);
+  const [state, setState] = useState("loading"); // loading | ready | notfound
+
+  useEffect(() => {
+    if (!data) return;
+    const want = _norm(structure);
+    const b = (data.bridges || []).find((x) => _norm(x.structure) === want);
+    const placed = [];
+    if (b) miniFor(b, placed);
+    const p = placed[0];
+    if (!p) { setState("notfound"); return; }
+    setBridgeSelection({
+      sel: { ...p.sel, project: data.project || project },
+      cfg: p.cfg,
+      progress: p.elements && Object.keys(p.elements).length ? p.elements : null,
+      progressRows: p.rows && p.rows.length ? p.rows : null,
+      returnTo: `/erpmis/execution-strip-chart/${project}`,
+      info: p.info || {},
+    });
+    setState("ready");
+  }, [data, structure, project]);
+
+  // Back: return to wherever the link was clicked from (e.g. the Progress Table);
+  // if it was opened in a fresh tab, fall back to the project's strip chart.
+  const goBack = () => {
+    if (window.history.length > 1) navigate(-1);
+    else navigate(`/execution-strip-chart/${project}`);
+  };
+
+  const box = (msg) => (
+    <div style={{ position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
+                  background: "#0f1b2d", color: "#e6edf7", font: "14px system-ui, sans-serif", textAlign: "center", padding: 24 }}>
+      {msg}
+    </div>
+  );
+  if (error) return box(String(error));
+  if (loading || state === "loading") return box(`Opening 3D model of ${structure}…`);
+  if (state === "notfound") return box(`No 3D model found for "${structure}" in project ${project}.`);
+  return <BridgeViewerCore onBack={goBack} />;
+}
+
+export default function BridgeViewer(props) {
+  const qs = new URLSearchParams(window.location.search);
+  const project = qs.get("project");
+  const structure = qs.get("structure");
+  // Only the standalone route (no onBack from a parent overlay) honours the link params.
+  if (!props.onBack && project && structure) return <BridgeLinkLoader project={project} structure={structure} />;
+  return <BridgeViewerCore {...props} />;
 }

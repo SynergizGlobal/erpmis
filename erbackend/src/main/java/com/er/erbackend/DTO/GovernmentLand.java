@@ -60,6 +60,9 @@ public class GovernmentLand {
 	    private String proposalSubmissionLength;
 	    private String proposalSubmissionArea;
 	    
+	    private String landPlanFileKey, jmSheetFileKey;
+	    private String landPlanFileName, jmSheetFileName;
+	    
 	    private String surveyNo; // DAO calls getSurveyNo()
 	    
 	    @JsonGetter("surveyNumbers")

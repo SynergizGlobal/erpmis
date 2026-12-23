@@ -11,17 +11,18 @@ import java.util.List;
 
 public interface RfiAttachmentRepository extends Repository<RfiAttachments, Long> {
 
-    @Query(value = """
-        SELECT
-            description AS "fileDescription",
-            file_name AS "attachmentFileName"
-
-        FROM rfi_attachments
-
-        WHERE rfi_id_fk = :rfiId
-
-        """, nativeQuery = true)
-    List<RfiAttachmentDTO> findAttachments(
-            @Param("rfiId") Long rfiId
-    );
+	@Query(value = """
+		    SELECT
+		        ra.description AS "fileDescription",
+		        ra.file_name AS "attachmentFileName",
+		        COALESCE(u.user_name, ra.uploaded_by) AS "uploadedBy"
+		    FROM rfi_attachments ra
+		    LEFT JOIN "user" u
+		        ON u.user_id = ra.uploaded_by
+		    WHERE ra.rfi_id_fk = :rfiId
+		    ORDER BY ra.id ASC
+		    """, nativeQuery = true)
+		List<RfiAttachmentDTO> findAttachments(
+		        @Param("rfiId") Long rfiId
+		);
 }

@@ -1,8 +1,14 @@
 import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import * as pdfjsLib from "pdfjs-dist";
 import { PDFDocument } from "pdf-lib";
-import { loadPdf } from "./pdfjs";
 
-/** Convert a File or Blob to a Base64 data URL. */
+// Worker (Compatible with pdfjs-dist@3.11.174)
+import worker from "pdfjs-dist/build/pdf.worker.entry";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = worker;
+
+/** Convert File/Blob → Base64 */
 export const toBase64 = (fileOrBlob) =>
 	new Promise((resolve, reject) => {
 		const reader = new FileReader();
@@ -11,36 +17,38 @@ export const toBase64 = (fileOrBlob) =>
 		reader.readAsDataURL(fileOrBlob);
 	});
 
-/** Convert all pages of a PDF to JPEG data URLs. */
+/** Convert PDF → Images (All Pages) */
 export async function pdfToImages(file) {
 	const arrayBuffer = await file.arrayBuffer();
+
+	// Validate PDF
 	await PDFDocument.load(arrayBuffer);
 
-	const loading = loadPdf({ data: arrayBuffer });
+	const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+	const images = [];
 
-	try {
-		const pdf = await loading.promise;
-		const images = [];
+	for (let i = 1; i <= pdf.numPages; i++) {
+		const page = await pdf.getPage(i);
+		const viewport = page.getViewport({ scale: 1.5 });
 
-		for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-			const page = await pdf.getPage(pageNumber);
-			const viewport = page.getViewport({ scale: 1.5 });
-			const canvas = document.createElement("canvas");
+		const canvas = document.createElement("canvas");
+		const context = canvas.getContext("2d");
 
-			canvas.width = viewport.width;
-			canvas.height = viewport.height;
+		canvas.width = viewport.width;
+		canvas.height = viewport.height;
 
-			await page.render({ canvas, viewport }).promise;
-			images.push(canvas.toDataURL("image/jpeg"));
-		}
+		await page.render({
+			canvasContext: context,
+			viewport,
+		}).promise;
 
-		return images;
-	} finally {
-		await loading.destroy();
+		images.push(canvas.toDataURL("image/jpeg"));
 	}
+
+	return images;
 }
 
-/** Normalize image input to a Base64 data URL. */
+/** Normalize image input into Base64 */
 export const normalizeImage = async (img) => {
 	if (!img) return null;
 
@@ -56,28 +64,32 @@ export const normalizeImage = async (img) => {
 	return null;
 };
 
-/** Convert the first page of a PDF to a JPEG data URL. */
+/** Convert first page of PDF → Image */
 export const pdfToImage = async (file) => {
 	const arrayBuffer = await file.arrayBuffer();
-	const loading = loadPdf({ data: arrayBuffer });
 
-	try {
-		const pdf = await loading.promise;
-		const page = await pdf.getPage(1);
-		const viewport = page.getViewport({ scale: 2 });
-		const canvas = document.createElement("canvas");
+	const pdf = await pdfjsLib.getDocument({
+		data: arrayBuffer,
+	}).promise;
 
-		canvas.width = viewport.width;
-		canvas.height = viewport.height;
+	const page = await pdf.getPage(1);
+	const viewport = page.getViewport({ scale: 2 });
 
-		await page.render({ canvas, viewport }).promise;
-		return canvas.toDataURL("image/jpeg");
-	} finally {
-		await loading.destroy();
-	}
+	const canvas = document.createElement("canvas");
+	const ctx = canvas.getContext("2d");
+
+	canvas.width = viewport.width;
+	canvas.height = viewport.height;
+
+	await page.render({
+		canvasContext: ctx,
+		viewport,
+	}).promise;
+
+	return canvas.toDataURL("image/jpeg");
 };
 
-/** Generate the offline inspection PDF. */
+/** Generate Offline Inspection PDF */
 export const generateOfflineInspectionPdf = async ({
 	selfieImage,
 	galleryImages = [],
@@ -85,6 +97,7 @@ export const generateOfflineInspectionPdf = async ({
 	enclosureImages = [],
 }) => {
 	const doc = new jsPDF();
+
 	let y = 20;
 
 	doc.setFontSize(16);
@@ -116,9 +129,11 @@ export const generateOfflineInspectionPdf = async ({
 
 		for (let i = 0; i < galleryImages.length; i++) {
 			const img = await normalizeImage(galleryImages[i]);
+
 			if (!img) continue;
 
 			doc.addImage(img, "JPEG", x, y, 60, 60);
+
 			maxHeight = Math.max(maxHeight, 60);
 
 			if ((i + 1) % 2 === 0) {
@@ -146,6 +161,7 @@ export const generateOfflineInspectionPdf = async ({
 
 		if (testReportFile.type === "application/pdf") {
 			const pdfImages = await pdfToImages(testReportFile);
+
 			let py = 40;
 
 			for (const img of pdfImages) {
@@ -172,6 +188,7 @@ export const generateOfflineInspectionPdf = async ({
 
 		doc.setFontSize(14);
 		doc.text("Enclosures", 14, 20);
+
 		let py = 40;
 
 		for (const enc of enclosureImages) {

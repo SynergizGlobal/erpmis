@@ -49,3 +49,77 @@
 		transform: rotate(360deg);
 	}
 }
+
+/* Issue verification note boxes */
+.noteBox {
+	border: 1px solid;
+	border-radius: 6px;
+	padding: 10px 14px;
+	margin: 0 0 14px;
+	color: #222;
+}
+
+.noteBoxPending {
+	border-color: #e0a800;
+	background: #fff8e1;
+}
+
+.noteBoxRejected {
+	border-color: #dc3545;
+	background: #fdecea;
+}
+
+.verifyPanel {
+	margin-top: 10px;
+}
+
+.verifyRemarks {
+	width: 100%;
+}
+
+.verifyButtons {
+	gap: 10px;
+	margin-top: 8px;
+}
+
+.rejectReason {
+	margin-top: 4px;
+}
+
+.verifiedNote {
+	margin: 0 0 10px;
+}
+
+/* Issue Log (Movement History) */
+.issueLog { border: 1px solid #dfe6f0; border-radius: 8px; margin: 16px 0; background: #fff; }
+.issueLogTitle { background: #e9f0fb; color: #0b2545; font-weight: 700; font-size: 17px;
+                 padding: 10px 14px; border-radius: 8px 8px 0 0; }
+.issueLogTable { margin: 0; }
+.issueLogIcon { color: #1e6fd9; font-size: 22px; vertical-align: -4px; margin-right: 6px; }
+.issueLogTable thead th { background: #1f4e8c; color: #fff; text-align: center; font-weight: 600; }
+.issueLogTable td { vertical-align: middle; border-color: #e3e8ef; }
+/* Fixed geometry so the connector line passes through the centre of every dot:
+   dot centre = padding-left 10 + number 18 + gap 6 + half dot 11 = 45px */
+.issueLogTable td.stepCell { position: relative; white-space: nowrap; text-align: left;
+                             padding: 10px 10px; width: 80px; }
+.stepNo { display: inline-block; width: 18px; margin-right: 6px; text-align: right; vertical-align: middle; }
+.dotDone, .dotCurrent { display: inline-flex; align-items: center; justify-content: center; width: 22px;
+                        height: 22px; border-radius: 50%; font-size: 13px; position: relative; z-index: 1; }
+.dotDone { background: #2e9e4f; color: #fff; }
+.dotCurrent { background: #fff; border: 3px solid #1e6fd9; }
+.dotDone, .dotCurrent { vertical-align: middle; box-sizing: border-box; }
+/* Each row draws its own half-segments (top→centre, centre→bottom), so rows of any height join up */
+.stepLineUp, .stepLineDown { position: absolute; left: 44px; width: 2px; background: #1f4e8c; z-index: 0; }
+.stepLineUp { top: -1px; height: calc(50% + 1px); }
+.stepLineDown { top: 50%; bottom: -1px; }
+.stageBadge { display: inline-block; padding: 4px 12px; border-radius: 6px; font-weight: 600; font-size: 13px; }
+.stageBlue { background: #dbe8fb; color: #0b2545; }
+.stageLightBlue { background: #e3f2fd; color: #0d47a1; }
+.stageYellow { background: #ffe58a; color: #5c4400; }
+.stageGreen { background: #d4f5dd; color: #1b5e20; }
+.stageRed { background: #fde0e0; color: #8b1a1a; }
+.logComment { white-space: pre-wrap; text-align: left; }
+.statusPill { display: inline-block; padding: 3px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+.pillDone { background: #d4f5dd; color: #1b5e20; }
+.pillCurrent { background: #ffe58a; color: #5c4400; }
+.pillRejected { background: #fde0e0; color: #8b1a1a; }

@@ -1,9 +1,5 @@
 package com.er.erbackend.rfi.dto;
 
-/*
- * Spring Data projection interface.
- * Lombok does not generate interface accessor methods, so keep these getters explicit.
- */
 public interface RfiSummaryProjection {
     Long getId();
     String getRfiNo();
@@ -16,10 +12,14 @@ public interface RfiSummaryProjection {
     String getDateOfInspection();
     String getActivityDetails();
     String getMaterials();
+    String getStructureType();
     String getStructure();
+    String getComponent();   
+    String getElement();    
     String getRfiDescription();
     String getChainageFrom();
     String getChainageTo();
+    String getRaisedBy();    
     String getInspectedBy();
     String getVerifiedBy();
     String getValidatedByPM();
@@ -27,4 +27,5 @@ public interface RfiSummaryProjection {
     String getValidatedBySSE();
     String getValidatedByAXEN();
     String getValidatedByDyCE();
+    String getRfiStatus();
 }

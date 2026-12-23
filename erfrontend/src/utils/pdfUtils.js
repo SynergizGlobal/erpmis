@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import autoTable from "jspdf-autotable";
+import { API_BASE_URL } from "../config";
 
 
 import swrLogo from "../assets/images/swr-logo.png";
@@ -155,20 +156,83 @@ export async function mergeWithExternalPdfs(jsPDFDoc, pdfGroups) {
     // Embed font only once
     const font = await mergedPdf.embedFont(StandardFonts.HelveticaBold);
 
-    // Add generated jsPDF pages
+    // Validation PDFs go right after the page on which that validation ended.
+    const validationInserts = Array.isArray(pdfGroups?.validationInserts)
+        ? pdfGroups.validationInserts
+        : [];
+
+    const insertsByPage = {};
+
+    validationInserts.forEach((ins) => {
+        if (!insertsByPage[ins.afterPage]) insertsByPage[ins.afterPage] = [];
+        insertsByPage[ins.afterPage].push(ins);
+    });
+
+    // Add generated jsPDF pages (+ each validation's supporting PDFs)
     const mainPages = await mergedPdf.copyPages(
         mainPdf,
         mainPdf.getPageIndices()
     );
 
-    mainPages.forEach(page => mergedPdf.addPage(page));
+    for (let i = 0;i < mainPages.length;i++) {
+
+        mergedPdf.addPage(mainPages[i]);
+
+        const group = insertsByPage[i + 1];
+
+        if (!group) continue;
+
+        for (const ins of group) {
+
+            let lastPage = null;
+
+            for (const pdfBlob of ins.pdfBlobs || []) {
+
+                try {
+
+                    const bytes = await pdfBlob.arrayBuffer();
+
+                    const ext = await PDFDocument.load(bytes, { ignoreEncryption: true });
+
+                    const pages = await mergedPdf.copyPages(
+                        ext,
+                        ext.getPageIndices()
+                    );
+
+                    pages.forEach((p) => {
+                        mergedPdf.addPage(p);
+                        lastPage = p;
+                    });
+
+                } catch (err) {
+
+                    console.error("Unable to merge validation PDF:", err);
+                }
+            }
+
+            // end marker on the last page of this validation
+            const target = lastPage || mainPages[i];
+            const { width } = target.getSize();
+            const size = 9;
+            const textWidth = font.widthOfTextAtSize(ins.endText, size);
+
+            target.drawText(ins.endText, {
+                x: Math.max((width - textWidth) / 2, 10),
+                y: 14,
+                size,
+                font,
+                color: rgb(0.2, 0.2, 0.2)
+            });
+        }
+    }
 
     // Nothing to merge
     const hasExternalPdfs =
         pdfGroups.enclosures.length ||
         pdfGroups.supporting.length ||
         pdfGroups.testReports.length ||
-        pdfGroups.attachments.length;
+        pdfGroups.attachments.length ||
+        validationInserts.length;
 
     if (!hasExternalPdfs) {
 
@@ -382,6 +446,11 @@ export async function generateInspectionPdf(rfiData) {
     const contract = rfiData.contract || "";
     const contractor = rfiData.contractor || rfiData.createdBy || "";
     const contractorRep = rfiData.contractorRep || "";
+    const authorityEngineer =
+        rfiData.authorityEngineer ||
+        rfiData.authorityEngineerName ||
+        rfiData.aeName ||
+        "";
     const locationText = rfiData.location || "Not Provided";
     const conSubOn = rfiData.conSubmittedOn || "";
     const enggSubOn = rfiData.enggSubmittedOn || "";
@@ -496,7 +565,7 @@ export async function generateInspectionPdf(rfiData) {
     }
 
     doc.setFont("helvetica", "bold").setFontSize(16);
-    doc.text("Eastern Railway", 320, 55, { align: "center" });
+    doc.text("South Western Railway", 320, 55, { align: "center" });
     doc.setFont("helvetica", "normal").setFontSize(10);
     doc.text("(Ministry of Railways, Government of India)", 320, 70, { align: "center" });
 
@@ -670,7 +739,7 @@ export async function generateInspectionPdf(rfiData) {
     );
 
     doc.text(
-        "Engineer :- Eastern Railway",
+        "Engineer :- South Western Railway",
         40,
         135
     );
@@ -750,9 +819,6 @@ export async function generateInspectionPdf(rfiData) {
     );
 
 
-    // ==========================================
-    // RESET
-    // ==========================================
 
     doc.setFillColor(
         255,
@@ -760,70 +826,106 @@ export async function generateInspectionPdf(rfiData) {
         255
     );
 
-    // =============================
-    // Part I: RFI Details
-    // =============================
-
-    doc.setFont("helvetica", "bold").setFontSize(12);
-
-    doc.rect(30, 170, 540, 490);
-
-    doc.text("Part - I :", 40, 185);
-
-
-    // ==========================================
-    // RFI NUMBER
-    // ==========================================
-
-    // Slightly smaller font for RFI No.
-    doc.setFont("helvetica", "bold").setFontSize(10);
-
-    // Keep RFI text inside the right side of the border
-    const rfiNoText =
-        "RFI.No : " + (rfiData.rfi_Id || "………………");
-
-    // Available width inside the border
-    const rfiNoMaxWidth = 250;
-
-    // Automatically wrap long RFI number/text
-    const rfiNoLines =
-        doc.splitTextToSize(
-            rfiNoText,
-            rfiNoMaxWidth
-        );
-
-    // Start position
-    const rfiNoX = 300;
-    const rfiNoY = 185;
-
-    // Draw wrapped text
-    doc.text(
-        rfiNoLines,
-        rfiNoX,
-        rfiNoY,
-        {
-            maxWidth: rfiNoMaxWidth,
-            lineHeightFactor: 1.2
-        }
+    doc.rect(
+        30,
+        170,
+        540,
+        20
     );
 
-    doc.setFont("helvetica", "normal").setFontSize(10);
-    doc.text("Name of Contractor's Representative :", 40, 205);
-    doc.text(contractorRep, 212, 205);
-    doc.text("Contractor Submitted On:", 350, 205);
-    doc.text(conSubOn, 465, 205);
+    doc.setFont(
+        "helvetica",
+        "normal"
+    );
 
-    doc.text("RFI Raised On:", 40, 225);
-    doc.text(formattedRaisedOn, 130, 225);
-    doc.text("Engineer Submitted On:", 350, 225);
-    doc.text(enggSubOn, 465, 225);
+    doc.setFontSize(
+        11
+    );
+
+    doc.setTextColor(
+        0,
+        0,
+        0
+    );
+
+    const aeText = `Authority Engineer :- ${authorityEngineer}`;
+    let aeFont = 11;
+    while (aeFont > 7) {
+        doc.setFontSize(aeFont);
+        if (doc.getTextWidth(aeText) <= 520) break;
+        aeFont--;
+    }
+    doc.setFontSize(aeFont);
+    doc.text(aeText, 40, 185);
+
+    doc.setFillColor(
+        255,
+        255,
+        255
+    );
+
+    const LH = 12;
+    const wrap = (txt, width) =>
+        doc.splitTextToSize(String(txt ?? ""), width);
+
+    // Shrinks the font until the text fits on ONE line of the given width.
+    const fitSingleLine = (txt, width, fontStyle, startSize, minSize) => {
+        const str = String(txt ?? "");
+        let size = startSize;
+        doc.setFont("helvetica", fontStyle);
+        doc.setFontSize(size);
+        while (doc.getTextWidth(str) > width && size > minSize) {
+            size -= 0.25;
+            doc.setFontSize(size);
+        }
+        return { text: str, size };
+    };
+
+    doc.setFont("helvetica", "bold").setFontSize(12);
+    doc.text("Part - I :", 40, 205);
+
+    // RFI No : always a single line (shrinks if long)
+    const rfiNoFit = fitSingleLine(
+        "RFI.No : " + (rfiData.rfi_Id || "………………"),
+        245,
+        "bold",
+        10,
+        6
+    );
+    doc.setFont("helvetica", "bold").setFontSize(rfiNoFit.size);
+    doc.text(rfiNoFit.text, 300, 205);
+
+    // Fixed first row (225) and second row (245) -> the Java side relies on this
+    let rowY = 225;
+
+    doc.setFont("helvetica", "normal").setFontSize(10);
+
+    const repLabel = "Name of Contractor's Representative :";
+    const repX = 40 + doc.getTextWidth(repLabel) + 5;
+
+    // Contractor representative : always a single line (shrinks if long)
+    const repFit = fitSingleLine(contractorRep, 345 - repX, "normal", 10, 6);
+
+    doc.setFont("helvetica", "normal").setFontSize(10);
+    doc.text(repLabel, 40, rowY);
+    doc.setFontSize(repFit.size);
+    doc.text(repFit.text, repX, rowY);
+
+    doc.setFont("helvetica", "normal").setFontSize(10);
+    doc.text("Contractor Submitted On:", 350, rowY);
+    doc.text(conSubOn, 465, rowY);
+
+    rowY += LH + 8;   // = 245
+
+    doc.text("RFI Raised On:", 40, rowY);
+    doc.text(formattedRaisedOn, 130, rowY);
+    doc.text("Engineer Submitted On:", 350, rowY);
+    doc.text(enggSubOn, 465, rowY);
+
+    let curY = rowY + 26;
 
     doc.setTextColor(100, 100, 100);
     doc.setFont("helvetica", "bold");
-
-    // ==============================
-    // Inspection Details Label
-    // ==============================
 
     doc.setTextColor(
         100,
@@ -857,14 +959,20 @@ export async function generateInspectionPdf(rfiData) {
             [
                 "earthwork",
                 "blanketing"
-            ].includes(
-                normalizedStructureType
-            );
+            ].includes(normalizedStructureType);
+
+        const isTunnelOrTrackWork =
+            [
+                "tunnel",
+                "trackwork"
+            ].includes(normalizedStructureType);
 
         inspectionDetailsLabel =
             isEarthworkOrBlanketing
                 ? "Structure Type/Structure/Component/Element/Chainage From/Chainage To/Layer/Rfi-Description :"
-                : "Structure Type/Structure/Component/Element/Activity/Rfi-Description :";
+                : isTunnelOrTrackWork
+                    ? "Structure Type/Structure/Component/Element/Chainage From/Chainage To/Rfi-Description :"
+                    : "Structure Type/Structure/Component/Element/Activity/Rfi-Description :";
     }
 
     else if (
@@ -891,11 +999,6 @@ export async function generateInspectionPdf(rfiData) {
             "Structure Type/Structure/Component/Element/Activity/Rfi-Description :";
     }
 
-    doc.text(
-        inspectionDetailsLabel,
-        40,
-        245
-    );
 
     doc.setTextColor(
         0,
@@ -909,11 +1012,6 @@ export async function generateInspectionPdf(rfiData) {
             "normal"
         )
         .setFontSize(10);
-
-
-    // ==============================
-    // Inspection Details Text
-    // ==============================
 
     let inspectionDetailsText = "";
 
@@ -936,14 +1034,20 @@ export async function generateInspectionPdf(rfiData) {
             [
                 "earthwork",
                 "blanketing"
-            ].includes(
-                normalizedStructureType
-            );
+            ].includes(normalizedStructureType);
+
+        const isTunnelOrTrackWork =
+            [
+                "tunnel",
+                "trackwork"
+            ].includes(normalizedStructureType);
 
         inspectionDetailsText =
             isEarthworkOrBlanketing
                 ? `${StructureType}/${Structure}/${Component}/${Element}/${chainageFrom}/${chainageTo}/${layer}/${rfiSelectedDescription}`
-                : `${StructureType}/${Structure}/${Component}/${Element}/${activity}/${rfiSelectedDescription}`;
+                : isTunnelOrTrackWork
+                    ? `${StructureType}/${Structure}/${Component}/${Element}/${chainageFrom}/${chainageTo}/${rfiSelectedDescription}`
+                    : `${StructureType}/${Structure}/${Component}/${Element}/${activity}/${rfiSelectedDescription}`;
     }
 
     else if (
@@ -970,103 +1074,202 @@ export async function generateInspectionPdf(rfiData) {
             `${StructureType}/${Structure}/${Component}/${Element}/${activity}/${rfiSelectedDescription}`;
     }
 
+    // =====================================================
+    // FIXED PART II POSITION
+    //
+    // Part II always starts at PART2_Y. Everything in Part I
+    // (inspection details, location, description) is shrunk
+    // to fit above it, so the Java side can use fixed
+    // coordinates. KEEP IN SYNC with PART2_Y in the Java code.
+    // =====================================================
+    const PART2_Y = 465;
+    const PART1_CONTENT_BOTTOM = PART2_Y - 30;
+    const MIN_FONT = 6;
 
-    // ==============================
-    // Print Inspection Details
-    // ==============================
-
-    doc.text(
-        inspectionDetailsText,
-        40,
-        260,
-        {
-            maxWidth: 500,
-            lineHeightFactor: 1.2
-        }
-    );
-
-    doc.setFont("helvetica", "bold");
-    doc.text("Location:", 40, 282);
-
-    doc.setFont("helvetica", "normal");
     const devanagariBase64 = await loadFontAsBase64(devanagariFontUrl);
 
-    // ? Register + use font
     doc.addFileToVFS("NotoSansDevanagari-Regular.ttf", devanagariBase64);
     doc.addFont("NotoSansDevanagari-Regular.ttf", "NotoDeva", "normal");
 
-    doc.setFont("NotoDeva", "normal");
+    const measurePart1 = (fs) => {
+
+        const lh = fs * 1.2;
+
+        doc.setFont("helvetica", "bold").setFontSize(fs);
+        const labelLines = wrap(inspectionDetailsLabel, 500);
+        const locX = 40 + doc.getTextWidth("Location:") + 6;
+
+        doc.setFont("helvetica", "normal").setFontSize(fs);
+        const textLines = wrap(inspectionDetailsText, 500);
+
+        doc.setFont("NotoDeva", "normal").setFontSize(fs);
+        const locLines = wrap(locationText, 550 - locX);
+
+        doc.setFont("helvetica", "normal").setFontSize(fs);
+        const descLines = wrap(rfiDescription, 495);
+
+        const fixedH =
+            labelLines.length * lh + 2 +
+            textLines.length * lh + 10 +
+            Math.max(locLines.length, 1) * lh + 12 +
+            11;
+
+        return { fs, lh, labelLines, textLines, locLines, locX, descLines, fixedH };
+    };
+
+    const availableH = PART1_CONTENT_BOTTOM - curY;
+
+    const descBoxHeight = (m, lines) =>
+        Math.max(40, lines.length * m.lh + 14);
+
+    let part1 = measurePart1(10);
+
+    while (
+        part1.fixedH + descBoxHeight(part1, part1.descLines) > availableH &&
+        part1.fs > MIN_FONT
+    ) {
+        part1 = measurePart1(part1.fs - 0.25);
+    }
+
+    // Last resort: still too tall at the minimum font -> truncate description
+    let descLinesFinal = part1.descLines;
+
+    if (part1.fixedH + descBoxHeight(part1, descLinesFinal) > availableH) {
+
+        const allowedBoxH = availableH - part1.fixedH;
+        const maxDescLines = Math.max(
+            1,
+            Math.floor((allowedBoxH - 14) / part1.lh)
+        );
+
+        if (descLinesFinal.length > maxDescLines) {
+            descLinesFinal = descLinesFinal.slice(0, maxDescLines);
+            descLinesFinal[maxDescLines - 1] =
+                descLinesFinal[maxDescLines - 1].replace(/\s*\S{0,3}$/, "") + " ...";
+        }
+    }
+
+    const P1_FS = part1.fs;
+    const P1_LH = part1.lh;
+
+    // ---- Inspection details label ----
+    doc.setTextColor(100, 100, 100);
+    doc.setFont("helvetica", "bold").setFontSize(P1_FS);
+    doc.text(part1.labelLines, 40, curY, { lineHeightFactor: 1.2 });
+
+    curY += part1.labelLines.length * P1_LH + 2;
+
+    // ---- Inspection details text ----
+    doc.setTextColor(0, 0, 0);
+    doc.setFont("helvetica", "normal").setFontSize(P1_FS);
+    doc.text(part1.textLines, 40, curY, { lineHeightFactor: 1.2 });
+
+    curY += part1.textLines.length * P1_LH + 10;
+
+    // ---- Location ----
+    doc.setFont("helvetica", "bold").setFontSize(P1_FS);
+    doc.text("Location:", 40, curY);
+
+    doc.setFont("NotoDeva", "normal").setFontSize(P1_FS);
+    doc.text(part1.locLines, part1.locX, curY, { lineHeightFactor: 1.2 });
+
+    curY += Math.max(part1.locLines.length, 1) * P1_LH + 12;
+
+    // ---- RFI Description ----
+    doc.setFont("helvetica", "bold").setFontSize(P1_FS);
+    doc.text("RFI Description:", 40, curY);
+
+    doc.setFont("helvetica", "normal").setFontSize(P1_FS);
+
+    const descBoxY = curY + 11;
+    const descBoxH = descBoxHeight(part1, descLinesFinal);
+
+    doc.rect(40, descBoxY, 510, descBoxH);
+    doc.text(descLinesFinal, 45, descBoxY + 15, { lineHeightFactor: 1.2 });
+
+    curY = descBoxY + descBoxH;
+
+    // Part II is always fixed
+    const p2 = PART2_Y;
+
+    // restore defaults for the rest of the page
     doc.setFontSize(10);
 
-    doc.text(locationText, 85, 282, { maxWidth: 400 });
-
-    doc.setFont("helvetica", "bold");
-    doc.text("RFI Description:", 40, 317);
-    doc.setFont("helvetica", "normal");
-    doc.rect(40, 328, 510, 40);
-    doc.text(rfiDescription, 45, 343, { maxWidth: 500 });
-
-
-    // ==============================
-    // Part II: Engineer's Remarks & Approval
-    // ==============================
     doc.setFont("helvetica", "bold").setFontSize(12);
-    doc.text("Part - II : Engineer's Remarks", 40, 445);
+    doc.text("Part - II : Engineer's Remarks", 40, p2);
     doc.setFont("helvetica", "normal").setFontSize(10);
 
-    doc.text("Submitted By", 50, 460);
-    doc.text("Received By", 350, 460);
-    doc.text("Contractor", 50, 475);
-    doc.text("Engineer", 350, 475);
+    doc.text("Submitted By", 50, p2 + 15);
+    doc.text("Received By", 350, p2 + 15);
+    doc.text("Contractor", 50, p2 + 30);
+    doc.text("Engineer", 350, p2 + 30);
 
-    doc.rect(50, 490, 12, 12);  // Approved
-    doc.rect(350, 490, 12, 12); // Not Approved
+    const boxY = p2 + 45;
 
-    // Auto tick based on inspection status
+    doc.rect(50, boxY, 12, 12);
+    doc.rect(350, boxY, 12, 12);
+
     if (inspectionStatus === "Accepted") {
 
-        // Approved tick
         doc.setLineWidth(1.5);
-        doc.line(52, 496, 55, 499);
-        doc.line(55, 499, 60, 492);
+        doc.line(52, boxY + 6, 55, boxY + 9);
+        doc.line(55, boxY + 9, 60, boxY + 2);
         doc.setLineWidth(1);
 
     } else if (inspectionStatus === "Rejected") {
 
-        // Not Approved tick
         doc.setLineWidth(1.5);
-        doc.line(352, 496, 355, 499);
-        doc.line(355, 499, 360, 492);
+        doc.line(352, boxY + 6, 355, boxY + 9);
+        doc.line(355, boxY + 9, 360, boxY + 2);
         doc.setLineWidth(1);
     }
 
-    doc.text("Approved", 70, 500);
-    doc.text("Not Approved", 370, 500);
+    doc.text("Approved", 70, boxY + 10);
+    doc.text("Not Approved", 370, boxY + 10);
 
     doc.setFont("helvetica", "bold").setFontSize(11);
-    doc.text("Remarks:", 40, 530);
+    doc.text("Remarks:", 40, p2 + 85);
 
     doc.setFont("helvetica", "normal").setFontSize(10);
-    const remarksY = 550;
+    const remarksY = p2 + 105;
     const remarkText =
         String(inspectionStatus || "").trim().toLowerCase() === "rejected"
             ? engineerRemarks || ""
             : "";
-    const maxWidth = doc.internal.pageSize.getWidth() - 100;
-    const wrappedText = doc.splitTextToSize(remarkText, maxWidth);
-    doc.text(wrappedText, 50, remarksY);
+
+    let wrappedText = wrap(remarkText, 495);
+
+    const remarksMaxBottom = 745;
+    const maxRemarkLines =
+        Math.max(1, Math.floor((remarksMaxBottom - remarksY) / LH) + 1);
+
+    if (wrappedText.length > maxRemarkLines) {
+        wrappedText = wrappedText.slice(0, maxRemarkLines);
+        wrappedText[maxRemarkLines - 1] =
+            wrappedText[maxRemarkLines - 1].replace(/\s*\S{0,3}$/, "") + " ...";
+    }
+
+    doc.text(wrappedText, 50, remarksY, { lineHeightFactor: 1.2 });
+
+    const partIBottom = Math.max(
+        660,
+        remarksY + (wrappedText.length - 1) * LH + 15
+    );
+
+    doc.setLineWidth(1);
+    doc.rect(30, 190, 540, partIBottom - 190);
 
     // Signature placeholders
     // Reuse existing page height
     let pageHeight = doc.internal.pageSize.getHeight();
     const signY = pageHeight - 60;
     doc.text("Contractor Representative", 80, signY);
-    doc.text("SWR Representative", 316, signY);
+    doc.text("SWR/AE Representative", 316, signY);
 
     // ==============================
     // Measurement Record (mandatory)
     // ==============================
-    // ============================== // Measurement Record (mandatory) // ==============================
+    // ============================== // Measurement Record (mandatory) // ============================== 
     doc.addPage();
 
     // Draw border FIRST
@@ -1076,16 +1279,139 @@ export async function generateInspectionPdf(rfiData) {
 
 
     /* ================= VALIDATION HISTORY ================= */
+    // One block per validation: details row, its site images, its supporting
+    // files (images are embedded, PDFs are merged right after the block) and
+    // an "End of Validation" marker.
 
     const validationList = Array.isArray(rfiData.validationList)
         ? rfiData.validationList
         : [];
 
+    const validationInserts = [];
+
     if (validationList.length > 0) {
+
+        const VAL_LEFT = 40;
+        const VAL_WIDTH = 515;
+        const VAL_PAGE_BOTTOM = 800;
+        const VAL_IMG_MAX_W = 240;
+        const VAL_IMG_MAX_H = 150;
+
+        const drawPageBorder = () => {
+            doc.setDrawColor(0);
+            doc.setLineWidth(1);
+            doc.rect(30, 30, 540, 800);
+        };
+
+        const newBorderedPage = () => {
+            doc.addPage();
+            drawPageBorder();
+            y = 50;
+        };
+
+        const ensureValSpace = (needed) => {
+            if (y + needed > VAL_PAGE_BOTTOM) {
+                newBorderedPage();
+            }
+        };
+
+        const printValLine = (text, { bold = false, size = 8, indent = 6 } = {}) => {
+            doc.setFont("helvetica", bold ? "bold" : "normal").setFontSize(size);
+
+            const lines = doc.splitTextToSize(String(text), VAL_WIDTH - indent);
+            const lineHeight = size * 1.25;
+
+            ensureValSpace(lines.length * lineHeight + 4);
+            doc.text(lines, VAL_LEFT + indent, y + size);
+            y += lines.length * lineHeight + 4;
+        };
+
+        const blobToDataURL = (blob) =>
+            new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+
+        const imageFormatOf = (dataUrl) => {
+            const value = String(dataUrl || "").toLowerCase();
+            if (value.startsWith("data:image/png")) return "PNG";
+            if (value.startsWith("data:image/webp")) return "WEBP";
+            return "JPEG";
+        };
+
+        // same endpoints the "View" buttons use
+        const fetchValidationBlob = async (kind, attachmentId) => {
+            if (attachmentId === null || attachmentId === undefined) return null;
+
+            const endpoint = kind === "image" ? "view-site-image" : "view-file";
+
+            try {
+                const response = await fetch(
+                    `${API_BASE_URL}/api/validation/${endpoint}?id=${encodeURIComponent(attachmentId)}`,
+                    { credentials: "include" }
+                );
+
+                if (!response.ok) {
+                    console.error("Validation attachment request failed:", response.status, kind, attachmentId);
+                    return null;
+                }
+
+                return await response.blob();
+
+            } catch (err) {
+                console.error("Validation attachment error:", kind, attachmentId, err);
+                return null;
+            }
+        };
+
+        const drawValImage = async (dataUrl, caption) => {
+            let w = VAL_IMG_MAX_W;
+            let h = VAL_IMG_MAX_H;
+
+            try {
+                const props = doc.getImageProperties(dataUrl);
+                const ratio = Math.min(VAL_IMG_MAX_W / props.width, VAL_IMG_MAX_H / props.height);
+                w = props.width * ratio;
+                h = props.height * ratio;
+            } catch (err) {
+                console.error("Unable to read image size:", err);
+            }
+
+            printValLine(caption);
+            ensureValSpace(h + 10);
+
+            try {
+                doc.addImage(dataUrl, imageFormatOf(dataUrl), VAL_LEFT + 6, y, w, h);
+                y += h + 10;
+            } catch (err) {
+                console.error("Unable to draw image:", err);
+                printValLine("(Unable to render this image)");
+            }
+        };
+
         doc.setFont("helvetica", "bold").setFontSize(11);
         doc.text("Validation History:", 40, y);
+        y += 8;
 
-        const validationRows = validationList.map((item, index) => {
+        let needNewPage = false;
+
+        for (let i = 0;i < validationList.length;i++) {
+
+            const item = validationList[i] || {};
+            const total = validationList.length;
+
+            // A previous validation had PDFs merged right after its page,
+            // so this validation has to start on a fresh page.
+            if (needNewPage) {
+                newBorderedPage();
+                needNewPage = false;
+            } else {
+                ensureValSpace(70);
+            }
+
+            // ----- 1) validation details row -----
             const rawDate = item?.validatedOn || item?.sentForValidationAt || "";
             let formattedDate = rawDate ? String(rawDate) : "";
 
@@ -1110,57 +1436,186 @@ export async function generateInspectionPdf(rfiData) {
                 item?.comment ? `Comment: ${item.comment}` : ""
             ].filter(Boolean).join("\n");
 
-            return [
-                index + 1,
-                item?.validationType || "",
-                item?.validatorName || item?.validatedByUserName || "",
-                String(item?.status || "").replaceAll("_", " "),
-                formattedDate,
-                remarksAndComment
-            ];
-        });
+            const startPageNo = doc.internal.getNumberOfPages();
 
-        autoTable(doc, {
-            startY: y + 8,
-            head: [[
-                "No.",
-                "Validation Type",
-                "Validated By",
-                "Status",
-                "Validated On",
-                "Remarks / Comment"
-            ]],
-            body: validationRows,
-            margin: { left: 40, right: 40, bottom: 45 },
-            styles: {
-                font: "helvetica",
-                fontSize: 7,
-                cellPadding: 3,
-                overflow: "linebreak",
-                valign: "top",
-                lineColor: [190, 190, 190],
-                lineWidth: 0.25,
-                textColor: [0, 0, 0]
-            },
-            headStyles: {
-                fillColor: [220, 220, 220],
-                textColor: [0, 0, 0],
-                fontStyle: "bold"
-            },
-            columnStyles: {
-                0: { cellWidth: 25, halign: "center" },
-                1: { cellWidth: 75 },
-                2: { cellWidth: 85 },
-                3: { cellWidth: 65 },
-                4: { cellWidth: 90 },
-                5: { cellWidth: "auto" }
-            },
-            theme: "grid",
-            rowPageBreak: "avoid"
-        });
+            autoTable(doc, {
+                startY: y,
+                head: [[
+                    "No.",
+                    "Validation Type",
+                    "Validated By",
+                    "Status",
+                    "Validated On",
+                    "Remarks / Comment"
+                ]],
+                body: [[
+                    i + 1,
+                    item?.validationType || "",
+                    item?.validatorName || item?.validatedByUserName || "",
+                    String(item?.status || "").replaceAll("_", " "),
+                    formattedDate,
+                    remarksAndComment
+                ]],
+                margin: { left: 40, right: 40, bottom: 45 },
+                styles: {
+                    font: "helvetica",
+                    fontSize: 7,
+                    cellPadding: 3,
+                    overflow: "linebreak",
+                    valign: "top",
+                    lineColor: [190, 190, 190],
+                    lineWidth: 0.25,
+                    textColor: [0, 0, 0]
+                },
+                headStyles: {
+                    fillColor: [220, 220, 220],
+                    textColor: [0, 0, 0],
+                    fontStyle: "bold"
+                },
+                columnStyles: {
+                    0: { cellWidth: 25, halign: "center" },
+                    1: { cellWidth: 75 },
+                    2: { cellWidth: 85 },
+                    3: { cellWidth: 65 },
+                    4: { cellWidth: 90 },
+                    5: { cellWidth: "auto" }
+                },
+                theme: "grid",
+                rowPageBreak: "avoid",
+                // pages added by the table need the page border too
+                didDrawPage: (data) => {
+                    if (data.pageNumber > startPageNo) {
+                        drawPageBorder();
+                    }
+                }
+            });
 
-        // Start the Enclosures section after the validation table.
-        y = (doc.lastAutoTable?.finalY || y + 20) + 20;
+            y = (doc.lastAutoTable?.finalY || y + 20) + 8;
+
+            // ----- 2) site images of this validation -----
+            const siteImages = Array.isArray(item.siteImages) ? item.siteImages : [];
+
+            if (siteImages.length > 0) {
+                printValLine(`Site Images (${siteImages.length}):`, { bold: true, size: 9, indent: 0 });
+            }
+
+            for (let k = 0;k < siteImages.length;k++) {
+
+                const img = siteImages[k];
+                const name = img?.originalFileName || img?.imageFileName || "Site Image";
+
+                const blob = await fetchValidationBlob("image", img?.id);
+
+                if (!blob || !blob.type || !blob.type.startsWith("image/")) {
+                    printValLine(`${k + 1}. ${name} - (unable to load image)`);
+                    continue;
+                }
+
+                try {
+                    const dataUrl = await blobToDataURL(blob);
+                    await drawValImage(dataUrl, `${k + 1}. ${name}`);
+                } catch (err) {
+                    console.error("Site image error:", err);
+                    printValLine(`${k + 1}. ${name} - (unable to load image)`);
+                }
+            }
+
+            // ----- 3) supporting files of this validation -----
+            const supportFiles = Array.isArray(item.files) ? item.files : [];
+            const validationPdfBlobs = [];
+
+            if (supportFiles.length > 0) {
+                y += 2;
+                printValLine(`Supporting Files (${supportFiles.length}):`, { bold: true, size: 9, indent: 0 });
+            }
+
+            for (let f = 0;f < supportFiles.length;f++) {
+
+                const file = supportFiles[f];
+                const name = file?.originalFileName || file?.fileName || "Supporting File";
+                const label =
+                    `${f + 1}. ${name}` +
+                    (file?.description ? ` - ${file.description}` : "");
+
+                const blob = await fetchValidationBlob("file", file?.id);
+
+                if (!blob) {
+                    printValLine(`${label} - (unable to load file)`);
+                    continue;
+                }
+
+                const isPdfFile =
+                    blob.type === "application/pdf" ||
+                    /\.pdf$/i.test(name);
+
+                if (isPdfFile) {
+
+                    const validPdf = await getValidPdfBlob(blob);
+
+                    if (validPdf) {
+                        validationPdfBlobs.push(validPdf);
+                        printValLine(`${label} (PDF attached on the following pages)`);
+                    } else {
+                        printValLine(`${label} - (unable to attach PDF)`);
+                    }
+
+                } else if (blob.type && blob.type.startsWith("image/")) {
+
+                    try {
+                        const dataUrl = await blobToDataURL(blob);
+                        await drawValImage(dataUrl, label);
+                    } catch (err) {
+                        console.error("Supporting image error:", err);
+                        printValLine(`${label} - (unable to load image)`);
+                    }
+
+                } else {
+                    printValLine(`${label} - (file type cannot be embedded)`);
+                }
+            }
+
+            // ----- 4) end of this validation -----
+            const endText = `*** End of Validation ${i + 1} of ${total} ***`;
+
+            if (validationPdfBlobs.length > 0) {
+
+                // PDFs are merged right after this page; the end marker is
+                // stamped on the last page of those PDFs (mergeWithExternalPdfs).
+                validationInserts.push({
+                    afterPage: doc.internal.getNumberOfPages(),
+                    pdfBlobs: validationPdfBlobs,
+                    endText
+                });
+
+                needNewPage = true;
+
+            } else {
+
+                ensureValSpace(30);
+                y += 4;
+
+                doc.setDrawColor(150);
+                doc.setLineWidth(0.5);
+                doc.line(VAL_LEFT, y, VAL_LEFT + VAL_WIDTH, y);
+                doc.setDrawColor(0);
+                doc.setLineWidth(1);
+
+                y += 14;
+
+                doc.setFont("helvetica", "bold").setFontSize(9);
+                doc.text(endText, 297.5, y, { align: "center" });
+
+                y += 18;
+            }
+        }
+
+        // The last validation had PDFs: the Enclosures section must not share
+        // that page, otherwise the PDFs would be merged in front of it.
+        if (needNewPage) {
+            newBorderedPage();
+        } else {
+            y += 10;
+        }
     }
 
     /* ================= ENCLOSURES ================= */
@@ -1654,7 +2109,9 @@ if (
         startY: tableStartY,
 
         head: [[
-            "Activity",
+            ...(String(rfiCategory).trim().toUpperCase() === "WORK"
+                ? ["Component", "Element", "Activity"]
+                : []),
             "Type of Measurement",
             "Units",
             "L",
@@ -1666,24 +2123,21 @@ if (
         ]],
 
         body: measurements.map((m) => [
-            m.activityName || "",
-
+            ...(String(rfiCategory).trim().toUpperCase() === "WORK"
+                ? [
+                    m.component || "",
+                    m.element || "",
+                    m.activityName || ""
+                ]
+                : []),
             m.type || "",
-
             m.units || "",
-
             m.l || "",
-
             m.b || "",
-
             m.h || "",
-
             m.weight || "",
-
             m.no || "",
-
             m.total || ""
-
         ]),
 
         styles: {
@@ -2105,7 +2559,7 @@ if (
 
 
 
-    // Enclosure Section...
+    // Enclosure Section...	
 
 
     const addedPdfFingerprints = new Set();
@@ -2156,7 +2610,8 @@ if (
             enclosures: enclosurePdfBlobs,
             supporting: supportingPdfBlobs,
             testReports: testReportPdfBlobs,
-            attachments: attachmentPdfBlobs
+            attachments: attachmentPdfBlobs,
+            validationInserts
         }
     };
 }

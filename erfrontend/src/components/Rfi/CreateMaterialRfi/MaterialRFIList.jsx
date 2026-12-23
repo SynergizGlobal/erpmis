@@ -74,6 +74,12 @@ function StatusBadge({ status }) {
     );
 }
 
+function formatTextCell(value) {
+    if (value == null || value === "") return "";
+
+    return `="${String(value).replace(/"/g, '""')}"`;
+}
+
 function exportToCsv(rows, materialNameMap, itemNameMap) {
     const headers = [
         "RFI ID",
@@ -90,18 +96,23 @@ function exportToCsv(rows, materialNameMap, itemNameMap) {
     ];
 
     const csvRows = rows.map((item) => [
-        item.rfiId ?? item.rfi_Id ?? "",
-        item.projectName ?? item.project ?? "",
-        item.item != null
-            ? itemNameMap?.[item.item] ?? item.item
-            : "",
-        item.materialName ??
+        formatTextCell(item.rfiId ?? item.rfi_Id),
+        formatTextCell(item.projectName ?? item.project),
+        formatTextCell(
+            item.item != null
+                ? itemNameMap?.[item.item] ?? item.item
+                : ""
+        ),
+        formatTextCell(
+            item.materialName ??
             item.material ??
-            getMaterialsText(item, materialNameMap) ??
-            "",
-        item.batchLotNo ?? "",
-        item.location ?? "",
-        item.nameOfRepresentative ?? "",
+            getMaterialsText(item, materialNameMap)
+        ),
+        formatTextCell(item.batchLotNo),
+        formatTextCell(item.location),
+        formatTextCell(item.nameOfRepresentative),
+
+        // Date columns: no text conversion
         item.dateOfSubmission ?? item.createdAt ?? "",
         [
             item.dateOfInspection ?? "",
@@ -110,7 +121,8 @@ function exportToCsv(rows, materialNameMap, itemNameMap) {
         item.contractorSubmittedOn ??
             item.contractor_submitted_date ??
             "",
-        item.rfiStatus ?? item.status ?? "",
+
+        formatTextCell(item.rfiStatus ?? item.status),
     ]);
 
     const escapeCell = (value) => {

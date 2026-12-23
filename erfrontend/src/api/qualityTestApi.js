@@ -25,6 +25,15 @@ export const getTestObligation = (id) =>
 export const getTestObligationDetail = (id) =>
   axiosInstance.get(`${BASE_URL}/test-obligations/${id}/detail`).then((r) => r.data);
 
+export const getAssignableUsers = (obligationId, type) =>
+  axiosInstance.get(`${BASE_URL}/test-obligations/${obligationId}/assignable-users`, { params: { type } }).then((r) => r.data);
+
+export const getAssignments = (obligationId) =>
+  axiosInstance.get(`${BASE_URL}/test-obligations/${obligationId}/assignments`).then((r) => r.data);
+
+export const saveAssignments = (obligationId, type, userIds) =>
+  axiosInstance.put(`${BASE_URL}/test-obligations/${obligationId}/assignments`, { type, userIds }).then((r) => r.data);
+
 /**
  * "Create Test Obligation" wizard — sends the form payload as a JSON blob
  * plus zero or more files in one multipart request, since attachments are
@@ -170,3 +179,4 @@ export default axiosInstance;
 /** Contractor enters one 1 / 7 / 28 day stage of a Cube Compressive Strength record. Returns the refreshed detail. */
 export const saveTestStage = (id, stageId, payload) =>
   axiosInstance.put(`${BASE_URL}/test-obligations/${id}/stages/${stageId}`, payload).then((r) => r.data);
+

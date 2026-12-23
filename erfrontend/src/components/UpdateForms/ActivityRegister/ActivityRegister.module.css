@@ -1,0 +1,345 @@
+/*
+  Activity Register - only styles that are NOT already in App.css.
+  Reused from App.css: innerPage, pageHeading, rightBtns, form-row, form-field, flex-4, form-post-buttons,
+  btn, btn-primary, btn-secondary, dataTable, table, searchBar, showEntriesCount, searchRow,
+  paginationRow, pagination, pageBtn, activePage, ellipsis, red, gap-10.
+  Colours use the variables defined in App.css :root.
+*/
+
+/* ---------- Heading ----------
+   App.css .pageHeading positions the h2 absolutely, so on other pages the band's height comes
+   from the buttons on the right. This page has no buttons, so give the band the same height
+   and keep the title centred. */
+:global(.pageHeading).headingNoBtns {
+  justify-content: center;
+  min-height: 70px;
+}
+:global(.pageHeading).headingNoBtns h2 {
+  position: static;
+  transform: none;
+  margin: 0;
+}
+
+/* ---------- Table ---------- */
+.tableScroll {
+  overflow-x: auto;
+}
+.tableScroll table {
+  border-collapse: collapse;
+  min-width: 1300px;
+  font-size: 14px;
+}
+.tableScroll td {
+  border-bottom: 1px solid var(--table-borders);
+  color: var(--table-text);
+}
+.textLeft {
+  text-align: left !important;
+}
+.nowrap {
+  white-space: nowrap;
+}
+
+/* ---------- Status badge ---------- */
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badgeGreen {
+  background: #DCFCE7;
+  color: #166534;
+}
+.badgeGrey {
+  background: var(--ligh-grey);
+  color: var(--secondary-text);
+}
+.badgeRed {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+
+/* ---------- Row action menu ---------- */
+.kebabBtn {
+  border: 1px solid var(--borders-inputs);
+  background: var(--white);
+  border-radius: 4px;
+  padding: 4px 6px;
+  cursor: pointer;
+  display: inline-flex;
+}
+.actionMenu {
+  position: fixed;
+  z-index: 50;
+  min-width: 160px;
+  background: var(--white);
+  border: 1px solid var(--borders-cards);
+  border-radius: 6px;
+  box-shadow: var(--shadows-cards);
+  padding: 4px 0;
+  text-align: left;
+}
+.actionMenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--primary-text);
+}
+.actionMenu button:hover:not(:disabled) {
+  background: var(--table-hover);
+}
+.actionMenu button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- Notices ---------- */
+.noteBox,
+.errorBox {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 4px;
+  font-size: 14px;
+  margin: 12px 0;
+}
+.noteBox {
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+}
+.errorBox {
+  background: #FEF2F2;
+  border: 1px solid #FCA5A5;
+  color: #B91C1C;
+}
+.fieldError {
+  color: var(--color-red);
+  font-size: 12px;
+}
+
+/* ---------- Popup (Page 2) ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal {
+  background: var(--white);
+  border-radius: 8px;
+  width: 100%;
+  max-width: 760px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadows-cards);
+}
+.modalLg {
+  max-width: 1050px;
+}
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--table-header-background);
+  color: var(--table-header-text);
+  border-radius: 8px 8px 0 0;
+}
+.modalHeader h5 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--table-header-text);
+}
+.closeBtn {
+  border: 0;
+  background: transparent;
+  color: var(--table-header-text);
+  cursor: pointer;
+  display: flex;
+  font-size: 20px;
+}
+.modalBody {
+  padding: 16px;
+  overflow-y: auto;
+}
+.modalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---------- View tabs and cards (Page 2) ---------- */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: 14px;
+}
+.tab {
+  border: 0;
+  background: transparent;
+  padding: 8px 16px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--secondary-text);
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+}
+.tabActive {
+  color: var(--primary-color);
+  border-bottom-color: var(--primary-color);
+}
+.detailGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.card {
+  border: 1px solid var(--borders-cards);
+  border-radius: 6px;
+  padding: 12px;
+}
+.card h6 {
+  margin: 0 0 10px;
+}
+.kv {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 6px 10px;
+  font-size: 14px;
+}
+.kv span:nth-child(odd) {
+  color: var(--secondary-text);
+}
+
+@media (max-width: 767px) {
+  .detailGrid {
+    grid-template-columns: 1fr;
+  }
+  .kv {
+    grid-template-columns: 110px 1fr;
+  }
+  .modalFooter {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+/* ---------- Revisions (Page 3) ---------- */
+.infoBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  background: var(--transparent-blue);
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+.revBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 13px;
+  background: #DCFCE7;
+  color: #166534;
+}
+.revOld {
+  background: var(--ligh-grey);
+  color: var(--secondary-text);
+}
+.changeList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.changeList li + li {
+  margin-top: 4px;
+}
+
+/* ---------- Edit form (Page 4, also used by Delete) ---------- */
+.warnBox {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 4px;
+  font-size: 14px;
+  margin-bottom: 12px;
+  background: #FFF7E6;
+  border: 1px solid #F5C26B;
+}
+.textarea {
+  width: 100%;
+  min-height: 80px;
+  border: 1px solid var(--borders-inputs);
+  border-radius: 4px;
+  resize: vertical;
+}
+/* Edit icon inside a table cell (Unit, Current Scope, Exp. Start, Exp. Finish) */
+.cellEdit {
+  border: none;
+  background: transparent;
+  padding: 0 0 0 4px;
+  cursor: pointer;
+  color: var(--primary-color);
+  vertical-align: middle;
+}
+.cellEdit:hover {
+  opacity: 0.7;
+}
+
+/* ---------- Clear Actuals (Page 6) ---------- */
+.radioRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+.radioRow label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.sectionTitle {
+  margin: 14px 0 8px;
+}
+.summaryBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 24px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 14px;
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+}

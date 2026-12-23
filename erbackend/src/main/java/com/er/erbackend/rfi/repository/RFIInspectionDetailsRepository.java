@@ -156,6 +156,9 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 	          AND r.is_deleted = FALSE
 	          AND r.rfi_category = 'WORK'
 	          AND m.total_qty IS NOT NULL
+	          -- skip quantities already cleared in Activity Register > Clear Actuals
+	          AND NOT EXISTS (SELECT 1 FROM p6_activity_actuals_clear c
+	                          WHERE c.rfi_id_fk = r.id AND c.p6_activity_id_fk = p.p6_activity_id)
 	        RETURNING p6_activity_id_fk
 	    )
 	    SELECT DISTINCT p6_activity_id_fk
@@ -193,6 +196,10 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 	          AND r.rfi_category = 'WORK'
 	          AND m.activity_id_fk IS NOT NULL
 	          AND m.total_qty IS NOT NULL
+	          -- skip quantities already cleared in Activity Register > Clear Actuals
+	          -- (a shared RFI that is reopened and closed again must not bring them back)
+	          AND NOT EXISTS (SELECT 1 FROM p6_activity_actuals_clear c
+	                          WHERE c.rfi_id_fk = r.id AND c.p6_activity_id_fk = m.activity_id_fk)
 	        RETURNING p6_activity_id_fk
 	    )
 	    SELECT DISTINCT p6_activity_id_fk
@@ -215,6 +222,14 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 	    """, nativeQuery = true)
 	int updateP6ActivityCompletedFromProgress(
 	        @Param("activityIds") List<Long> activityIds);
+	
+	
+	@Modifying
+	@Query(value = """
+	    DELETE FROM p6_activity_progress
+	    WHERE remarks = 'from RFI - ' || CAST(:rfiId AS TEXT)
+	    """, nativeQuery = true)
+	int deleteProgressByRfiId(@Param("rfiId") Long rfiId);
 	
 	
 }

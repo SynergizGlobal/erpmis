@@ -43,6 +43,16 @@ public class Issue {
 	private String[] structure_ids,structure_types;
 	private List<Issue> issueStructureTypesList,issueStructuresList,issueComponentsList;
 
+	// Verification by the Construction Site Office (status "To Be Verified" -> "Raised" or "Rejected").
+    private String verified_by,verified_by_name,verified_date,verification_remarks,verify_action;
+    // True when the logged-in user may approve / reject this issue.
+    private boolean canVerify, canAssign, canEscalate, canClose;
+
+    // Issue Log (Movement History): who the issue was with at each step (stored on new history rows).
+    private String history_status, with_organization, with_person_name;
+    private boolean external_agency;
+
+	
 	private boolean readonlyForm = true;
 	private MultipartFile issueFile;
 	

@@ -58,7 +58,7 @@
   cursor: pointer;
 }
 
-.table {
+/*.table {
   width: 100%;
   border-collapse: collapse;
 }
@@ -70,7 +70,7 @@
 .table td {
   padding: 10px;
   border-bottom: 1px solid #ddd;
-}
+}*/
 
 .actionCol {
   width: 100px;
@@ -172,4 +172,76 @@
   font-size: 13px;
   margin-top: 5px;
   display: block;
+}
+
+/* make sure all columns have room, let the table scroll sideways if needed */
+.table {
+  width: 100%;
+  min-width: max-content;
+  border-collapse: collapse;
+}
+
+.table th {
+  text-align: left;
+  min-width: 120px;
+  white-space: normal;      /* long names like "RDSO Drawing Approval Agency" wrap */
+  vertical-align: middle;
+}
+
+.table td {
+  padding: 10px;
+  border-bottom: 1px solid #ddd;
+  min-width: 120px;
+}
+
+/* the order dropdown */
+.approvalOrder {
+  width: 86px;
+  min-width: 86px;
+  padding: 6px 28px 6px 12px;  /* right padding leaves room for the arrow */
+  font-size: 14px;
+  text-align-last: center;     /* centres the selected number */
+  cursor: pointer;
+}
+
+/* disabled (view mode) should still be readable, just greyed background */
+.approvalOrder:disabled {
+  color: #222;
+  -webkit-text-fill-color: #222;
+  opacity: 1;
+  background-color: #f3f4f6;
+  cursor: not-allowed;
+}
+
+/* the scroll box: scrolls both directions, header + first column stay put */
+.matrixScroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+/* header row sticks to the top */
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #1f4e8c;   /* use the same blue your table header already has */
+  color: #fff;
+}
+
+/* top-left corner: sticks in BOTH directions, must sit above everything */
+.table thead th.stickyCorner {
+  left: 0;
+  z-index: 4;
+  min-width: 180px;
+}
+
+/* first column (drawing types) sticks to the left */
+.table tbody td.stickyCol {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  font-weight: 600;
+  min-width: 180px;
+  box-shadow: 2px 0 0 #ddd;   /* thin divider so scrolled cells don't blend in */
 }

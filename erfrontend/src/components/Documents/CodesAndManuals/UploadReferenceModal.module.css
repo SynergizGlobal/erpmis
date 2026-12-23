@@ -1,0 +1,178 @@
+.form {
+	width: 100%;
+}
+
+.formRow {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 28px;
+}
+
+.formRow + .formRow {
+	margin-top: 24px;
+}
+
+.formGroup {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.formGroup label {
+	margin-bottom: 6px;
+	color: var(--primary-text, #0f172a);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.formGroup input,
+.formGroup select {
+	width: 100%;
+	min-height: 38px;
+	padding: 7px 10px;
+	color: var(--primary-text, #0f172a);
+	background: var(--white, #fff);
+	border: 1px solid var(--borders-inputs, #cbd5e1);
+	border-radius: 5px;
+	outline: none;
+	font: inherit;
+	font-size: 14px;
+}
+
+.formGroup input:focus,
+.formGroup select:focus {
+	border-color: var(--primary-color, #1e4f8a);
+	box-shadow: 0 0 0 3px rgba(30, 79, 138, 0.14);
+}
+
+.formGroup input[aria-invalid='true'],
+.formGroup select[aria-invalid='true'] {
+	border-color: var(--color-red, #dc2626);
+}
+
+.selectWrapper {
+	position: relative;
+}
+
+.selectWrapper select {
+	padding-right: 34px;
+	appearance: none;
+	cursor: pointer;
+}
+
+.selectWrapper::after {
+	position: absolute;
+	top: 50%;
+	right: 12px;
+	color: var(--primary-color, #1e4f8a);
+	content: '\25BE';
+	pointer-events: none;
+	transform: translateY(-50%);
+}
+
+.fileSection {
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 26px;
+}
+
+.uploadFileButton {
+	flex: 0 0 auto;
+}
+
+.uploadFileButton,
+.submitButton,
+.cancelButton {
+	min-height: 36px;
+	padding: 8px 18px;
+	border-radius: 18px;
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.uploadFileButton,
+.submitButton {
+	color: var(--white, #fff);
+	background: var(--primary-color, #1e4f8a);
+	border: 1px solid var(--primary-color, #1e4f8a);
+}
+
+.uploadFileButton:hover,
+.submitButton:hover {
+	background: var(--primary-fade-color, #0b2f63);
+	border-color: var(--primary-fade-color, #0b2f63);
+}
+
+.cancelButton {
+	color: var(--primary-text, #0f172a);
+	background: var(--white, #fff);
+	border: 1px solid var(--borders-inputs, #cbd5e1);
+}
+
+.cancelButton:hover {
+	background: var(--ligh-grey, #f4f6f8);
+}
+
+.uploadFileButton:focus-visible,
+.submitButton:focus-visible,
+.cancelButton:focus-visible {
+	outline: 3px solid rgba(37, 99, 235, 0.3);
+	outline-offset: 2px;
+}
+
+.fileName {
+	min-width: 0;
+	flex: 1 1 auto;
+	margin: 0;
+	overflow: hidden;
+	color: var(--secondary-text, #475569);
+	font-size: 13px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.hiddenFileInput {
+	display: none;
+}
+
+.requiredText {
+	margin-top: 5px;
+	color: var(--color-red, #dc2626);
+	font-size: 13px;
+}
+
+.feedbackMessage {
+	width: 100%;
+	min-height: 20px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 12px auto 0;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 20px;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+.feedbackSuccess {
+	color: #15803d;
+}
+
+.feedbackError {
+	color: var(--color-red, #dc2626);
+}
+
+@media (max-width: 767px) {
+	.formRow {
+		grid-template-columns: 1fr;
+		gap: 18px;
+	}
+
+	.formRow + .formRow {
+		margin-top: 18px;
+	}
+}

@@ -1,0 +1,418 @@
+.epcBillBankPage {
+    padding: 20px;
+    background: #f7f9fc;
+    min-height: 100vh;
+}
+
+.epcUploadPanel {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.5fr auto;
+    gap: 15px;
+    background: #fff;
+    padding: 20px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 20px;
+    align-items: end;
+}
+
+.epcField {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.epcField label,
+.epcEditModal label {
+    font-weight: 600;
+    font-size: 13px;
+    color: #344054;
+}
+
+.epcUploadPanel select,
+.epcUploadPanel input,
+.epcEditModal input,
+.epcEditModal textarea {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid #d0d5dd;
+    border-radius: 6px;
+    box-sizing: border-box;
+}
+
+.epcUploadPanel button,
+.epcModalActions button {
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+    background: #175cd3;
+    color: white;
+}
+
+.epcUploadPanel button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.epcUploadSummary {
+    background: #fff;
+    padding: 15px;
+    margin-bottom: 15px;
+    border: 1px solid #d0d5dd;
+    border-radius: 8px;
+}
+
+.epcTableWrapper {
+    overflow: auto;
+    max-height: 75vh;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.epcBillTable {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 1800px;
+}
+
+.epcBillTable th,
+.epcBillTable td {
+    border-bottom: 1px solid #e4e7ec;
+    padding: 10px;
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.epcBillTable th {
+    background: #f2f4f7;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.epcBillTable td:nth-child(14) {
+    white-space: normal;
+    min-width: 300px;
+}
+/* Edit button in EPC Bill table */
+.epcBillTable td button {
+    background-color: #2563eb !important;
+    color: #000000 !important;
+    border: 1px solid #2563eb;
+    border-radius: 5px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.epcBillTable td button:hover {
+    background-color: #1d4ed8 !important;
+    color: #000000 !important;
+}
+
+.epcBillTable td button:focus {
+    outline: 2px solid #93c5fd;
+    outline-offset: 2px;
+}
+
+.epcModalOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 1000;
+}
+
+.epcEditModal {
+    width: 100%;
+    max-width: 650px;
+    max-height: 85vh;
+    overflow-y: auto;
+    background: #fff;
+    padding: 24px;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+.epcEditModal h3 {
+    margin: 0 0 18px;
+}
+
+.epcEditModal p {
+    margin-bottom: 18px;
+}
+
+.epcEditModal label {
+    display: block;
+    margin: 12px 0 6px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.epcEditModal input,
+.epcEditModal textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 11px;
+    border: 1px solid #d0d5dd;
+    border-radius: 5px;
+    font-size: 14px;
+}
+
+.epcEditModal textarea {
+    min-height: 75px;
+    resize: vertical;
+}
+
+.epcModalActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.epcModalActions button {
+    padding: 9px 18px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.epcModalActions button:first-child {
+    background: #2563eb;
+    color: #fff;
+}
+
+.epcModalActions button:last-child {
+    background: #e5e7eb;
+    color: #333;
+}
+
+
+@media (max-width: 900px) {
+    .epcUploadPanel {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+
+/* Small success message */
+.epcSuccessMessage {
+    display: inline-block;
+    margin: 10px 0;
+    padding: 9px 15px;
+    background: #e8f7ec;
+    color: #18733a;
+    border: 1px solid #b7e2c1;
+    border-radius: 5px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+
+
+
+
+/* Simple pagination - no outer box */
+.epcPagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 0;
+    margin-top: 5px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+}
+
+.epcPaginationInfo {
+    font-size: 13px;
+    color: #555;
+}
+
+.epcPaginationControls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.epcPaginationControls label {
+    font-size: 13px;
+    color: #344054;
+}
+
+.epcPaginationControls select {
+    padding: 7px 10px;
+    border: 1px solid #d0d5dd;
+    border-radius: 5px;
+    background: white;
+}
+
+.epcPaginationControls button {
+    padding: 7px 13px;
+    border: 1px solid #d0d5dd;
+    border-radius: 5px;
+    background: white;
+    color: #344054;
+    cursor: pointer;
+}
+
+.epcPaginationControls button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.epcPageNumber {
+    font-size: 13px;
+    font-weight: 600;
+    color: #344054;
+}
+
+@media (max-width: 600px) {
+    .epcPagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+/* Entries left and Search right */
+.epcTableTopBar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    margin: 15px 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+}
+
+/* Show entries */
+.epcEntriesControl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.epcEntriesControl label {
+    font-size: 14px;
+    color: #344054;
+}
+
+.epcEntriesControl select {
+    padding: 7px 10px;
+    border: 1px solid #d0d5dd;
+    border-radius: 5px;
+    background: #fff;
+}
+
+/* Search right */
+.epcTableTopBar > .epcSearchField {
+    display: flex;
+    flex: 0 0 350px;
+    align-items: center;
+    gap: 10px;
+    width: 350px;
+    max-width: 350px;
+}
+
+.epcSearchField label {
+    font-size: 14px;
+    color: #344054;
+    white-space: nowrap;
+}
+
+.epcSearchInputWrapper {
+    position: relative;
+    width: 100%;
+}
+
+.epcSearchInputWrapper input {
+    width: 100%;
+    height: 38px;
+    box-sizing: border-box;
+    padding: 8px 35px 8px 12px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+.epcSearchCancel {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: #666;
+    font-size: 23px;
+    cursor: pointer;
+    line-height: 1;
+}
+
+@media (max-width: 600px) {
+    .epcTableTopBar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .epcTableTopBar > .epcSearchField {
+        flex: 0 0 auto;
+        width: 100%;
+        max-width: 100%;
+    }
+}
+
+.epcSearchActions {
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.epcSearchActions .epcSearchField {
+    display: flex;
+    flex-direction: column;
+    width: 350px;
+    gap: 7px;
+}
+
+.epcClearFiltersBtn {
+    height: 38px;
+    padding: 0 16px;
+    border: 1px solid #ccc;
+    background: #f3f4f6;
+    color: #333;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.epcClearFiltersBtn:hover {
+    background: #e5e7eb;
+}
+
+@media (max-width: 600px) {
+    .epcSearchActions {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .epcSearchActions .epcSearchField {
+        width: 100%;
+    }
+}

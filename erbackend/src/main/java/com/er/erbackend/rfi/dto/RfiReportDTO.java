@@ -34,6 +34,14 @@ public class RfiReportDTO {
     
     private String rfiRequired;
     
+    private String conInspRemarks;
+    
+    private String enggInspRemarks;
+    
+    private Boolean isRfiReOpened;
+    
+    private String engineerAuthority;
+    
 
 	// Only for Structure Type is Earth work orBlanketing then getting these info
 	// from the user.
@@ -66,6 +74,14 @@ public class RfiReportDTO {
 
     private String conSupportFilePaths;
     private String enggSupportFilePaths;
+    
+    private String clearActualsRejectedReason;
+    
+	private String clearActualsRejectedUserName;
+	
+	private String reopenedBy;
+	
+	private String reopenedReason;
 
     private String attachmentData;
 
@@ -93,6 +109,10 @@ public class RfiReportDTO {
             String item,
             String material,
             String rfiRequired,
+            String conInspRemarks,
+            String enggInspRemarks,
+            Boolean isRfiReOpened,
+            String engineerAuthority,
         	String fddTestPitNos,
         	BigDecimal fieldCompactionPercentage,
         	String manpowerDeployment,
@@ -114,6 +134,10 @@ public class RfiReportDTO {
             String testResultEngineer,
             String conSupportFilePaths,
             String enggSupportFilePaths,
+			String clearActualsRejectedReason, 
+			String clearActualsRejectedUserName, 
+			String reopenedBy,
+			String reopenedReason,
             String attachmentData
     ) {
         this.project = project;
@@ -139,6 +163,14 @@ public class RfiReportDTO {
         this.material = material;
         
         this.rfiRequired = rfiRequired;
+        
+        this.conInspRemarks= conInspRemarks;
+        
+        this.enggInspRemarks = enggInspRemarks;
+        
+        this.isRfiReOpened = isRfiReOpened;
+        
+        this.engineerAuthority = engineerAuthority;
         
         this.fddTestPitNos = fddTestPitNos;
         this.fieldCompactionPercentage = fieldCompactionPercentage;
@@ -167,7 +199,13 @@ public class RfiReportDTO {
 
         this.conSupportFilePaths = conSupportFilePaths;
         this.enggSupportFilePaths = enggSupportFilePaths;
-
+        
+        this.clearActualsRejectedReason = clearActualsRejectedReason;
+        this.clearActualsRejectedUserName =clearActualsRejectedUserName;
+        
+		this.reopenedBy =reopenedBy;
+		this.reopenedReason =reopenedReason;
+ 
         this.attachmentData = attachmentData;
     }
 }

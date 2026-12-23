@@ -74,5 +74,8 @@ public class ForestLand {
     private String proposalSubmissionLength;
     private String proposalSubmissionArea;
     private String surveyNumbers;
+    
+    private String landPlanFileKey, jmSheetFileKey;
+    private String landPlanFileName, jmSheetFileName;
 
 }

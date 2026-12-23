@@ -2,7 +2,7 @@
 
 import axios from "axios";
 
-const API = "http://localhost:8080/api/aps";
+const API = "https://pmis-clfprojects-er.org/erpmis/api/aps";
 
 export const getToken = () =>
   axios.get(`${API}/token`);

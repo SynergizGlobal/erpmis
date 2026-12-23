@@ -50,6 +50,7 @@ import com.er.erbackend.rfi.dto.RFI_DTO;
 import com.er.erbackend.rfi.dto.RfiCategoryPermissionDto;
 import com.er.erbackend.rfi.dto.RfiDescriptionDTO;
 import com.er.erbackend.rfi.dto.RfiFilterRequestDto;
+import com.er.erbackend.rfi.dto.RfiHomeAccessDto;
 import com.er.erbackend.rfi.dto.RfiInspectionDetailsDTO;
 import com.er.erbackend.rfi.dto.RfiListDTO;
 import com.er.erbackend.rfi.dto.RfiMenuAccessDto;
@@ -114,6 +115,42 @@ public class RFIApiController {
 	    return ResponseEntity.ok(access);
 	}
 	
+	
+	// Home Page Card Access Api
+	
+	@GetMapping("/home-access")
+	public ResponseEntity<?> getRfiHomeAccess(
+	        HttpSession session) {
+
+	    Object userIdObject = session.getAttribute("userId");
+
+	    if (userIdObject == null) {
+	        return ResponseEntity
+	                .status(HttpStatus.UNAUTHORIZED)
+	                .body(Map.of(
+	                        "message", "User session expired"
+	                ));
+	    }
+
+	    String userId = userIdObject.toString();
+
+	    String userRole = Objects.toString(
+	            session.getAttribute("userRole"), ""
+	    );
+
+	    String userType = Objects.toString(
+	            session.getAttribute("userType"), ""
+	    );
+
+	    RfiHomeAccessDto access =
+	            rfiService.getRfiHomeAccess(
+	                    userRole,
+	                    userType,
+	                    userId
+	            );
+
+	    return ResponseEntity.ok(access);
+	}
 	
 	
 
@@ -455,10 +492,10 @@ public class RFIApiController {
 	        accessType = "PERMISSION";
 	    }
 
-	    List<String> submittedStatuses = Arrays.asList(
-	            EnumRfiStatus.INSPECTED_BY_CON.name(),
-	            EnumRfiStatus.UNDER_ENGG_RECTIFICATION.name()
-	    );
+//	    List<String> submittedStatuses = Arrays.asList(
+////	            EnumRfiStatus.INSPECTED_BY_CON.name(),
+////	            EnumRfiStatus.UNDER_ENGG_RECTIFICATION.name()
+//	    );
 
 	    List<String> pendingStatuses;
 	    
@@ -486,9 +523,105 @@ public class RFIApiController {
 	    }
 
 	    counts.put("SUBMITTED", rfiRepository.countStatusCountsByAccess(
-	            accessType, userId, contracts, "STATUS", String.join(",", submittedStatuses)));
+	            accessType, userId, contracts, "STATUS", String.join(",", EnumRfiStatus.INSPECTED_BY_CON.name())));
+	    
 	    counts.put("RESCHEDULED", rfiRepository.countStatusCountsByAccess(
 	            accessType, userId, contracts, "STATUS", EnumRfiStatus.RESCHEDULED.name()));
+	    
+	 // =====================================================
+	 // VALIDATION PENDING COUNT ACCESS
+	 // Hierarchy: ADMIN → PERMISSION → HOD → DATA_ADMIN
+	 // =====================================================
+
+	 String validationAccessType;
+
+	 List<String> validationContracts =
+	         Collections.singletonList("__NO_CONTRACT__");
+
+	 RfiCategoryPermissionDto validationPermissions =
+	         rfiRepository.findInspectionPagePermissions(userId);
+
+	 boolean validationCanCreate =
+	         validationPermissions != null && validationPermissions.isCanCreate();
+
+	 boolean validationCanInspect =
+	         validationPermissions != null && validationPermissions.isCanInspect();
+
+	 boolean validationCanVerify =
+	         validationPermissions != null && validationPermissions.isCanVerify();
+
+	 boolean validationCanValidate =
+	         validationPermissions != null && validationPermissions.isCanValidate();
+
+	 boolean isValidationHod = "HOD".equalsIgnoreCase(userType);
+
+	 boolean isValidationDataAdmin =
+	         "Data Admin".equalsIgnoreCase(userRole);
+
+	 if (isAdmin) {
+
+	     // 1. IT Admin / Super User
+	     validationAccessType = "ADMIN";
+
+	 } else if (validationCanCreate
+	         || validationCanInspect
+	         || validationCanVerify
+	         || validationCanValidate) {
+
+	     // 2. Permission-based access
+	     validationAccessType = "PERMISSION";
+
+	 } else if (isValidationHod) {
+
+	     // 3. HOD
+	     validationAccessType = "HOD";
+
+	     List<String> assignedContracts =
+	             rfiRepository.findAssignedContractIds(userId);
+
+	     if (assignedContracts != null && !assignedContracts.isEmpty()) {
+	         validationContracts = assignedContracts;
+	     } else {
+	         validationAccessType = "NO_ACCESS";
+	     }
+
+	 } else if (isValidationDataAdmin) {
+
+	     // 4. Data Admin
+	     validationAccessType = "DATA_ADMIN";
+
+	     List<String> assignedContracts =
+	             rfiRepository.findAssignedContractIds(userId);
+
+	     if (assignedContracts != null && !assignedContracts.isEmpty()) {
+	         validationContracts = assignedContracts;
+	     } else {
+	         validationAccessType = "NO_ACCESS";
+	     }
+
+	 } else {
+
+	     // 5. No access
+	     validationAccessType = "NO_ACCESS";
+	 }
+	 
+	 counts.put("VALIDATION_PENDING",
+		        "NO_ACCESS".equals(validationAccessType)
+		                ? 0L
+		                : rfiRepository.countValidationPendingByAccess(
+		                        validationAccessType,
+		                        userId,
+		                        validationContracts,
+		                        validationCanCreate,
+		                        validationCanInspect,
+		                        validationCanVerify,
+		                        validationCanValidate
+		                ));
+	 
+	    
+		    counts.put("REOPENED", rfiRepository.countStatusCountsByAccess(
+		            accessType, userId, contracts, "REOPENED", null));
+	    
 	    counts.put("PENDING", rfiRepository.countStatusCountsByAccess(
 	            accessType, userId, contracts, "STATUS", String.join(",", pendingStatuses)));
 
@@ -1142,6 +1275,59 @@ String folderPath =
 	            rfiService.processBulkSubmission(submitter);
 
 	    return ResponseEntity.ok(result);
+	}
+	
+	
+	// RFI REOPEN API
+	
+	@PostMapping("/reopen/{rfiId}")
+	public ResponseEntity<String> reopenRfi(
+	        @PathVariable Long rfiId,
+	        @RequestParam String reason,
+	        HttpSession session) {
+
+	    String senderUserId =
+	            (String) session.getAttribute("userId");
+
+	    String senderUserName =
+	            (String) session.getAttribute("userName");
+
+	    String response = rfiService.reopenRfi(
+	            rfiId,
+	            senderUserId,
+	            senderUserName,
+	            reason
+	    );
+
+	    if (response.contains("successfully")) {
+	        return ResponseEntity.ok(response);
+	    }
+
+	    return ResponseEntity.badRequest().body(response);
+	}
+	
+	
+	@GetMapping("/reopen-access")
+	public ResponseEntity<?> getReopenAccess(HttpSession session) {
+
+	    String userId = (String) session.getAttribute("userId");
+	    String userName = (String) session.getAttribute("userName");
+	    String userRole = (String) session.getAttribute("userRoleNameFk");
+	    String userType = (String) session.getAttribute("userTypeFk");
+
+	    if (userId == null || userName == null
+	            || (userRole == null && userType == null)) {
+	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+	                .body("Session expired");
+	    }
+
+	    boolean isAdmin = userRole != null
+	            && (userRole.equalsIgnoreCase("IT Admin")
+	                || userRole.equalsIgnoreCase("Super User"));
+
+	    boolean canReopen = isAdmin || rfiService.hasReopenAccess(userId);
+
+	    return ResponseEntity.ok(Map.of("canReopen", canReopen));
 	}
 
 }

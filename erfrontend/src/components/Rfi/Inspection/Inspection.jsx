@@ -133,6 +133,7 @@ const Inspection = () => {
 		"UPDATED",
 		"RESCHEDULED",
 		"REASSIGNED",
+		"REOPENED",
 		"CON_INSP_ONGOING",
 		"INSPECTED_BY_CON",
 		"AE_INSP_PENDING"
@@ -2502,6 +2503,8 @@ const handleOfflineInspection = async (r) => {
 
 
 	const handleClosePopPupAttachement = () => {
+		if (isUploadingAttachment) return;
+
 		setShowUploadPopupAttachDocs(false);
 		setUploadedFile(null);
 		setAttachmentDescription("");
@@ -2527,6 +2530,11 @@ const handleOfflineInspection = async (r) => {
 		try {
 			if (!selectedRfi?.id) {
 				alert("No RFI selected!");
+				return;
+			}
+
+			if (!attachmentDescription?.trim()) {
+				alert("Please enter a description!");
 				return;
 			}
 
@@ -3866,65 +3874,93 @@ const handleOfflineInspection = async (r) => {
 				)}
 
 
-				{showUploadPopupAttachDocs && (
-					<div
-						className="inspection popup-overlay"
-						onClick={() => setShowUploadPopupAttachDocs(false)}   // ? correct close
-					>
-						<div className="upload-popup" onClick={(e) => e.stopPropagation()}>
-						<button
-							type="button"
-							className="close-btn"
-							onClick={handleClosePopPupAttachement}
+				{showUploadPopupAttachDocs && ReactDOM.createPortal(
+					<div className="rfi-modal-overlay" onClick={handleClosePopPupAttachement}>
+						<div
+							className="rfi-modal"
+							role="dialog"
+							aria-modal="true"
+							aria-labelledby="uploadModalTitle"
+							onClick={(e) => e.stopPropagation()}
 						>
-							&times;
-						</button>
-							<h3>Upload Attachment</h3>
-
-							{/* ? DESCRIPTION */}
-							<div className="form-group">
-								<label>Description:</label>
-								<input
-									type="text"
-									value={attachmentDescription}
-									onChange={(e) => setAttachmentDescription(e.target.value)}
-									placeholder="Enter description"
-								/>
-							</div>
-
-							{/* ? FILE */}
-							<div className="form-group">
-								<label>Attach File:</label>
-
-								<a
-									href="#"
-									className="upload-link"
-									onClick={(e) => {
-										e.preventDefault();
-										document.getElementById("uploadInputAttachment").click();
-									}}
+							<div className="rfi-modal-header">
+								<h3 id="uploadModalTitle" className="rfi-modal-title">Upload Attachment</h3>
+								<button
+									type="button"
+									className="rfi-modal-close"
+									aria-label="Close"
+									onClick={handleClosePopPupAttachement}
+									disabled={isUploadingAttachment}
 								>
-									Upload Documents ??
-								</a>
-
-								<input
-									type="file"
-									id="uploadInputAttachment"
-									style={{ display: "none" }}
-									accept=".pdf,application/pdf"
-									onChange={(e) => handlePdfSelection(e, setUploadedFile)}
-								/>
-
-								{uploadedFile && <p style={{ text: "none" }}><strong>Selected File:</strong> {uploadedFile.name}</p>}
+									&times;
+								</button>
 							</div>
 
-							<button className="done-btn"
-							 onClick={handleUploadAttachment}
-							 disabled={isUploadingAttachment}>
-								{isUploadingAttachment ? "Uploading..." : "Upload"}
-							</button>
+							<div className="rfi-modal-body">
+								<div className="rfi-modal-info">
+									<span className="rfi-modal-info-label">RFI ID</span>
+									<span className="rfi-modal-info-value">{selectedRfi?.rfi_Id || "-"}</span>
+								</div>
+
+								<label htmlFor="attachmentDescription" className="rfi-modal-label">
+									Description <span className="rfi-modal-required">*</span>
+								</label>
+								<input
+									id="attachmentDescription"
+									type="text"
+									className="rfi-modal-input"
+									value={attachmentDescription}
+									placeholder="Enter description"
+									onChange={(e) => setAttachmentDescription(e.target.value)}
+									disabled={isUploadingAttachment}
+								/>
+
+								<label className="rfi-modal-label">
+									Attach File <span className="rfi-modal-required">*</span>
+								</label>
+								<div className="rfi-modal-file">
+									<button
+										type="button"
+										className="rfi-modal-btn rfi-modal-btn-secondary rfi-modal-file-btn"
+										onClick={() => document.getElementById("uploadInputAttachment").click()}
+										disabled={isUploadingAttachment}
+									>
+										Choose PDF
+									</button>
+									<span className="rfi-modal-file-name">
+										{uploadedFile ? uploadedFile.name : "No file selected"}
+									</span>
+									<input
+										type="file"
+										id="uploadInputAttachment"
+										style={{ display: "none" }}
+										accept=".pdf,application/pdf"
+										onChange={(e) => handlePdfSelection(e, setUploadedFile)}
+									/>
+								</div>
+							</div>
+
+							<div className="rfi-modal-footer">
+								<button
+									type="button"
+									className="rfi-modal-btn rfi-modal-btn-secondary"
+									onClick={handleClosePopPupAttachement}
+									disabled={isUploadingAttachment}
+								>
+									Cancel
+								</button>
+								<button
+									type="button"
+									className="rfi-modal-btn rfi-modal-btn-primary"
+									onClick={handleUploadAttachment}
+									disabled={isUploadingAttachment || !uploadedFile || !attachmentDescription.trim()}
+								>
+									{isUploadingAttachment ? "Uploading..." : "Upload"}
+								</button>
+							</div>
 						</div>
-					</div>
+					</div>,
+					document.body
 				)}
 
 

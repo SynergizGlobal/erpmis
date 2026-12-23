@@ -1,6 +1,11 @@
 package com.er.erbackend.rfi.serviceImpl;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,11 +17,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.er.erbackend.rfi.constants.ESignStatus;
 import com.er.erbackend.rfi.constants.EnumRfiStatus;
@@ -48,7 +62,10 @@ import com.er.erbackend.rfi.dto.RfiValidateDTO;
 import com.er.erbackend.rfi.dto.RfiValidationHistoryDTO;
 import com.er.erbackend.rfi.dto.RfiValidatorDTO;
 import com.er.erbackend.rfi.dto.ValidationAccessResponseDto;
+import com.er.erbackend.rfi.dto.ValidationDetailsProjection;
+import com.er.erbackend.rfi.dto.ValidationFileProjection;
 import com.er.erbackend.rfi.dto.ValidationFilterRequestDto;
+import com.er.erbackend.rfi.dto.ValidationSiteImageProjection;
 import com.er.erbackend.rfi.dto.WorkInspectionDetailsDTO;
 import com.er.erbackend.rfi.entity.RFI;
 import com.er.erbackend.rfi.entity.RFIInspectionDetails;
@@ -60,7 +77,6 @@ import com.er.erbackend.rfi.repository.RFIInspectionChecklistRepository;
 import com.er.erbackend.rfi.repository.RFIInspectionDetailsRepository;
 import com.er.erbackend.rfi.repository.RFIRepository;
 import com.er.erbackend.rfi.repository.RfiAttachmentRepository;
-import com.er.erbackend.rfi.repository.RfiContractRepository;
 import com.er.erbackend.rfi.repository.RfiContractorRepository;
 import com.er.erbackend.rfi.repository.RfiDescriptionRepository;
 import com.er.erbackend.rfi.repository.RfiValidationRepository;
@@ -76,6 +92,13 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class RfiValidationServiceImpl implements RfiValidationService {
+	
+	
+	@Value("${rfi.inspection.images.upload-dir}")
+	private String siteImagesUploadDir;
+
+	@Value("${rfi.attachments.upload-dir}")
+	private String validationFilesUploadDir;
 
 	private final RFIRepository rfiRepository;
 	private final RfiValidationRepository rfiValidationRepository;
@@ -543,6 +566,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	    String permissionType;
 
 	    switch (rfiCategory.trim().toUpperCase()) {
+
 	        case "WORK":
 	            permissionType = "work";
 	            break;
@@ -561,12 +585,29 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	            );
 	    }
 
-	    List<Object[]> rows =
-	            rfiValidationRepository.getValidatorsList(
-	                    contractId.trim(),
-	                    permissionType,
-	                    rfiId
+	    RFI rfi = rfiRepository.findById(rfiId)
+	            .orElseThrow(() ->
+	                    new IllegalArgumentException("RFI not found")
 	            );
+
+	    List<Object[]> rows;
+
+	    if (Boolean.TRUE.equals(rfi.getIsUnderEnggRectification())) {
+
+	        rows = rfiValidationRepository.getValidatorsForRectification(
+	                contractId.trim(),
+	                permissionType,
+	                rfiId
+	        );
+
+	    } else {
+
+	        rows = rfiValidationRepository.getValidatorsList(
+	                contractId.trim(),
+	                permissionType,
+	                rfiId
+	        );
+	    }
 
 	    return rows.stream()
 	            .map(row -> new RfiValidatorDTO(
@@ -645,7 +686,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 
 	    validation.setRfi(fullRfi);
 	    validation.setSentToUserId(sentToUserId.trim());
-
+	    validation.setSentByUserId(senderUserId.trim());
 	    validation.setSentToUserName(
 	            sentToUserName != null && !sentToUserName.trim().isEmpty()
 	                    ? sentToUserName.trim()
@@ -662,6 +703,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	    }
 
 	    fullRfi.getRfiValidations().add(validation);
+	    fullRfi.setIsUnderEnggRectification(false);
 	    fullRfi.setStatus(EnumRfiStatus.VALIDATION_PENDING);
 
 	    rfiRepository.save(fullRfi);
@@ -913,14 +955,10 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 
 	    // Update RFI and inspection status.
 	    if (returnedForClarification) {
-
-	        rfi.setStatus(
-	                EnumRfiStatus.UNDER_ENGG_RECTIFICATION
-	        );
-
-	        rfi.setEStatus(
-	                ESignStatus.CON_SUCCESS
-	        );
+	    	
+			rfi.setIsUnderEnggRectification(true);
+			rfi.setStatus(EnumRfiStatus.UNDER_ENGG_RECTIFICATION);
+			rfi.setEStatus(ESignStatus.CON_SUCCESS);
 
 	        if (inspection != null) {
 
@@ -959,9 +997,9 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	            LocalDateTime.now()
 	    );
 
-	    validation.setIsValidationCompleted(
-	            !returnedForClarification
-	    );
+	    if (status == EnumValidation.APPROVED) {
+	        validation.setIsValidationCompleted(true);
+	    }
 
 	    rfiRepository.save(rfi);
 	    rfiValidationRepository.saveAndFlush(validation);
@@ -1121,10 +1159,11 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	        );
 	    }
 
-	    // Load completed validation history in chronological order.
-	    List<RfiValidation> completedHistory =
+	    // Load every validation row of this RFI (completed or not) in
+	    // chronological order, with their site images and supporting files.
+	    List<RfiValidation> validationHistory =
 	            rfiValidationRepository
-	                    .findByRfi_IdAndIsValidationCompletedTrueOrderByValidatedOnAsc(
+	                    .findByRfi_IdOrderByValidatedOnAsc(
 	                            rfi.getId()
 	                    );
 
@@ -1132,7 +1171,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	    validationPdfGenerationService.rebuildPdf(
 	            signedPdf,
 	            inspectionDetails,
-	            completedHistory,
+	            validationHistory,
 	            validation
 	    );
 
@@ -1176,7 +1215,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	
 
 	@Override
-	public RfiDetailsDTO getRfiPreview(Long rfiId) {
+	public RfiDetailsDTO getRfiPreview(Long rfiId, Long validationId) {
 		List<RfiReportDTO> reportList = rfiRepository.getRfiReportDetails(rfiId);
 		
 		 String contractor = reportList.get(0).getContractor();
@@ -1268,24 +1307,58 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	    List<EnclosureDTO> enclosures = enclosureRepository.findEnclosuresByRfiId(rfiId);
 	    
 	    // Load completed validation history.
+	 // Load validation history up to the selected validation ID.
 	    List<Object[]> validationRecords =
 	            rfiValidationRepository
-	                    .findCompletedValidationHistoryForInspection(rfiId);
+	                    .findValidationHistoryForValidationPreview(
+	                            rfiId,
+	                            validationId
+	                    );
 
 	    List<RfiValidationHistoryDTO> validationList = new ArrayList<>();
 
 	    if (validationRecords != null) {
 	        for (Object[] row : validationRecords) {
 
-	            validationList.add(new RfiValidationHistoryDTO(
-	                    null, // id is not selected by the query
-	                    row[0] != null ? row[0].toString() : "", // validationType
-	                    row[1] != null ? row[1].toString() : "", // validatorName
-	                    row[2] != null ? row[2].toString() : "Pending", // status
-	                    row[3] != null ? row[3].toString() : "", // validatedOn
-	                    row[4] != null ? row[4].toString() : "", // remarks
-	                    row[5] != null ? row[5].toString() : ""  // comment
-	            ));
+	            Long historyValidationId =
+	                    row[0] != null
+	                            ? ((Number) row[0]).longValue()
+	                            : null;
+
+	            // Fetch site images for this validation row.
+	            List<ValidationSiteImageProjection> siteImages =
+	                    historyValidationId != null
+	                            ? rfiValidationRepository.findValidationSiteImages(
+	                                    historyValidationId,
+	                                    rfiId
+	                            )
+	                            : new ArrayList<>();
+
+	            // Fetch supporting files for this validation row.
+	            List<ValidationFileProjection> files =
+	                    historyValidationId != null
+	                            ? rfiValidationRepository.findValidationFiles(
+	                                    historyValidationId,
+	                                    rfiId
+	                            )
+	                            : new ArrayList<>();
+
+	            RfiValidationHistoryDTO historyDTO =
+	                    new RfiValidationHistoryDTO(
+	                            historyValidationId,
+	                            row[1] != null ? row[1].toString() : "",
+	                            row[2] != null ? row[2].toString() : "",
+	                            row[3] != null ? row[3].toString() : "",
+	                            row[4] != null ? row[4].toString() : "Pending",
+	                            row[5] != null ? row[5].toString() : "",
+	                            row[6] != null ? row[6].toString() : "",
+	                            row[7] != null ? row[7].toString() : "Pending",
+	                            row[8] != null ? row[8].toString() : "Pending",
+	                            siteImages,
+	                            files
+	                    );
+
+	            validationList.add(historyDTO);
 	        }
 	    }
 
@@ -1298,7 +1371,428 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	
 	
 	
+	@Override
+	@Transactional
+	public String uploadSiteImages(
+	        Long validationId,
+	        Long rfiId,
+	        List<MultipartFile> files,
+	        String uploadedBy) {
+
+	    if (files == null || files.isEmpty()) {
+	        throw new RuntimeException("Please select site images to upload.");
+	    }
+
+	    List<Path> savedFiles = new ArrayList<>();
+
+	    try {
+	        for (MultipartFile file : files) {
+
+	            if (file == null || file.isEmpty()) {
+	                continue;
+	            }
+
+	            // Get and sanitize original filename
+	            String originalName = file.getOriginalFilename();
+
+	            if (originalName == null || originalName.trim().isEmpty()) {
+	                originalName = "Unnamed Image";
+	            } else {
+	                originalName = originalName.replace("\\", "/");
+	                originalName = originalName.substring(
+	                        originalName.lastIndexOf("/") + 1
+	                );
+	            }
+
+	            // Extract file extension
+	            String extension = "";
+
+	            if (originalName.contains(".")) {
+	                extension = originalName.substring(
+	                        originalName.lastIndexOf(".")
+	                );
+	            }
+
+	            // Generate unique filename for physical storage
+	            String fileName = UUID.randomUUID() + extension;
+
+	            Path directory = Paths.get(siteImagesUploadDir);
+
+	            Files.createDirectories(directory);
+
+	            Path filePath = directory.resolve(fileName);
+
+	            Files.copy(
+	                    file.getInputStream(),
+	                    filePath,
+	                    StandardCopyOption.REPLACE_EXISTING
+	            );
+
+	            savedFiles.add(filePath);
+
+	            // Insert both generated and original filenames
+	            int inserted = rfiValidationRepository.insertValidationSiteImage(
+	                    validationId,
+	                    rfiId,
+	                    fileName,
+	                    originalName,
+	                    uploadedBy
+	            );
+
+	            if (inserted == 0) {
+	                throw new RuntimeException(
+	                        "Invalid validation ID or RFI ID."
+	                );
+	            }
+	        }
+
+	        if (savedFiles.isEmpty()) {
+	            throw new RuntimeException("No valid site images selected.");
+	        }
+
+	        return "Validation site images uploaded successfully.";
+
+	    } catch (Exception e) {
+
+	        // Remove uploaded files if the operation fails
+	        for (Path path : savedFiles) {
+	            try {
+	                Files.deleteIfExists(path);
+	            } catch (IOException ignored) {
+	            }
+	        }
+
+	        throw new RuntimeException(
+	                "Failed to upload validation site images: " + e.getMessage(),
+	                e
+	        );
+	    }
+	}
 	
+	
+	@Override
+	@Transactional
+	public String uploadValidationFiles(
+	        Long validationId,
+	        Long rfiId,
+	        List<MultipartFile> files,
+	        String description,
+	        String uploadedBy) {
+
+	    if (files == null || files.isEmpty()) {
+	        throw new RuntimeException("Please select files to upload.");
+	    }
+
+	    // Description is mandatory
+	    if (description == null || description.trim().isEmpty()) {
+	        throw new RuntimeException(
+	                "Please enter a description for the supporting files."
+	        );
+	    }
+
+	    description = description.trim();
+
+	    List<Path> savedFiles = new ArrayList<>();
+
+	    try {
+	        for (MultipartFile file : files) {
+
+	            if (file == null || file.isEmpty()) {
+	                continue;
+	            }
+
+	            // Get and sanitize original filename
+	            String originalName = file.getOriginalFilename();
+
+	            if (originalName == null || originalName.trim().isEmpty()) {
+	                originalName = "Unnamed File";
+	            } else {
+	                originalName = originalName.replace("\\", "/");
+	                originalName = originalName.substring(
+	                        originalName.lastIndexOf("/") + 1
+	                );
+	            }
+
+	            // Extract file extension
+	            String extension = "";
+
+	            if (originalName.contains(".")) {
+	                extension = originalName.substring(
+	                        originalName.lastIndexOf(".")
+	                );
+	            }
+
+	            // Generate unique filename for physical storage
+	            String fileName = UUID.randomUUID() + extension;
+
+	            Path directory = Paths.get(validationFilesUploadDir);
+
+	            Files.createDirectories(directory);
+
+	            Path filePath = directory.resolve(fileName);
+
+	            Files.copy(
+	                    file.getInputStream(),
+	                    filePath,
+	                    StandardCopyOption.REPLACE_EXISTING
+	            );
+
+	            savedFiles.add(filePath);
+
+	            // Insert both generated and original filenames
+	            int inserted = rfiValidationRepository.insertValidationFile(
+	                    validationId,
+	                    rfiId,
+	                    fileName,
+	                    originalName,
+	                    description,
+	                    uploadedBy
+	            );
+
+	            if (inserted == 0) {
+	                throw new RuntimeException(
+	                        "Invalid validation ID or RFI ID."
+	                );
+	            }
+	        }
+
+	        if (savedFiles.isEmpty()) {
+	            throw new RuntimeException("No valid files selected.");
+	        }
+
+	        return "Validation files uploaded successfully.";
+
+	    } catch (Exception e) {
+
+	        // Remove uploaded files if the operation fails
+	        for (Path path : savedFiles) {
+	            try {
+	                Files.deleteIfExists(path);
+	            } catch (IOException ignored) {
+	            }
+	        }
+
+	        throw new RuntimeException(
+	                "Failed to upload validation files: " + e.getMessage(),
+	                e
+	        );
+	    }
+	}
+	
+	
+	
+	@Override
+	@Transactional
+	public String deleteValidationSiteImage(Long id) {
+
+	    String fileName =
+	            rfiValidationRepository.findValidationSiteImageName(id);
+
+	    if (fileName == null) {
+	        throw new RuntimeException("Site image not found.");
+	    }
+
+	    int deleted =
+	            rfiValidationRepository.deleteValidationSiteImage(id);
+
+	    if (deleted == 0) {
+	        throw new RuntimeException("Site image record not found.");
+	    }
+
+	    Path directory = Paths.get(siteImagesUploadDir)
+	            .toAbsolutePath().normalize();
+
+	    Path filePath = directory.resolve(fileName)
+	            .normalize();
+
+	    if (!filePath.startsWith(directory)) {
+	        throw new RuntimeException("Invalid file path.");
+	    }
+
+	    try {
+	        Files.deleteIfExists(filePath);
+	    } catch (IOException e) {
+	        throw new RuntimeException(
+	                "Failed to delete site image from storage.", e
+	        );
+	    }
+
+	    return "Site image deleted successfully.";
+	}
+	
+	
+	
+	@Override
+	@Transactional
+	public String deleteValidationFile(Long id) {
+
+	    String fileName =
+	            rfiValidationRepository.findValidationFileName(id);
+
+	    if (fileName == null) {
+	        throw new RuntimeException("Validation file not found.");
+	    }
+
+	    int deleted =
+	            rfiValidationRepository.deleteValidationFile(id);
+
+	    if (deleted == 0) {
+	        throw new RuntimeException("Validation file record not found.");
+	    }
+
+	    Path directory = Paths.get(validationFilesUploadDir)
+	            .toAbsolutePath().normalize();
+
+	    Path filePath = directory.resolve(fileName)
+	            .normalize();
+
+	    if (!filePath.startsWith(directory)) {
+	        throw new RuntimeException("Invalid file path.");
+	    }
+
+	    try {
+	        Files.deleteIfExists(filePath);
+	    } catch (IOException e) {
+	        throw new RuntimeException(
+	                "Failed to delete validation file from storage.", e
+	        );
+	    }
+
+	    return "Validation file deleted successfully.";
+	}
+	
+	
+	
+	@Override
+	@Transactional
+	public Map<String, Object> getValidationDetails(Long validationId) {
+
+	    // Fetch validation record along with RFI details.
+	    ValidationDetailsProjection validation =
+	            rfiValidationRepository.findValidationDetails(validationId)
+	                    .orElseThrow(() ->
+	                            new ResponseStatusException(
+	                                    HttpStatus.NOT_FOUND,
+	                                    "Validation record not found."
+	                            )
+	                    );
+
+	    Long rfiId = validation.getRfiId();
+
+	    // Fetch site images.
+	    List<ValidationSiteImageProjection> siteImages =
+	            rfiValidationRepository.findValidationSiteImages(
+	                    validationId,
+	                    rfiId
+	            );
+
+	    // Fetch supporting files.
+	    List<ValidationFileProjection> files =
+	            rfiValidationRepository.findValidationFiles(
+	                    validationId,
+	                    rfiId
+	            );
+
+	    // Prepare response.
+	    Map<String, Object> response = new LinkedHashMap<>();
+
+	    response.put("validationId", validation.getValidationId());
+	    response.put("rfiId", rfiId);
+	    response.put("rfiNumber", validation.getRfiNumber());
+	    response.put("rfiCategory", validation.getRfiCategory());
+	    response.put("projectName", validation.getProjectName());
+	    response.put("contractName", validation.getContractName());
+	    response.put("rfiReOpened", validation.getRfiReOpened());
+
+	    // Include reopen reason only when the RFI is reopened.
+	    if (Boolean.TRUE.equals(validation.getRfiReOpened())) {
+	        response.put("reopenReason", validation.getReopenReason());
+	    }
+
+	    response.put("siteImages", siteImages);
+	    response.put("files", files);
+
+	    return response;
+	}
+	
+
+
+
+	@Override
+	@Transactional
+	public ResponseEntity<Resource> viewValidationSiteImage(Long id) {
+
+	    String fileName = rfiValidationRepository.findSiteImageNameById(id);
+
+	    if (fileName == null || fileName.isBlank()) {
+	        throw new ResponseStatusException(
+	                HttpStatus.NOT_FOUND, "Site image not found."
+	        );
+	    }
+
+	    return serveValidationFile(siteImagesUploadDir, fileName);
+	}
+
+
+	@Override
+	@Transactional
+	public ResponseEntity<Resource> viewValidationFile(Long id) {
+
+	    String fileName = rfiValidationRepository.findValidationFileNameById(id);
+
+	    if (fileName == null || fileName.isBlank()) {
+	        throw new ResponseStatusException(
+	                HttpStatus.NOT_FOUND, "Uploaded file not found."
+	        );
+	    }
+
+	    return serveValidationFile(validationFilesUploadDir, fileName);
+	}
+
+
+	private ResponseEntity<Resource> serveValidationFile(
+	        String uploadDir,
+	        String fileName) {
+
+	    try {
+	        Path directory = Paths.get(uploadDir).toAbsolutePath().normalize();
+	        Path filePath = directory.resolve(fileName).normalize();
+
+	        // Prevent path traversal.
+	        if (!filePath.startsWith(directory) || !Files.isRegularFile(filePath)) {
+	            throw new ResponseStatusException(
+	                    HttpStatus.NOT_FOUND, "File not found."
+	            );
+	        }
+
+	        Resource resource = new UrlResource(filePath.toUri());
+
+	        String contentType = Files.probeContentType(filePath);
+
+	        if (contentType == null) {
+	            contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
+	        }
+
+	        return ResponseEntity.ok()
+	                .contentType(MediaType.parseMediaType(contentType))
+	                .header(
+	                        HttpHeaders.CONTENT_DISPOSITION,
+	                        ContentDisposition.inline()
+	                                .filename(fileName)
+	                                .build()
+	                                .toString()
+	                )
+	                .body(resource);
+
+	    } catch (ResponseStatusException e) {
+	        throw e;
+	    } catch (Exception e) {
+	        throw new ResponseStatusException(
+	                HttpStatus.INTERNAL_SERVER_ERROR,
+	                "Unable to view uploaded file."
+	        );
+	    }
+	}
 	
 	
 	

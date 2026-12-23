@@ -64,4 +64,21 @@ public class ActivitiesExportServiceImpl implements ActivitiesExportService{
 	public List<StripChart> getStationImprovementDivisionList(StripChart obj) throws Exception {
 		return dao.getStationImprovementDivisionList(obj);
 	}
+	@Override
+	public List<StripChart> getProjectsFilterListInActivitiesExportReport(
+	        StripChart obj, String userId, boolean fullAccess) throws Exception {
+
+	    return dao.getProjectsFilterListInActivitiesExportReport(
+	            obj, userId, fullAccess
+	    );
+	}
+
+	@Override
+	public List<StripChart> getContractListInActivitiesExportReport(
+	        StripChart obj, String userId, boolean fullAccess) throws Exception {
+
+	    return dao.getContractListInActivitiesExportReport(
+	            obj, userId, fullAccess
+	    );
+	}
 }

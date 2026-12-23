@@ -216,6 +216,15 @@ export default function MaterialRFI() {
 
     const handleChange = (field, value) => {
         setForm(prev => ({ ...prev, [field]: value }));
+
+        // Materials belong to the selected item. When the item changes, clear
+        // the previous item's materials, table rows and RFI descriptions.
+        if (field === "item") {
+            setSelectedMaterials([]);
+            setMaterialRows([]);
+            setRfiDescriptions([]);
+            setSelectedRfiDescriptions([]);
+        }
     };
 
     // Multi-select material handling

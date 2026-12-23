@@ -2,6 +2,11 @@ package com.er.erbackend.DTO;
 
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
+
+import org.springframework.web.multipart.MultipartFile;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -55,7 +60,11 @@ public class LandAcquisitionProcess {
     private List<PrivateLand> privateLands;
     private List<GovernmentLand> governmentLands;
     private List<ForestLand> forestLands;
+    private List<String> deletedSections;
 
     
     private String modifiedDate;
+    
+    @JsonIgnore
+    private Map<String, MultipartFile> uploadFiles;
 }

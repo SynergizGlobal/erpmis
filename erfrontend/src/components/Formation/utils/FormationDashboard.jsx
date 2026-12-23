@@ -81,7 +81,7 @@ export default function FormationDashboard({ projectId } = {}) {
 
   const src = data.source || "PMIS";
   const title = /^SWR/.test(src)
-    ? "South Western Railway · Formation Alignment"
+    ? "Eastern Railway · Formation Alignment"
     : /^WCR/.test(src)
     ? "West Central Railway · Formation Alignment"
     : "PMIS · Formation Alignment";
@@ -100,7 +100,7 @@ export default function FormationDashboard({ projectId } = {}) {
       cfg: p.cfg,
       progress: p.rows && p.rows.length ? p.elements : null,
       progressRows: p.rows && p.rows.length ? p.rows : null,
-      returnTo: "/swrpmis/formation",
+      returnTo: "/erpmis/formation",
       info: p.info || {},
     });
     setShow3d(true);   // open the 3D as a full-screen overlay instead of navigating away (instant Back, hides sidebar)

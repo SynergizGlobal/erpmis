@@ -165,5 +165,15 @@ public class UtilityShiftingService implements IUtilityShiftingService {
 		// TODO Auto-generated method stub
 		return utilitiyShiftingRepo.checkUtilityIdExists(utilityShiftingId);
 	}
+	@Override
+	public List<UtilityShifting> getProjectListFilter(UtilityShifting obj) throws Exception {
+		// TODO Auto-generated method stub
+		return utilitiyShiftingRepo.getProjectListFilter(obj);
+	}
+	@Override
+	public List<UtilityShifting> getRDetailsListByIds(List<String> ids) throws Exception {
+		// TODO Auto-generated method stub
+		return utilitiyShiftingRepo.getRDetailsListByIds(ids);
+	}
 
 }

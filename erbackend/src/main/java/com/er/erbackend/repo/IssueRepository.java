@@ -6,7 +6,9 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 import org.apache.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -933,7 +935,8 @@ public class IssueRepository implements IIssueRepo {
 				qry = qry
 						+ " and (i.responsible_person = ? or i.escalated_to = ? or c.hod_user_id_fk = ? or c.dy_hod_user_id_fk = ? or created_by_user_id_fk = ? "
 						+ "or contract_id_fk in(select contract_id_fk from contract_executive where executive_user_id_fk = ?) "
-						+ "or location in(select fob_id_fk from fob_contract_responsible_people where responsible_people_id_fk = ?))";
+						+ "or location in(select fob_id_fk from fob_contract_responsible_people where responsible_people_id_fk = ?) " 
+						+ "or (i.status_fk = ? and " + VERIFIER_CONDITION + "))";
 				arrSize++;
 				arrSize++;
 				arrSize++;
@@ -941,8 +944,18 @@ public class IssueRepository implements IIssueRepo {
 				arrSize++;
 				arrSize++;
 				arrSize++;
+				arrSize+=2;
 			}
 
+			// issues waiting for verification, or rejected, are seen only by the raiser and the verifier (and IT Admin).
+            boolean hideUnverified = !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code());
+            if (hideUnverified) {
+                qry = qry + " and (i.status_fk is null or i.status_fk not in (?, ?) or i.created_by_user_id_fk = ? or "
+                        + VERIFIER_CONDITION + ")";
+                arrSize += 4;
+            }
+
+			
 			arrSize += filterValues.size();
 			Object[] pValues = new Object[arrSize];
 
@@ -984,7 +997,16 @@ public class IssueRepository implements IIssueRepo {
 				pValues[i++] = obj.getUser_id();
 				pValues[i++] = obj.getUser_id();
 				pValues[i++] = obj.getUser_id();
+				pValues[i++] = CommonConstants.ISSUE_STATUS_TO_BE_VERIFIED;
+				pValues[i++] = obj.getUser_id(); 
 			}
+			if (hideUnverified) {
+                pValues[i++] = CommonConstants.ISSUE_STATUS_TO_BE_VERIFIED;
+                pValues[i++] = CommonConstants.ISSUE_STATUS_REJECTED;
+                pValues[i++] = obj.getUser_id();
+                pValues[i++] = obj.getUser_id();
+            }
+
 
 			objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Issue>(Issue.class));
 		} catch (Exception e) {
@@ -1106,8 +1128,9 @@ public class IssueRepository implements IIssueRepo {
 		System.out.println("IssueRepository.getIssuesStatusList()");
 		List<Issue> objsList = null;
 		try {
-			String qry = "select status from issue_status";
-			objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<Issue>(Issue.class));
+			String qry = "select status from issue_status where status not in (?, ?)";
+			objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<Issue>(Issue.class),
+                    CommonConstants.ISSUE_STATUS_TO_BE_VERIFIED, CommonConstants.ISSUE_STATUS_REJECTED);
 		} catch (Exception e) {
 			throw new Exception(e);
 		}
@@ -1746,22 +1769,33 @@ public class IssueRepository implements IIssueRepo {
 					&& "Escalated".equalsIgnoreCase(obj.getExisting_status_fk())) {
 				obj.setComment(obj.getRemarks_new());
 			}
-			if (!StringUtils.isEmpty(obj.getEscalated_to())) {
-				obj.setAssigned_person_user_id_fk(obj.getEscalated_to());
-			} else if (!StringUtils.isEmpty(obj.getResponsible_person())) {
-				obj.setAssigned_person_user_id_fk(obj.getResponsible_person());
+			// Who the issue is pending with after this change, by its (real) status.
+			String status = obj.getStatus_fk();
+			String pendingWith = null;
+			if (CommonConstants.ISSUE_STATUS_ESCALATED.equals(status)) {
+				pendingWith = obj.getEscalated_to();
+			} else if (CommonConstants.ISSUE_STATUS_ASSIGNED.equals(status)) {
+				pendingWith = obj.getResponsible_person();
+			} else if (CommonConstants.ISSUE_STATUS_TO_BE_VERIFIED.equals(status)
+					|| CommonConstants.ISSUE_STATUS_RAISED.equals(status)) {
+				pendingWith = pendingBeforeAssignment(obj);
+			}
+			// Closed and Rejected: nobody.
+			obj.setAssigned_person_user_id_fk(StringUtils.isEmpty(pendingWith) ? null : pendingWith.trim());
+
+			// Stored for the Issue Log: an outside agency (Responsible Organization outside the project, while
+			// Assigned / Escalated), otherwise the pending person's organisation and name.
+			boolean withSomeone = CommonConstants.ISSUE_STATUS_ASSIGNED.equals(status)
+					|| CommonConstants.ISSUE_STATUS_ESCALATED.equals(status);
+			String agency = withSomeone ? externalAgency(obj.getOther_organization()) : null;
+			if (agency != null) {
+				obj.setWith_organization(agency);
+				obj.setWith_person_name(StringUtils.isEmpty(obj.getOther_org_resposible_person_name()) ? null
+						: obj.getOther_org_resposible_person_name().trim());
 			} else {
-				// The form never sends the contract's Dy HOD, so read it from the contract itself.
-				String dyHod = obj.getDy_hod_user_id_fk();
-				if (StringUtils.isEmpty(dyHod) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
-					List<String> dyHods = template.queryForList(
-							"SELECT dy_hod_user_id_fk FROM contract WHERE contract_id = :contract_id",
-							new MapSqlParameterSource("contract_id", obj.getContract_id_fk()), String.class);
-					if (!dyHods.isEmpty() && !StringUtils.isEmpty(dyHods.get(0))) {
-						dyHod = dyHods.get(0).trim();
-					}
-				}
-				obj.setAssigned_person_user_id_fk(StringUtils.isEmpty(dyHod) ? null : dyHod);
+				String[] snap = userSnapshot(obj.getAssigned_person_user_id_fk());
+				obj.setWith_organization(snap[0]);
+				obj.setWith_person_name(snap[1]);
 			}
 			// History records "Updated" when the status did not change; the issue's own status is put back below.
 			String status_fk = obj.getStatus_fk();
@@ -1778,9 +1812,10 @@ public class IssueRepository implements IIssueRepo {
 				// obj.setStatus_fk(obj.getStatus_fk());
 				obj.setAssigned_person_user_id_fk(null);
 			}
-			String qry = "INSERT INTO issue_history(issue_id_fk,issue_status_fk,assigned_person_user_id_fk,comment,created_by,created_date) "
-					+ "VALUES "
-					+ "(:issue_id::INTEGER,:status_fk,:assigned_person_user_id_fk,:comment,:created_by_user_id_fk,CURRENT_TIMESTAMP)";
+			String qry = "INSERT INTO issue_history(issue_id_fk,issue_status_fk,assigned_person_user_id_fk,comment,"
+					+ "created_by,created_date,with_organization,with_person_name) VALUES "
+					+ "(:issue_id::INTEGER,:status_fk,:assigned_person_user_id_fk,:comment,:created_by_user_id_fk,"
+					+ "CURRENT_TIMESTAMP,:with_organization,:with_person_name)";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
 			int count = template.update(qry, paramSource);
 			obj.setStatus_fk(status_fk);
@@ -2722,8 +2757,21 @@ public class IssueRepository implements IIssueRepo {
 		List<Issue> objsList = null;
 		try {
 			// created_by is the session user who saved the change; show their name (their id if the user no longer exists).
-			String qry = "select comment,created_by,TO_CHAR(i.created_date,'DD-MM-YYYY HH24:MI') as created_date,"
-					+ "COALESCE(u.user_name, i.created_by) as user_name from issue_history i left join \"user\" u on u.user_id=i.created_by where 0=0  ";
+			// Issue Log: the stored status and who it was with. New rows store it; rows saved before this change
+			// fall back to the stored pending user's organisation and name.
+			String internalOrgs = CommonConstants.ISSUE_INTERNAL_ORGS.stream()
+					.map(s -> "'" + s.replace("'", "''") + "'").collect(Collectors.joining(","));
+			String qry = "select i.comment, i.created_by, TO_CHAR(i.created_date,'DD-MM-YYYY HH24:MI') as created_date, "
+					+ "COALESCE(u.user_name, i.created_by) as user_name, "
+					+ "i.issue_status_fk as history_status, i.assigned_person_user_id_fk, "
+					+ "COALESCE(i.with_organization, k.contractor_specilization_fk) as with_organization, "
+					+ "COALESCE(i.with_person_name, ap.user_name, i.assigned_person_user_id_fk) as with_person_name, "
+					+ "(i.with_organization is not null and i.with_organization not in (" + internalOrgs + ")) as external_agency "
+					+ "from issue_history i "
+					+ "left join \"user\" u on u.user_id = i.created_by "
+					+ "left join \"user\" ap on ap.user_id = i.assigned_person_user_id_fk "
+					+ "left join contractor k on k.contractor_id = ap.organization "
+					+ "where 0=0 ";
 			int arraSize = 0;
 			if (!StringUtils.isEmpty(obj.getIssue_id())) {
 				qry = qry + "and issue_id_fk = ? ";
@@ -2839,6 +2887,274 @@ public class IssueRepository implements IIssueRepo {
 //		return iObj;
 //	}
 
+	// ================= Verification =================
+	// issues raised by Construction / Contractor users go to the contract's PMS Team Leader.
+	// (PMS/PSSA/PMC), and on a contract without a Team Leader, go to the Dy. CE office:
+	// the contract's Construction Site Office users, i.e. its Dy HOD and contract executives
+	// (if the contract has none of them, any Construction Site Office user).
+	 
+	private static final String CONTRACTOR_ORGS_SQL = CommonConstants.ISSUE_PMS_TL_VERIFIES_FOR.stream()
+	        .map(s -> "'" + s + "'").collect(Collectors.joining(","));
+	 
+	// ("vu" is always filtered to Construction Site Office users where this is used.)  - unchanged
+	private static final String VERIFIER_FOR_CONTRACT = "(vu.user_id = c.dy_hod_user_id_fk "
+	        + "or exists (select 1 from contract_executive ve where ve.contract_id_fk = c.contract_id "
+	        + "and ve.executive_user_id_fk = vu.user_id) "
+	        + "or not exists (select 1 from \"user\" du join contractor dk on dk.contractor_id = du.organization "
+	        + "where dk.contractor_specilization_fk = '" + CommonConstants.ISSUE_VERIFIER_SPECIALIZATION + "' "
+	        + "and (du.user_id = c.dy_hod_user_id_fk or exists (select 1 from contract_executive de "
+	        + "where de.contract_id_fk = c.contract_id and de.executive_user_id_fk = du.user_id))))";
+	 
+	// Issue "i" of contract "c" goes to the PMS Team Leader.
+	private static final String PMS_TL_CASE = "(coalesce(c.pms_tl_user_id_fk,'') <> '' and exists ("
+	        + "select 1 from \"user\" cu join contractor ck on ck.contractor_id = cu.organization "
+	        + "where cu.user_id = i.created_by_user_id_fk "
+	        + "and ck.contractor_specilization_fk in (" + CONTRACTOR_ORGS_SQL + ")))";
+	 
+	// User "me.uid" is the Dy. CE office of contract "c".
+	private static final String SITE_OFFICE_OF_CONTRACT = "exists (select 1 from \"user\" vu "
+	        + "join contractor vk on vk.contractor_id = vu.organization "
+	        + "where vu.user_id = me.uid and vk.contractor_specilization_fk = '"
+	        + CommonConstants.ISSUE_VERIFIER_SPECIALIZATION + "' and " + VERIFIER_FOR_CONTRACT + ")";
+	 
+	// True when the user bound to the single "?" may verify issue "i" of contract "c".
+	private static final String VERIFIER_CONDITION = "exists (select 1 from (select cast(? as varchar) as uid) me where "
+	        + "(" + PMS_TL_CASE + " and c.pms_tl_user_id_fk = me.uid) "
+	        + "or (not " + PMS_TL_CASE + " and " + SITE_OFFICE_OF_CONTRACT + "))";
+	 
+	// True when the user bound to the single "?" is the Dy. CE office of contract "c" (who may close).
+	private static final String DY_CE_OFFICE_CONDITION =
+	        "exists (select 1 from (select cast(? as varchar) as uid) me where " + SITE_OFFICE_OF_CONTRACT + ")";
+
+    /** Issues raised by a Construction / Contractor / PMS-PSSA-PMC user must be verified first. */
+    @Override
+    public boolean needsVerification(String userId) throws Exception {
+        if (StringUtils.isEmpty(userId)) {
+            return false;
+        }
+        List<String> specs = CommonConstants.ISSUE_VERIFICATION_REQUIRED_FOR;
+        String qry = "select count(*) from \"user\" u join contractor k on k.contractor_id = u.organization "
+                + "where u.user_id = ? and k.contractor_specilization_fk in ("
+                + String.join(",", java.util.Collections.nCopies(specs.size(), "?")) + ")";
+        List<Object> params = new java.util.ArrayList<>();
+        params.add(userId);
+        params.addAll(specs);
+        Integer count = jdbcTemplate.queryForObject(qry, Integer.class, params.toArray());
+        return count != null && count > 0;
+    }
+
+    /** User ids who must verify an issue raised by creatorUserId on this contract. */
+    @Override
+    public List<String> getIssueVerifiers(String contractId, String creatorUserId) throws Exception {
+        List<String> teamLeader = jdbcTemplate.queryForList(
+                "select c.pms_tl_user_id_fk from contract c where c.contract_id = ? "
+                        + "and coalesce(c.pms_tl_user_id_fk,'') <> '' and exists (select 1 from \"user\" cu "
+                        + "join contractor ck on ck.contractor_id = cu.organization where cu.user_id = ? "
+                        + "and ck.contractor_specilization_fk in (" + CONTRACTOR_ORGS_SQL + "))",
+                String.class, contractId, creatorUserId);
+        if (!teamLeader.isEmpty()) {
+            return teamLeader;
+        }
+        // Otherwise the Dy. CE office (unchanged query).
+        String qry = "select vu.user_id from \"user\" vu "
+                + "join contractor vk on vk.contractor_id = vu.organization "
+                + "left join contract c on c.contract_id = ? "
+                + "where vk.contractor_specilization_fk = '" + CommonConstants.ISSUE_VERIFIER_SPECIALIZATION + "' and "
+                + VERIFIER_FOR_CONTRACT + " order by vu.user_id";
+        return jdbcTemplate.queryForList(qry, String.class, contractId);
+    }
+
+    @Override
+    public boolean isIssueVerifier(String issueId, String userId) throws Exception {
+        if (StringUtils.isEmpty(issueId) || StringUtils.isEmpty(userId)) {
+            return false;
+        }
+        String qry = "select count(*) from issue i left join contract c on c.contract_id = i.contract_id_fk "
+                + "where i.issue_id = ? and " + VERIFIER_CONDITION;
+        Integer count = jdbcTemplate.queryForObject(qry, Integer.class, Integer.parseInt(issueId.trim()), userId);
+        return count != null && count > 0;
+    }
+
+    /** True when the user is a Construction Site Office user and an executive of this issue's contract. */
+    private boolean isSiteOfficeExecutive(String issueId, String userId) throws Exception {
+        if (StringUtils.isEmpty(issueId) || StringUtils.isEmpty(userId)) {
+            return false;
+        }
+        String qry = "select count(*) from issue i "
+                + "join contract_executive ce on ce.contract_id_fk = i.contract_id_fk "
+                + "join \"user\" u on u.user_id = ce.executive_user_id_fk "
+                + "join contractor k on k.contractor_id = u.organization "
+                + "where i.issue_id = ? and u.user_id = ? and k.contractor_specilization_fk = ?";
+        Integer count = jdbcTemplate.queryForObject(qry, Integer.class, Integer.parseInt(issueId.trim()), userId,
+                CommonConstants.ISSUE_VERIFIER_SPECIALIZATION);
+        return count != null && count > 0;
+    }
+
+    // ================= New workflow: close, assign while raising, Assign / Escalate list =================
+
+    /** True when the user is the Dy. CE office of this issue's contract (may close it). */
+    @Override
+    public boolean isDyCeOffice(String issueId, String userId) throws Exception {
+        if (StringUtils.isEmpty(issueId) || StringUtils.isEmpty(userId)) {
+            return false;
+        }
+        String qry = "select count(*) from issue i left join contract c on c.contract_id = i.contract_id_fk "
+                + "where i.issue_id = ? and " + DY_CE_OFFICE_CONDITION;
+        Integer count = jdbcTemplate.queryForObject(qry, Integer.class, Integer.parseInt(issueId.trim()), userId);
+        return count != null && count > 0;
+    }
+
+    /** True when the user belongs to a Construction Site Office (Entry 3: assigns while raising). */
+    @Override
+    public boolean isSiteOfficeUser(String userId) throws Exception {
+        if (StringUtils.isEmpty(userId)) {
+            return false;
+        }
+        Integer count = jdbcTemplate.queryForObject(
+                "select count(*) from \"user\" u join contractor k on k.contractor_id = u.organization "
+                        + "where u.user_id = ? and k.contractor_specilization_fk = ?",
+                Integer.class, userId, CommonConstants.ISSUE_VERIFIER_SPECIALIZATION);
+        return count != null && count > 0;
+    }
+
+    // The people of a contract an issue can be assigned / escalated to. Five "?" = the contract id.
+    private static final String HIERARCHY_IDS =
+            "select c.hod_user_id_fk as uid from contract c where c.contract_id = ? "
+            + "union select c.dy_hod_user_id_fk from contract c where c.contract_id = ? "
+            + "union select c.pms_tl_user_id_fk from contract c where c.contract_id = ? "
+            + "union select e.executive_user_id_fk from contract_executive e where e.contract_id_fk = ? "
+            + "union select u.user_id from contract c join \"user\" u on u.organization = c.contractor_id_fk "
+            + "where c.contract_id = ?";
+
+    /** Assign / Escalate list: HOD, Dy HOD, PMS TL, contract executives, contractor users. No IT Admins. */
+    @Override
+    public List<Issue> getIssueHierarchyUsers(String contractId) throws Exception {
+        if (StringUtils.isEmpty(contractId)) {
+            return new java.util.ArrayList<>();
+        }
+        String qry = "select u.user_id as responsible_person_user_id, u.user_name as responsible_person, "
+                + "u.designation as responsible_person_designation "
+                + "from (" + HIERARCHY_IDS + ") h join \"user\" u on u.user_id = h.uid "
+                + "where coalesce(u.user_role_name_fk,'') <> ? order by u.user_name";
+        return jdbcTemplate.query(qry, new BeanPropertyRowMapper<>(Issue.class),
+                contractId, contractId, contractId, contractId, contractId, CommonConstants.ROLE_NAME_IT_ADMIN);
+    }
+
+    /** True when the user is in the contract's Assign / Escalate list. */
+    @Override
+    public boolean isInIssueHierarchy(String contractId, String userId) throws Exception {
+        if (StringUtils.isEmpty(contractId) || StringUtils.isEmpty(userId)) {
+            return false;
+        }
+        String qry = "select count(*) from (" + HIERARCHY_IDS + ") h join \"user\" u on u.user_id = h.uid "
+                + "where u.user_id = ? and coalesce(u.user_role_name_fk,'') <> ?";
+        Integer count = jdbcTemplate.queryForObject(qry, Integer.class, contractId, contractId, contractId,
+                contractId, contractId, userId.trim(), CommonConstants.ROLE_NAME_IT_ADMIN);
+        return count != null && count > 0;
+    }
+
+    // ================= Issue history: who the issue is pending with =================
+
+    /** Organisation (specialisation) and name of a user, stored on the history row for the Issue Log. */
+    private String[] userSnapshot(String userId) {
+        if (StringUtils.isEmpty(userId)) {
+            return new String[] { null, null };
+        }
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT k.contractor_specilization_fk AS org, u.user_name AS name FROM \"user\" u "
+                        + "LEFT JOIN contractor k ON k.contractor_id = u.organization WHERE u.user_id = ?",
+                userId.trim());
+        if (rows.isEmpty()) {
+            return new String[] { null, userId.trim() };
+        }
+        return new String[] { (String) rows.get(0).get("org"), (String) rows.get(0).get("name") };
+    }
+
+    /** The Responsible Organization when it is outside the project (without the "MRVC - " prefix), else null. */
+    private static String externalAgency(String otherOrganization) {
+        if (StringUtils.isEmpty(otherOrganization)) {
+            return null;
+        }
+        String org = otherOrganization.trim();
+        if (org.startsWith("MRVC - ")) {
+            org = org.substring(7).trim();
+        }
+        return org.isEmpty() || CommonConstants.ISSUE_INTERNAL_ORGS.contains(org) ? null : org;
+    }
+
+    /** Before assignment. Raised: the creator (assigns it). To Be Verified: the PMS Team Leader for a
+     *  contractor issue on a contract that has one, otherwise the contract's Dy HOD. */
+    private String pendingBeforeAssignment(Issue obj) {
+        if (StringUtils.isEmpty(obj.getIssue_id())) {
+            return null;
+        }
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT i.created_by_user_id_fk AS creator, c.dy_hod_user_id_fk AS dy_hod, "
+                        + "CASE WHEN " + PMS_TL_CASE + " THEN c.pms_tl_user_id_fk END AS team_leader "
+                        + "FROM issue i LEFT JOIN contract c ON c.contract_id = i.contract_id_fk WHERE i.issue_id = ?",
+                Integer.parseInt(obj.getIssue_id().trim()));
+        if (rows.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> r = rows.get(0);
+        if (CommonConstants.ISSUE_STATUS_RAISED.equals(obj.getStatus_fk())) {
+            return (String) r.get("creator");
+        }
+        return r.get("team_leader") != null ? (String) r.get("team_leader") : (String) r.get("dy_hod");
+    }
+
+    /**
+     * Approve ("approve") -> Raised, or reject ("reject") -> Rejected, an issue that is "To Be Verified".
+     * obj carries issue_id, verify_action, verification_remarks and the verifier in user_id.
+     * Returns false when the issue is no longer waiting (already verified by someone else).
+     */
+    @Override
+    public boolean verifyIssue(Issue obj) throws Exception {
+        boolean approve = "approve".equalsIgnoreCase(obj.getVerify_action());
+        String newStatus = approve ? CommonConstants.ISSUE_STATUS_RAISED : CommonConstants.ISSUE_STATUS_REJECTED;
+        String remarks = StringUtils.isEmpty(obj.getVerification_remarks()) ? null : obj.getVerification_remarks().trim();
+        int issueId = Integer.parseInt(obj.getIssue_id().trim());
+
+        int count = jdbcTemplate.update(
+                "UPDATE issue SET status_fk = ?, verified_by = ?, verified_date = CURRENT_TIMESTAMP, "
+                        + "verification_remarks = ?, modified_by = ?, modified_date = CURRENT_TIMESTAMP "
+                        + "WHERE issue_id = ? AND status_fk = ?",
+                newStatus, obj.getUser_id(), remarks, obj.getUser_id(), issueId,
+                CommonConstants.ISSUE_STATUS_TO_BE_VERIFIED);
+        if (count == 0) {
+            return false;
+        }
+
+        // After approval the creator assigns the issue, so it is pending with the creator; a rejected one with nobody.
+        String pendingWith = null;
+        String verifierLabel = "Construction Site Office";
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT i.created_by_user_id_fk, c.pms_tl_user_id_fk FROM issue i "
+                        + "LEFT JOIN contract c ON c.contract_id = i.contract_id_fk WHERE i.issue_id = ?", issueId);
+        if (!rows.isEmpty()) {
+            Object teamLeader = rows.get(0).get("pms_tl_user_id_fk");
+            if (teamLeader != null && obj.getUser_id().equals(teamLeader.toString().trim())) {
+                verifierLabel = "PMS Team Leader";
+            }
+            Object creator = rows.get(0).get("created_by_user_id_fk");
+            if (approve && creator != null) {
+                pendingWith = creator.toString().trim();
+            }
+        }
+        String comment = approve
+                ? "Verified by " + verifierLabel + (remarks == null ? "" : ": " + remarks)
+                : "Rejected by " + verifierLabel + ": " + remarks;
+        if (comment.length() > 1000) {
+            comment = comment.substring(0, 1000);
+        }
+        String[] snap = userSnapshot(pendingWith);   // the creator after approval; nobody after rejection
+        jdbcTemplate.update(
+                "INSERT INTO issue_history(issue_id_fk,issue_status_fk,assigned_person_user_id_fk,comment,created_by,"
+                        + "created_date,with_organization,with_person_name) VALUES (?,?,?,?,?,CURRENT_TIMESTAMP,?,?)",
+                issueId, newStatus, pendingWith, comment, obj.getUser_id(), snap[0], snap[1]);
+        return true;
+    }
+	
 	public Issue getIssue(Issue obj) throws Exception {
 		System.out.println("IssueRepository.getIssue()");
 		Issue iObj = null;
@@ -2865,6 +3181,7 @@ public class IssueRepository implements IIssueRepo {
 					    i.remarks,
 					    c.contract_name,
 					    c.contract_short_name,
+					    c.contract_type_fk,
 					    i.project_id_fk,
 					    p.project_name,
 					    i.zonal_railway_fk,
@@ -2885,10 +3202,15 @@ public class IssueRepository implements IIssueRepo {
 					    i.modified_by,
 					    TO_CHAR(i.modified_date,'DD-MM-YYYY') AS modified_date,
 					    i.impacted_chainage_from,
-					    i.impacted_chainage_to
+					    i.impacted_chainage_to,
+					    i.verified_by,
+					    u4.user_name AS verified_by_name,
+                        TO_CHAR(i.verified_date,'DD-MM-YYYY HH24:MI') AS verified_date,
+                        i.verification_remarks
 					FROM issue i
 					LEFT JOIN "user" u2 ON i.responsible_person = u2.user_id
 					LEFT JOIN "user" u3 ON i.escalated_to = u3.user_id
+					LEFT JOIN "user" u4 ON i.verified_by = u4.user_id
 					LEFT JOIN contract c ON i.contract_id_fk = c.contract_id
 					LEFT JOIN department d ON c.department_fk = d.department
 					LEFT JOIN project p ON c.project_id_fk = p.project_id
@@ -2958,14 +3280,32 @@ public class IssueRepository implements IIssueRepo {
 
 				// ================= Readonly Logic =================
 
-				if (!StringUtils.isEmpty(obj.getUser_id())) {
+				boolean waitingOrRejected = CommonConstants.ISSUE_STATUS_TO_BE_VERIFIED.equals(iObj.getStatus_fk())
+                        || CommonConstants.ISSUE_STATUS_REJECTED.equals(iObj.getStatus_fk());
+				
+				if(!StringUtils.isEmpty(obj.getUser_id()) && waitingOrRejected) {
+                    // Before verification (and after a rejection) only the raiser, the verifier and IT Admin see the issue.
+                    boolean creator = obj.getUser_id().equals(iObj.getCreated_by_user_id_fk());
+                    boolean verifier = isIssueVerifier(obj.getIssue_id(), obj.getUser_id());
+                    if (!creator && !verifier && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
+                        return null;
+                    }
+                    boolean toBeVerified = CommonConstants.ISSUE_STATUS_TO_BE_VERIFIED.equals(iObj.getStatus_fk());
+                    iObj.setCanVerify(toBeVerified && verifier);
+                    // While waiting, only the raiser may still correct it; a rejected issue is view-only for everyone.
+                    iObj.setReadonlyForm(!(toBeVerified && creator));
+				}
+				else if (!StringUtils.isEmpty(obj.getUser_id())) {
 
 					if (obj.getUser_id().equals(iObj.getCreated_by_user_id_fk())
 							|| obj.getUser_id().equals(iObj.getResponsible_person())
 							|| obj.getUser_id().equals(iObj.getEscalated_to())
 							|| obj.getUser_id().equals(iObj.getHod_user_id_fk())
 							|| obj.getUser_id().equals(iObj.getDy_hod_user_id_fk())
-							|| CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
+							|| CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())
+							// Construction Site Office executives may edit only once the issue is assigned / escalated.
+							|| (("Assigned".equals(iObj.getStatus_fk()) || "Escalated".equals(iObj.getStatus_fk()))
+									&& isSiteOfficeExecutive(obj.getIssue_id(), obj.getUser_id()))) {
 
 						iObj.setReadonlyForm(false);
 
@@ -2986,6 +3326,25 @@ public class IssueRepository implements IIssueRepo {
 							return null;
 						}
 					}
+
+					// New workflow: a closed issue is read-only except for IT Admin; the form shows only what
+					// this user may do. (After the visibility check, so a closed issue stays visible to the
+					// people who could open it before it was closed.)
+					boolean itAdmin = CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code());
+					String status = iObj.getStatus_fk();
+					boolean closed = CommonConstants.ISSUE_STATUS_CLOSED.equals(status);
+					if (closed && !itAdmin) {
+						iObj.setReadonlyForm(true);
+					}
+					boolean editable = !iObj.isReadonlyForm();
+					boolean creator = obj.getUser_id().equals(iObj.getCreated_by_user_id_fk());
+					String holder = CommonConstants.ISSUE_STATUS_ESCALATED.equals(status) ? iObj.getEscalated_to()
+							: iObj.getResponsible_person();
+					boolean assignedOrEscalated = CommonConstants.ISSUE_STATUS_ASSIGNED.equals(status)
+							|| CommonConstants.ISSUE_STATUS_ESCALATED.equals(status);
+					iObj.setCanAssign(editable && (itAdmin || creator));
+					iObj.setCanEscalate(editable && assignedOrEscalated && (itAdmin || obj.getUser_id().equals(holder)));
+					iObj.setCanClose(editable && !closed && (itAdmin || isDyCeOffice(obj.getIssue_id(), obj.getUser_id())));
 				}
 
 				// ================= Mark Message Read =================

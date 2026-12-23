@@ -210,8 +210,8 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
         if (t.startsWith("concret")) return "CONCRETE";
         return null;
     }
-    
-    
+
+
     private List<Long> parseActivityIds(String... values) {
         return java.util.Arrays.stream(values)
                 .filter(v -> v != null && !v.isBlank())
@@ -232,9 +232,9 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
 
         return RfiP6ActivityRepository.findQualityTestActivityDetails(activityIds);
     }
-    
-    
-    
+
+
+
     private String resolveRfiLocationDetails(RFI saved) {
 
         List<Object[]> activities = resolveRfiActivities(
@@ -272,15 +272,15 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
                 .distinct()
                 .collect(Collectors.joining(" / "));
     }
-    
-    
+
+
     @Override
     @Transactional
     public List<TestObligation> generateForRfi(com.er.erbackend.DTO.RfiTestRequest rfi) {
         return generateRfiRecords(rfi, true);
     }
-    
-    
+
+
 
 
     private List<TestObligation> generateRfiRecords(
@@ -400,7 +400,7 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
 
         return created;
     }
-    
+
     private TestObligation createRfiRecord(
             com.er.erbackend.DTO.RfiTestRequest rfi,
             String masterCode,
@@ -479,7 +479,7 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
 
         obligation.setRfiLocationDetails(cap(locationDetails, 500));
         obligation.setRfiDescription(rfi.getDescription());
-        obligation.setRfiEngineer("South Western Railway");
+        obligation.setRfiEngineer("Eastern Railway");
 
         String contractorCompany = null;
 
@@ -523,10 +523,10 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
 
         return saved;
     }
-    
-    
-    
-    
+
+
+
+
 
 //    private List<TestObligation> generateRfiRecords(com.er.erbackend.DTO.RfiTestRequest rfi, boolean notify) {
 //        List<TestObligation> created = new ArrayList<>();
@@ -555,7 +555,7 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
 //        return created;
 //    }
 
- 
+
 
 
     @Override

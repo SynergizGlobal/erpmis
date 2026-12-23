@@ -54,4 +54,6 @@ public class User {
 	private String system_ipa,public_ipa;
 	
 	private String user_login_details_id;
+	private String userRoleNameFk;
+	
 }

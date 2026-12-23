@@ -226,6 +226,9 @@ export default function InspectionForm() {
 	
 	
 	const [validationList, setValidationList] = useState([]);
+	const [descPopup, setDescPopup] = useState(null); // { title, text } for full file description
+
+	const [showSupportingDescErrors, setShowSupportingDescErrors] = useState(false);
 	
 	
 	
@@ -490,52 +493,51 @@ export default function InspectionForm() {
                 ""
             );
 
-            // ========================================================
-            // ATTACHMENTS
-            // ========================================================
+			// ========================================================
+			// ATTACHMENTS
+			// ========================================================
 
-            if (
-                Array.isArray(
-                    data.attachments
-                )
-            ) {
+			setValidationList(
+			    Array.isArray(data.validationList)
+			        ? data.validationList
+			        : []
+			);
 
-                const formattedAttachments =
-                    data.attachments.map(
-                        (att) => ({
+			if (Array.isArray(data.attachments)) {
 
-                            id:
-                                att.id,
+			    const formattedAttachments = data.attachments.map((att) => {
 
-                            description:
-                                att.description || "",
+			        const fullPath = att.attachmentFileName || "";
 
-                            file:
-                                `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(
-                                    att.fileName
-                                )}`,
+			        const fileName = fullPath
+			            ? fullPath.split(/[\\/]/).pop()
+			            : "";
 
-                            fileName:
-                                att.fileName,
+			        return {
+			            id: att.id || null,
 
-                            uploadedBy:
-                                att.uploadedBy,
+			            description: att.fileDescription || "",
 
-                            uploadedAt:
-                                att.uploadedAt
+			            file: fullPath
+			                ? `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(
+			                      fullPath
+			                  )}`
+			                : "",
 
-                        })
-                    );
+			            fileName: fileName,
 
-                setAttachmentFile(
-                    formattedAttachments
-                );
+			            uploadedBy: att.uploadedBy || "",
 
-            } else {
+			            uploadedAt: att.uploadedAt || ""
+			        };
+			    });
 
-                setAttachmentFile([]);
+			    setAttachmentFile(formattedAttachments);
 
-            }
+			} else {
+
+			    setAttachmentFile([]);
+			}
 
             // ========================================================
             // SUPPORTING DOCUMENTS
@@ -1165,39 +1167,45 @@ export default function InspectionForm() {
                     ""
                 );
 
-                // ========================================================
-                // ATTACHMENTS
-                // ========================================================
+				// ========================================================
+				// ATTACHMENTS
+				// ========================================================
 
-                if (Array.isArray(data.attachments)) {
-                    const formattedAttachments =
-                        data.attachments.map((att) => ({
-                            id: att.id,
+				if (Array.isArray(data.attachments)) {
 
-                            description:
-                                att.description || "",
+				    const formattedAttachments = data.attachments.map((att) => {
 
-                            file:
-                                `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(
-                                    att.fileName
-                                )}`,
+				        const fullPath = att.attachmentFileName || "";
 
-                            fileName:
-                                att.fileName,
+				        const fileName = fullPath
+				            ? fullPath.split(/[\\/]/).pop()
+				            : "";
 
-                            uploadedBy:
-                                att.uploadedBy,
+				        return {
+				            id: att.id || null,
 
-                            uploadedAt:
-                                att.uploadedAt
-                        }));
+				            description: att.fileDescription || "",
 
-                    setAttachmentFile(
-                        formattedAttachments
-                    );
-                } else {
-                    setAttachmentFile([]);
-                }
+				            file: fullPath
+				                ? `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(
+				                      fullPath
+				                  )}`
+				                : "",
+
+				            fileName: fileName,
+
+				            uploadedBy: att.uploadedBy || "",
+
+				            uploadedAt: att.uploadedAt || ""
+				        };
+				    });
+
+				    setAttachmentFile(formattedAttachments);
+
+				} else {
+
+				    setAttachmentFile([]);
+				}
 
 
                 let contractorSupportingDocs = [];
@@ -2941,7 +2949,89 @@ export default function InspectionForm() {
 
 
 
+    // ========================================================
+    // OPEN A VALIDATION SITE IMAGE / SUPPORTING FILE
+    // ========================================================
+    const VALIDATION_DESC_LIMIT = 50;
+
+    const viewValidationAttachment = async (kind, attachmentId) => {
+
+        const endpoint =
+            kind === "image"
+                ? "view-site-image"
+                : "view-file";
+
+        // open the tab synchronously so the browser does not block it
+        const newTab = window.open("", "_blank");
+
+        try {
+
+            const res = await axios.get(
+                `${API_BASE_URL}/api/validation/${endpoint}`,
+                {
+                    params: { id: attachmentId },
+                    responseType: "blob",
+                    withCredentials: true
+                }
+            );
+
+            const blobUrl = URL.createObjectURL(res.data);
+
+            if (newTab) {
+                newTab.location.href = blobUrl;
+            } else {
+                window.open(blobUrl, "_blank");
+            }
+
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 120000);
+
+        } catch (err) {
+
+            console.error("Attachment view error:", err);
+
+            if (newTab) newTab.close();
+
+            alert("Unable to open the file. Please try again.");
+        }
+    };
+
+    // ========================================================
+    // SUPPORTING DOCUMENT DESCRIPTION IS MANDATORY
+    // (used by Save as Draft and Submit)
+    // ========================================================
+    const validateSupportingDocDescriptions = () => {
+
+        const newDocs =
+            Array.isArray(supportingDocs)
+                ? supportingDocs
+                : [];
+
+        const missingIndex =
+            newDocs.findIndex(
+                (doc) =>
+                    !String(doc?.description || "").trim()
+            );
+
+        if (missingIndex === -1) {
+            setShowSupportingDescErrors(false);
+            return true;
+        }
+
+        setShowSupportingDescErrors(true);
+
+        const serialNo =
+            (Array.isArray(supportingFiles) ? supportingFiles.length : 0)
+            + missingIndex + 1;
+
+        alert(
+            `Please enter a description for supporting document ${serialNo}.`
+        );
+
+        return false;
+    };
+
     const handleSaveDraft = async () => {
+        if (!validateSupportingDocDescriptions()) return;
 
         if (isSaving) return;
 
@@ -4122,6 +4212,8 @@ const validateMeasurements = () => {
 
 
     const handleSubmitInspection = async () => {
+        if (!validateSupportingDocDescriptions()) return;
+
 
         // ========================================================
         // DETERMINE ROLE FROM USER PERMISSION
@@ -5235,67 +5327,75 @@ const validateMeasurements = () => {
                     doc?.file
             );
 
+			// ========================================================
+			// ATTACHMENTS
+			// ========================================================
 
-            // ========================================================
-            // ATTACHMENTS
-            // ========================================================
+			const safeAttachmentFiles = Array.isArray(attachmentFile)
+			    ? attachmentFile
+			    : (
+			        attachmentFile
+			            ? [attachmentFile]
+			            : []
+			    );
 
-            const safeAttachmentFiles =
-                Array.isArray(attachmentFile)
-                    ? attachmentFile
-                    : (
-                        attachmentFile
-                            ? [attachmentFile]
-                            : []
-                    );
+			const attachmentsForPdf = safeAttachmentFiles
+			    .filter(
+			        (d) =>
+			            d?.file ||
+			            d?.fileName ||
+			            d?.attachmentFileName
+			    )
+			    .map(
+			        (d) => {
 
+			            const fullPath =
+			                d.attachmentFileName ||
+			                d.fileName ||
+			                "";
 
-            const attachmentsForPdf =
-                safeAttachmentFiles
-                    .filter(
-                        (d) =>
-                            d?.file ||
-                            d?.fileName
-                    )
-                    .map(
-                        (d) => ({
+			            const fileName = fullPath
+			                ? fullPath.split(/[\\/]/).pop()
+			                : "";
 
-                            file:
-                                d.file instanceof File
-                                    ? d.file
-                                    : (
-                                        d.file
-                                            ? d.file
-                                            : `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(
-                                                d.fileName
-                                            )}`
-                                    ),
+			            return {
+			                file:
+			                    d.file instanceof File
+			                        ? d.file
+			                        : (
+			                            d.file ||
+			                            (
+			                                fullPath
+			                                    ? `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(
+			                                        fullPath
+			                                    )}`
+			                                    : ""
+			                            )
+			                        ),
 
-                            description:
-                                d.description ||
-                                "",
+			                description:
+			                    d.fileDescription ||
+			                    d.description ||
+			                    "",
 
-                            fileName:
-                                d.fileName ||
-                                d.file?.name ||
-                                ""
-                        })
-                    )
-                    .filter(
-                        (doc, index, self) =>
-                            index ===
-                            self.findIndex(
-                                (d) =>
-                                    (
-                                        d.file?.name ||
-                                        d.file
-                                    ) ===
-                                    (
-                                        doc.file?.name ||
-                                        doc.file
-                                    )
-                            )
-                    );
+			                fileName:
+			                    d.fileName ||
+			                    fileName ||
+			                    d.file?.name ||
+			                    ""
+			            };
+			        }
+			    )
+			    .filter(
+			        (doc) => doc.file
+			    )
+			    .filter(
+			        (doc, index, self) =>
+			            index === self.findIndex(
+			                (d) =>
+			                    d.file === doc.file
+			            )
+			    );
 
 
             // ========================================================
@@ -5605,6 +5705,8 @@ const validateMeasurements = () => {
 
                     contractor:
                         rfiData?.contractorName,
+						authorityEngineer:
+						    rfiData?.authorityEngineer,						
 
                     contractorRep:
                         contractorRep,
@@ -6036,6 +6138,12 @@ const validateMeasurements = () => {
                                 rfiYesResult?.pdfGroups?.attachments
                             )
                                 ? rfiYesResult.pdfGroups.attachments
+                                : [],
+                        validationInserts:
+                            Array.isArray(
+                                rfiYesResult?.pdfGroups?.validationInserts
+                            )
+                                ? rfiYesResult.pdfGroups.validationInserts
                                 : []
                     };
 
@@ -6056,7 +6164,8 @@ const validateMeasurements = () => {
                         pdfGroups.enclosures.length > 0 ||
                         pdfGroups.supporting.length > 0 ||
                         pdfGroups.testReports.length > 0 ||
-                        pdfGroups.attachments.length > 0;
+                        pdfGroups.attachments.length > 0 ||
+                        pdfGroups.validationInserts.length > 0;
 
 
                     if (
@@ -7539,8 +7648,11 @@ const validateMeasurements = () => {
 			},
 			{
 			    name: 'Engineer Status',
-			    cell: row => (
-			        isEngineer && !engineerSubmitted ? (
+			    cell: row => {
+			        const contractorFilled = ['YES', 'NO', 'NA'].includes(row.contractorStatus);
+			        const engineerFilled = ['YES', 'NO', 'NA'].includes(row.engineerStatus);
+
+			        return isEngineer && !engineerSubmitted ? (
 			            <div
 			                style={{
 			                    display: 'flex',
@@ -7574,17 +7686,24 @@ const validateMeasurements = () => {
 			                ))}
 			            </div>
 			        ) : (
-			            <span style={{ fontWeight: 600, color: '#333' }}>
-			                {row.engineerStatus === 'YES'
-			                    ? 'Yes'
-			                    : row.engineerStatus === 'NO'
-			                        ? 'No'
-			                        : row.engineerStatus === 'NA'
-			                            ? 'N/A'
-			                            : 'Not Updated'}
+			            <span
+			                style={{
+			                    fontWeight: 600,
+			                    color: engineerFilled ? '#333' : '#d97706'
+			                }}
+			            >
+			                {engineerFilled
+			                    ? row.engineerStatus === 'NA'
+			                        ? 'N/A'
+			                        : row.engineerStatus === 'YES'
+			                            ? 'Yes'
+			                            : 'No'
+			                    : contractorFilled
+			                        ? 'Pending'
+			                        : 'Not Started'}
 			            </span>
-			        )
-			    ),
+			        );
+			    },
 			    minWidth: '180px',
 			},
             {
@@ -8085,14 +8204,14 @@ const validateMeasurements = () => {
                                         )}
 
                                         {!selfieImage && (
-                                            <p className="error">
+                                            <p className="red">
                                                 *Selfie required
                                             </p>
                                         )}
 
                                     </div>
                                 </div>
-                                <button onClick={() => setStep(2)} className="next-btn">Next</button>
+                                <button disabled={!selfieImage} onClick={() => setStep(2)} className="next-btn">Next</button>
                             </div>
                         )}
 
@@ -8559,6 +8678,9 @@ const validateMeasurements = () => {
 								    </div>
 								</div>
 
+
+
+                                
 
 
                                 {String(isRfiRequired).trim().toLowerCase() !== "no" && (
@@ -9286,8 +9408,10 @@ const validateMeasurements = () => {
 
                                                                 <input
                                                                     type="text"
-                                                                    className="supporting-document-description-input"
-                                                                    placeholder="Enter document description"
+                                                                    className={
+                                                                        `supporting-document-description-input${showSupportingDescErrors && !String(docObj.description || "").trim() ? " input-error" : ""}`
+                                                                    }
+                                                                    placeholder="Enter document description *"
                                                                     value={
                                                                         docObj.description
                                                                     }
@@ -9645,8 +9769,7 @@ const validateMeasurements = () => {
                                                         <th>Component</th>
                                                         <th>Element</th>
                                                         <th>Activity</th>
-        						<th>Description</th>
-                                                        
+						        						<th>Description</th>                                                        
                                                     </>
                                                 )}
                                                 <th>Type of Measurement</th>
@@ -9717,15 +9840,15 @@ const validateMeasurements = () => {
                                                                     readOnly
                                                                 />
                                                             </td>
- <td>
-    <input
-        type="text"
-        className="measurement-input"
-        value={row.description || "-"}
-        title={row.description || ""}
-        readOnly
-    />
-</td>                                                           
+															 <td>
+															    <input
+															        type="text"
+															        className="measurement-input"
+															        value={row.description || "-"}
+															        title={row.description || ""}
+															        readOnly
+															    />
+															</td>                                                           
                                                             </>
                                                             )}
 
@@ -10373,6 +10496,223 @@ const validateMeasurements = () => {
                                         )}
                                     </div>
                                 </div>
+								
+								
+								{/* =====================================================
+								                                    ATTACHMENTS
+								                                ===================================================== */}
+
+								                                {Array.isArray(attachmentFile) && attachmentFile.length > 0 && (
+								                                    <div className="measurements-section">
+
+								                                        <h3 className="section-title">File Attachments</h3>
+
+								                                        <div style={{ overflowX: "auto" }}>
+								                                            <table className="measurements-table">
+
+								                                                <thead>
+								                                                    <tr>
+								                                                        <th>No.</th>
+								                                                        <th>Description</th>
+								                                                        <th>File</th>
+								                                                        <th>Uploaded By</th>
+								                                                    </tr>
+								                                                </thead>
+
+								                                                <tbody>
+								                                                    {attachmentFile.map((att, index) => (
+								                                                        <tr key={att.id ?? index}>
+
+								                                                            <td>{index + 1}</td>
+
+								                                                            <td style={{ whiteSpace: "pre-wrap" }}>
+								                                                                {att.description || "---"}
+								                                                            </td>
+
+								                                                            <td>
+								                                                                {att.file ? (
+								                                                                    <button
+								                                                                        type="button"
+								                                                                        className="hover-blue-btn"
+								                                                                        title={att.fileName || ""}
+								                                                                        onClick={() =>
+								                                                                            window.open(att.file, "_blank")
+								                                                                        }
+								                                                                    >
+								                                                                        View
+								                                                                    </button>
+								                                                                ) : "---"}
+								                                                            </td>
+
+								                                                            <td>{att.uploadedBy || "---"}</td>
+
+								                                                        </tr>
+								                                                    ))}
+								                                                </tbody>
+
+								                                            </table>
+								                                        </div>
+								                                    </div>
+								                                )}
+
+								                                {/* =====================================================
+								                                    RFI VALIDATION HISTORY
+								                                ===================================================== */}
+
+								                                {Array.isArray(validationList) && validationList.length > 0 && (
+								                                    <div className="measurements-section">
+
+								                                        <h3 className="section-title">RFI Validation History</h3>
+
+								                                        <div style={{ overflowX: "auto" }}>
+								                                            <table className="measurements-table">
+
+								                                                <thead>
+								                                                    <tr>
+								                                                        <th>No.</th>
+								                                                        <th>Validation Type</th>
+								                                                        <th>Sent By</th>
+								                                                        <th>Validated By</th>
+								                                                        <th>Sent On</th>
+								                                                        <th>Validated On</th>
+								                                                        <th>Remarks</th>
+								                                                        <th>Comment</th>
+								                                                        <th>Site Images</th>
+								                                                        <th>File Attachments</th>
+								                                                        <th>Status</th>
+								                                                    </tr>
+								                                                </thead>
+
+								                                                <tbody>
+								                                                    {validationList.map((item, index) => (
+								                                                        <tr key={item.id ?? index}>
+
+								                                                            <td>{index + 1}</td>
+								                                                            <td>{item.validationType || "---"}</td>
+								                                                            <td>{item.senderName || "---"}</td>
+								                                                            <td>{item.validatorName || "---"}</td>
+								                                                            <td>{item.sentOn || "---"}</td>
+								                                                            <td>{item.validatedOn || "---"}</td>
+								                                                            <td style={{ whiteSpace: "pre-wrap" }}>{item.remarks || "---"}</td>
+								                                                            <td style={{ whiteSpace: "pre-wrap" }}>{item.comment || "---"}</td>
+
+								                                                            <td>
+								                                                                {item.siteImages?.length > 0 ? (
+								                                                                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+								                                                                        {item.siteImages.map((img) => (
+								                                                                            <div
+								                                                                                key={img.id}
+								                                                                                style={{ display: "flex", alignItems: "center", gap: "6px", justifyContent: "space-between" }}
+								                                                                            >
+								                                                                                <span
+								                                                                                    style={{ wordBreak: "break-all" }}
+								                                                                                    title={img.originalFileName || img.imageFileName}
+								                                                                                >
+								                                                                                    {img.originalFileName || img.imageFileName || "Site Image"}
+								                                                                                </span>
+								                                                                                <button
+								                                                                                    type="button"
+								                                                                                    className="hover-blue-btn"
+								                                                                                    onClick={() => viewValidationAttachment("image", img.id)}
+								                                                                                >
+								                                                                                    View
+								                                                                                </button>
+								                                                                            </div>
+								                                                                        ))}
+								                                                                    </div>
+								                                                                ) : "---"}
+								                                                            </td>
+
+								                                                            <td>
+								                                                                {item.files?.length > 0 ? (
+								                                                                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+								                                                                        {item.files.map((file) => {
+    const desc = (file.description || "").trim();
+    const isLong = desc.length > VALIDATION_DESC_LIMIT;
+    const fileLabel = file.originalFileName || file.fileName || "Supporting File";
+
+    return (
+        <div
+            key={file.id}
+            style={{ display: "flex", flexDirection: "column", gap: "4px" }}
+        >
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", justifyContent: "space-between" }}>
+                <span
+                    style={{ wordBreak: "break-all" }}
+                    title={file.originalFileName || file.fileName}
+                >
+                    {fileLabel}
+                </span>
+                <button
+                    type="button"
+                    className="hover-blue-btn"
+                    onClick={() => viewValidationAttachment("file", file.id)}
+                >
+                    View
+                </button>
+            </div>
+
+            {desc && (
+                <div style={{ fontSize: "12px", color: "#555", wordBreak: "break-word", whiteSpace: "pre-wrap" }}>
+                    <b>Description: </b>
+                    {isLong ? `${desc.slice(0, VALIDATION_DESC_LIMIT)}...` : desc}
+                    {isLong && (
+                        <>
+                            {" "}
+                            <button
+                                type="button"
+                                onClick={() => setDescPopup({ title: fileLabel, text: desc })}
+                                style={{
+                                    background: "none",
+                                    border: "none",
+                                    padding: 0,
+                                    color: "#1976d2",
+                                    cursor: "pointer",
+                                    textDecoration: "underline",
+                                    fontSize: "12px"
+                                }}
+                            >
+                                Show more
+                            </button>
+                        </>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+})}
+								                                                                    </div>
+								                                                                ) : "---"}
+								                                                            </td>
+
+								                                                            <td>{String(item.status || "---").replace(/_/g, " ")}</td>
+
+								                                                        </tr>
+								                                                    ))}
+								                                                </tbody>
+
+								                                            </table>
+								                                        </div>
+
+{descPopup && (
+    <div className="popup" onClick={() => setDescPopup(null)}>
+        <div
+            className="popup-content"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: "600px", width: "90%", maxHeight: "80vh", overflowY: "auto", textAlign: "left" }}
+        >
+            <h3 style={{ wordBreak: "break-all" }}>{descPopup.title}</h3>
+            <p style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{descPopup.text}</p>
+            <div className="popup-actions">
+                <div className="checklist-popup-btn">
+                    <button type="button" onClick={() => setDescPopup(null)}>Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+)}
+								                                    </div>
+								                                )}
 
 
                                 <div className="btn-row" style={{ marginTop: 12 }}>

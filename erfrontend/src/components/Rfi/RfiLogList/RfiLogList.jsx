@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import ReactDOM from "react-dom";
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import axios from 'axios';
 import { useTable, usePagination, useGlobalFilter } from 'react-table';
 import { useLocation } from 'react-router-dom';
@@ -9,7 +9,6 @@ import './RfiLogList.css';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { API_BASE_URL } from "../../../config";
-
 import viewIcon from "../../../assets/images/rfi/view.png";
 import downloadIcon from "../../../assets/images/rfi/download-arrow.png"
 import swrLogo from "../../../assets/images/rfi/swrlogo.png";
@@ -32,6 +31,93 @@ const EMPTY_FILTERS = {
 // Filters whose "empty" value is null rather than "".
 const NULLABLE_FILTER_FIELDS = ["structureId", "itemId", "qualityOrSafetyId"];
 
+// Max characters allowed in the "reason for reopening" box.
+const REOPEN_REASON_MAX_LENGTH = 500;
+
+// Custom three-dots action menu
+const ACTION_MENU_WIDTH = 190;
+const ACTION_MENU_ITEM_HEIGHT = 38;
+const EMPTY_DROPDOWN = { rowId: null, top: 0, left: 0, rfi: null, canReopen: false, canUploadAttachment: false };
+
+/* ============================================================
+   Validation supporting-file description
+   - up to 50 chars shown in full
+   - longer text is cut with "..." and a "Show more" popup
+   ============================================================ */
+const VALIDATION_DESC_LIMIT = 50;
+
+const ValidationFileDescription = ({ title, text }) => {
+    const [showPopup, setShowPopup] = useState(false);
+
+    const desc = (text || "").trim();
+    if (!desc) return null;
+
+    const isLong = desc.length > VALIDATION_DESC_LIMIT;
+
+    return (
+        <>
+            <div style={{ fontSize: "12px", color: "#555", textAlign: "left", wordBreak: "break-word", whiteSpace: "pre-wrap" }}>
+                <b>Description: </b>
+                {isLong ? `${desc.slice(0, VALIDATION_DESC_LIMIT)}...` : desc}
+                {isLong && (
+                    <>
+                        {" "}
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setShowPopup(true);
+                            }}
+                            style={{
+                                display: "inline",
+                                margin: 0,
+                                padding: 0,
+                                background: "none",
+                                border: "none",
+                                color: "#0d6efd",
+                                cursor: "pointer",
+                                textDecoration: "underline",
+                                fontSize: "12px"
+                            }}
+                        >
+                            Show more
+                        </button>
+                    </>
+                )}
+            </div>
+
+            {showPopup &&
+                ReactDOM.createPortal(
+                    <div
+                        className="popup-modal-rfi-loglist"
+                        onClick={() => setShowPopup(false)}
+                    >
+                        <div
+                            className="popup-modal-inner"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <h2>{title || "File Description"}</h2>
+
+                            <p style={{ whiteSpace: "pre-wrap" }}>{desc}</p>
+
+                            <div className="d-flex justify-content-end">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPopup(false)}
+                                    className="btn btn-white"
+                                >
+                                    Close
+                                </button>
+                            </div>
+                        </div>
+                    </div>,
+                    document.body
+                )}
+        </>
+    );
+};
+
 export default function RfiLogList() {
 	
 	const { id } = useParams();
@@ -47,6 +133,24 @@ export default function RfiLogList() {
 	const [workDetails, setWorkDetails] = useState([]);
 	const [materialDetails, setMaterialDetails] = useState([]);
     const [validationList, setValidationList] = useState([]);
+	const [inspectionAccessByCategory, setInspectionAccessByCategory] = useState({});
+
+	// Action dropdown
+	const [openDropdownRow, setOpenDropdownRow] = useState(null);
+	const [dropdownInfo, setDropdownInfo] = useState(EMPTY_DROPDOWN);
+
+	// Reopen (permission comes from the server: Construction Site Office users only)
+	const [canReopenAccess, setCanReopenAccess] = useState(false);
+	const [reopenTarget, setReopenTarget] = useState(null);
+	const [reopenReason, setReopenReason] = useState("");
+	const [isReopening, setIsReopening] = useState(false);
+
+	// Upload attachment
+	const [selectedRfi, setSelectedRfi] = useState(null);
+	const [showUploadPopupAttachDocs, setShowUploadPopupAttachDocs] = useState(false);
+	const [attachmentDescription, setAttachmentDescription] = useState("");
+	const [uploadedFile, setUploadedFile] = useState(null);
+	const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
 
 
     const [isDataLoading, setIsDataLoading] = useState(false);
@@ -441,60 +545,81 @@ export default function RfiLogList() {
 	const handleClearFilters = async () => {
 	    setGlobalFilter("");
 
-	    // Also drop the dashboard status filter: it is not visible in the filter
-	    // row, so leaving it on made "Clear" look like it did nothing.
-	    setDashboardFilterStatus([]);
-
-	    // Reset every filter, reload ALL option lists (category, project,
-	    // contract ...) and the full RFI log in one go.
-	    await refreshFilters({ ...EMPTY_FILTERS }, []);
+	    // Preserve dashboardFilterStatus from navigation.
+	    // Clear only the visible filters.
+	    await refreshFilters({ ...EMPTY_FILTERS }, dashboardFilterStatus);
 	};
 
 
 
-    const processedData = useMemo(
-        () =>
-            data.map(row => {
-                let displayStatus = '';
-                let color = '';
+	const processedData = useMemo(
+	    () =>
+	        data.map(row => {
+	            let displayStatus = '';
+	            let color = '';
 
-                // ? FIRST CHECK DELETED
-                if (row.status === 'DELETED') {
-                    displayStatus = 'Deleted';
-                    color = 'gray';
+	            // First check DELETED
+	            if (row.status === 'DELETED') {
+	                displayStatus = 'Deleted';
+	                color = 'gray';
+	            }
 
-                }
-				else if  (row.status === 'CANCELLED') {
-				    displayStatus = 'CANCELLED';
-				    color = 'gray';
+	            // Rejected by Activity Register > Clear Actuals (final status)
+	            else if (row.status === 'REJECTED') {
+	                displayStatus = 'Rejected (Actuals Cleared)';
+	                color = 'red';
+	            }
 
-				} else if (row.enggApproval === 'Rejected') {
-                    displayStatus = 'Rejected';
-                    color = 'red';
+	            // Check CANCELLED
+	            else if (row.status === 'CANCELLED') {
+	                displayStatus = 'Cancelled';
+	                color = 'gray';
+	            }
 
-                }
-                else if (row.validationStatus === 'REJECTED' && row.status === 'INSPECTION_DONE') {
-                    displayStatus = 'Rejected';
-                    color = 'red';
+	            // Check Reopened using boolean flag
+	            else if (row.isRfiReOpened === true) {
+	                displayStatus = 'REOPENED';
+	                color = 'orange';
+	            }
 
-                } else if (row.status === 'INSPECTION_DONE') {
-                    displayStatus = 'Closed';
-                    color = 'blue';
+	            // Check Engineer Rejected
+	            else if (
+	                row.status === 'INSPECTION_DONE' &&
+	                row.enggApproval?.toUpperCase() === 'REJECTED'
+	            ) {
+	                displayStatus = 'Rejected';
+	                color = 'red';
+	            }
 
-                } else {
-                    displayStatus = 'Open';
-                    color = 'green';
-                }
+	            // Check Engineer Approved
+	            else if (
+	                row.status === 'INSPECTION_DONE' &&
+	                row.enggApproval?.toUpperCase() === 'ACCEPTED'
+	            ) {
+	                displayStatus = 'Approved';
+	                color = 'green';
+	            }
 
-                return {
-                    ...row,
-                    displayStatus,
-                    displayColor: color,
-                };
-            }),
-        [data]
-    );
+	            // Other completed RFIs
+	            else if (row.status === 'INSPECTION_DONE') {
+	                displayStatus = 'Closed';
+	                color = 'blue';
+	            }
 
+	            // Remaining statuses
+	            else {
+	                displayStatus = 'Open';
+	                color = 'green';
+	            }
+
+	            return {
+	                ...row,
+	                displayStatus,
+	                displayColor: color,
+	            };
+	        }),
+	    [data]
+	);
 
 	const NotesCell = ({ value }) => {
 	    const [showPopup, setShowPopup] = useState(false);
@@ -585,6 +710,35 @@ export default function RfiLogList() {
 
     const getExtension = (filename) => {
         return filename?.split('.').pop()?.toLowerCase();
+    };
+
+    // opens a validation site image / supporting file in a new tab
+    const viewAttachment = async (kind, id) => {
+        const endpoint = kind === "image" ? "view-site-image" : "view-file";
+
+        // open the tab synchronously so the browser does not block it
+        const newTab = window.open("", "_blank");
+
+        try {
+            const res = await axios.get(
+                `${API_BASE_URL}/api/validation/${endpoint}`,
+                { params: { id }, responseType: "blob", withCredentials: true }
+            );
+
+            const blobUrl = URL.createObjectURL(res.data);
+
+            if (newTab) {
+                newTab.location.href = blobUrl;
+            } else {
+                window.open(blobUrl, "_blank");
+            }
+
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 120000);
+        } catch (err) {
+            console.error("Attachment view error:", err);
+            if (newTab) newTab.close();
+            alert("Unable to open the file. Please try again.");
+        }
     };
 
 const handlePrint = async () => {
@@ -679,12 +833,78 @@ const handlePrint = async () => {
 
 
 
-    async function mergeWithExternalPdfs(jsPDFDoc, externalPdfBlobs = []) {
+    // validationInserts: [{ afterPage, pdfBytesList, endText }]
+    //   afterPage    -> 1-based page of the jsPDF doc after which the PDFs go
+    //   pdfBytesList -> supporting PDFs that belong to that validation
+    //   endText      -> "*** End of Validation n of N ***" stamped on the last
+    //                   page of the attached PDFs
+    // externalPdfBlobs are appended at the very end, exactly as before.
+    async function mergeWithExternalPdfs(
+        jsPDFDoc,
+        externalPdfBlobs = [],
+        validationInserts = []
+    ) {
         const mainPdfBytes = jsPDFDoc.output("arraybuffer");
         const mainPdf = await PDFDocument.load(mainPdfBytes);
 
+        let finalPdf = mainPdf;
+
+        if (Array.isArray(validationInserts) && validationInserts.length > 0) {
+            finalPdf = await PDFDocument.create();
+            const stampFont = await finalPdf.embedFont(StandardFonts.HelveticaBold);
+
+            const mainPages = await finalPdf.copyPages(
+                mainPdf,
+                mainPdf.getPageIndices()
+            );
+
+            const insertsByPage = {};
+            validationInserts.forEach((ins) => {
+                if (!insertsByPage[ins.afterPage]) insertsByPage[ins.afterPage] = [];
+                insertsByPage[ins.afterPage].push(ins);
+            });
+
+            for (let i = 0;i < mainPages.length;i++) {
+                finalPdf.addPage(mainPages[i]);
+
+                const group = insertsByPage[i + 1];
+                if (!group) continue;
+
+                for (const ins of group) {
+                    let lastPage = null;
+
+                    for (const bytes of ins.pdfBytesList) {
+                        try {
+                            const ext = await PDFDocument.load(bytes, { ignoreEncryption: true });
+                            const pages = await finalPdf.copyPages(ext, ext.getPageIndices());
+                            pages.forEach((p) => {
+                                finalPdf.addPage(p);
+                                lastPage = p;
+                            });
+                        } catch (err) {
+                            console.error("Unable to merge validation PDF:", err);
+                        }
+                    }
+
+                    // stamp the end marker on the last page of this validation
+                    const target = lastPage || mainPages[i];
+                    const { width } = target.getSize();
+                    const size = 9;
+                    const textWidth = stampFont.widthOfTextAtSize(ins.endText, size);
+
+                    target.drawText(ins.endText, {
+                        x: Math.max((width - textWidth) / 2, 10),
+                        y: 14,
+                        size,
+                        font: stampFont,
+                        color: rgb(0.2, 0.2, 0.2)
+                    });
+                }
+            }
+        }
+
         if (!Array.isArray(externalPdfBlobs) || externalPdfBlobs.length === 0) {
-            const finalBytes = await mainPdf.save();
+            const finalBytes = await finalPdf.save();
             return new Blob([finalBytes], { type: "application/pdf" });
         }
 
@@ -700,15 +920,15 @@ const handlePrint = async () => {
             const externalPdfBytes = await fileBlob.arrayBuffer();
             const externalPDF = await PDFDocument.load(externalPdfBytes);
 
-            const pages = await mainPdf.copyPages(
+            const pages = await finalPdf.copyPages(
                 externalPDF,
                 externalPDF.getPageIndices()
             );
 
-            pages.forEach((page) => mainPdf.addPage(page));
+            pages.forEach((page) => finalPdf.addPage(page));
         }
 
-        const mergedPdfBytes = await mainPdf.save();
+        const mergedPdfBytes = await finalPdf.save();
         return new Blob([mergedPdfBytes], { type: "application/pdf" });
     }
 
@@ -745,6 +965,7 @@ const generatePDF = async (
 
     const externalPdfBlobs = [];
     const seenPdfUrls = new Set();
+    const validationInserts = [];
 
     const safe = (val) =>
         val === null ||
@@ -935,7 +1156,7 @@ const generatePDF = async (
         );
 
         doc.text(
-            "South Western Railway",
+            "Eastern Railway",
             pageWidth / 2,
             y,
             {
@@ -1023,25 +1244,37 @@ const generatePDF = async (
 
         ensureSpace(20);
 
-        const statusText =
-            inspection.rfiStatus === "DELETED"
-                ? "Deleted"
-                : (
-                    inspection.testStatus === "Rejected" ||
-                    inspection.validationStatus === "REJECTED"
-                )
-                    ? "Rejected"
-                    : inspection.rfiStatus === "INSPECTION_DONE"
-                        ? "Closed"
-                        : "Active";
+		const statusText =
+		    inspection.rfiStatus === "REJECTED"
+		        ? "Rejected (Actuals Cleared)"
+		        : inspection.rfiStatus === "DELETED"
+		        ? "Deleted"
+		        : inspection.rfiStatus === "CANCELLED"
+		            ? "Cancelled"
+		            : inspection.isRfiReOpened === true
+		                ? "REOPENED"
+		                : inspection.rfiStatus === "INSPECTION_DONE" &&
+		                    inspection.testStatus?.toUpperCase() === "REJECTED"
+		                    ? "Rejected"
+		                    : inspection.rfiStatus === "INSPECTION_DONE" &&
+		                        inspection.testStatus?.toUpperCase() === "ACCEPTED"
+		                        ? "Approved"
+		                        : inspection.rfiStatus === "INSPECTION_DONE"
+		                            ? "Closed"
+		                            : "Active";
 
-        const statusColor =
-            statusText === "Rejected" ||
-            statusText === "Deleted"
-                ? [255, 0, 0]
-                : statusText === "Closed"
-                    ? [0, 102, 204]
-                    : [0, 128, 0];
+		const statusColor =
+		    statusText === "Deleted" || statusText === "Rejected" || statusText === "Rejected (Actuals Cleared)"
+		        ? [255, 0, 0]
+		        : statusText === "Cancelled"
+		            ? [128, 128, 128]
+		            : statusText === "REOPENED"
+		                ? [255, 165, 0]
+		                : statusText === "Approved"
+		                    ? [0, 128, 0]
+		                    : statusText === "Closed"
+		                        ? [0, 102, 204]
+		                        : [0, 128, 0];
 
 
         /* =====================================================
@@ -1058,7 +1291,7 @@ const generatePDF = async (
 
                     {
                         content:
-                            "Client:\nSouth Western Railway",
+                            "Client:\nEastern Railway",
 
                         styles: {
                             fontStyle: "bold"
@@ -1196,8 +1429,8 @@ const generatePDF = async (
             ------------------------------------------------- */
 
             [
-                "Consultant",
-                "N/A",
+                "Authority Engineer",
+                inspection.engineerAuthority,
                 "RFI ID",
                 inspection.rfiId
             ],
@@ -1396,6 +1629,30 @@ const generatePDF = async (
         /* =====================================================
            ENGINEER REMARKS
         ===================================================== */
+		
+		if (
+		    inspection.conInspComment
+		) {
+
+		    rows.push([
+		        "__FULL__",
+		        "Contractor Inspection Comment",
+		        inspection.conInspComment,
+		        "info"
+		    ]);
+		}
+		
+		if (
+		    inspection.enggInspComment
+		) {
+
+		    rows.push([
+		        "__FULL__",
+		        "Engineer Inspection Comment",
+		        inspection.enggInspComment,
+		        "info"
+		    ]);
+		}
 
         if (
             inspection.engineerRemarks
@@ -1408,6 +1665,38 @@ const generatePDF = async (
                 "info"
             ]);
         }
+		
+		if (inspection.reopenedReason) {
+		    rows.push([
+		        "__FULL__",
+		        "Reason for Reopen",
+		        inspection.reopenedReason,
+		        "info"
+		    ]);
+		}
+
+		if (inspection.reopenedBy) {
+		    rows.push([
+		        "Reopened By",
+		        inspection.reopenedBy
+		    ]);
+		}
+		
+		if (inspection.clearActualsRejectedReason) {
+		    rows.push([
+		        "__FULL__",
+		        "Reason for Clearing RFI from Activity",
+		        inspection.clearActualsRejectedReason,
+		        "info"
+		    ]);
+		}
+
+		if (inspection.clearActualsRejectedUserName) {
+		    rows.push([
+		        "Cleared from Activity By",
+		        inspection.clearActualsRejectedUserName
+		    ]);
+		}
 
 
         /* =====================================================
@@ -2386,64 +2675,294 @@ const generatePDF = async (
             ? validationHistory
             : [];
 
-        ensureSpace(25);
+        // ---------- helpers (validation section only) ----------
+
+        const vGetImageFormat = (data) => {
+            const value = String(data || "").toLowerCase();
+            if (value.startsWith("data:image/png")) return "PNG";
+            if (value.startsWith("data:image/webp")) return "WEBP";
+            return "JPEG";
+        };
+
+        const printLine = (text, { bold = false, size = 9, indent = 3 } = {}) => {
+            doc.setFont(undefined, bold ? "bold" : "normal");
+            doc.setFontSize(size);
+
+            const lines = doc.splitTextToSize(
+                String(text),
+                pageWidth - 2 * margin - indent
+            );
+            const lh = size * 0.42;
+
+            ensureSpace(lines.length * lh + 3);
+            doc.text(lines, margin + indent, y + 3);
+            y += lines.length * lh + 2;
+        };
+
+        const blobToDataURL = (blob) =>
+            new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+
+        // same endpoints the "View" buttons use in the preview
+        const fetchValidationAttachment = async (kind, id) => {
+            if (id === null || id === undefined) return null;
+
+            const endpoint =
+                kind === "image" ? "view-site-image" : "view-file";
+
+            try {
+                const response = await fetch(
+                    `${API_BASE_URL}/api/validation/${endpoint}?id=${encodeURIComponent(id)}`,
+                    { credentials: "include" }
+                );
+
+                if (!response.ok) {
+                    console.error("Validation attachment request failed:", response.status, kind, id);
+                    return null;
+                }
+
+                return await response.blob();
+            } catch (error) {
+                console.error("Validation attachment error:", kind, id, error);
+                return null;
+            }
+        };
+
+        const drawAttachmentImage = async (dataUrl, caption) => {
+            let w = imageWidth;
+            let h = imageHeight;
+
+            try {
+                const props = doc.getImageProperties(dataUrl);
+                const ratio = Math.min(
+                    imageWidth / props.width,
+                    imageHeight / props.height
+                );
+                w = props.width * ratio;
+                h = props.height * ratio;
+            } catch (error) {
+                console.error("Unable to read image size:", error);
+            }
+
+            printLine(caption, { size: 8 });
+            ensureSpace(h + 4);
+
+            try {
+                doc.addImage(dataUrl, vGetImageFormat(dataUrl), margin + 3, y, w, h);
+                y += h + 4;
+            } catch (error) {
+                console.error("Unable to draw image:", error);
+                printLine("(Unable to render this image)", { size: 8 });
+            }
+        };
+
+        // ---------- heading ----------
+
+        ensureSpace(60);
 
         doc.setFont(undefined, "bold");
         doc.setFontSize(11);
         doc.text("RFI Validation Details:", margin, y);
-        y += 4;
+        y += 6;
 
-        autoTable(doc, {
-            startY: y,
-            head: [[
-                "No.",
-                "Validation Type",
-                "Validated By",
-                "Status",
-                "Validated On",
-                "Remarks",
-                "Comment"
-            ]],
-            body: historyForPdf.length > 0
-                ? historyForPdf.map((item, index) => [
-                    index + 1,
+        if (historyForPdf.length === 0) {
+            doc.setFont(undefined, "normal");
+            doc.setFontSize(9);
+            doc.text("No validation history found.", margin + 3, y + 2);
+            y += 8;
+        }
+
+        // ---------- one block per validation ----------
+
+        let needNewPage = false;
+
+        for (let i = 0;i < historyForPdf.length;i++) {
+            const item = historyForPdf[i] || {};
+            const total = historyForPdf.length;
+
+            // a previous validation had PDFs merged right after its page,
+            // so this validation must start on a fresh page
+            if (needNewPage) {
+                doc.addPage();
+                y = margin;
+                needNewPage = false;
+            } else {
+                ensureSpace(45);
+            }
+
+            // 1) validation details row
+            autoTable(doc, {
+                startY: y,
+                head: [[
+                    "No.",
+                    "Validation Type",
+                    "Sent By",
+                    "Validated By",
+                    "Sent On",
+                    "Validated On",
+                    "Remarks",
+                    "Comment",
+                    "Status"
+                ]],
+                body: [[
+                    i + 1,
                     safe(item.validationType),
+                    safe(item.senderName),
                     safe(item.validatorName),
-                    safe(item.status).replace(/_/g, " "),
+                    safe(item.sentOn),
                     safe(item.validatedOn),
                     safe(item.remarks),
-                    safe(item.comment)
-                ])
-                : [["---", "---", "---", "---", "---", "No validation history found", "---"]],
-            theme: "grid",
-            styles: {
-                fontSize: 7,
-                cellPadding: 2,
-                valign: "top",
-                overflow: "linebreak"
-            },
-            headStyles: {
-                fillColor: [0, 102, 153],
-                textColor: 255,
-                fontStyle: "bold"
-            },
-            margin: {
-                left: margin,
-                right: margin,
-                bottom: bottomMargin
-            },
-            columnStyles: {
-                0: { cellWidth: 9 },
-                1: { cellWidth: 25 },
-                2: { cellWidth: 27 },
-                3: { cellWidth: 20 },
-                4: { cellWidth: 24 },
-                5: { cellWidth: 35 },
-                6: { cellWidth: "auto" }
-            }
-        });
+                    safe(item.comment),
+                    safe(item.status).replace(/_/g, " ")
+                ]],
+                theme: "grid",
+                styles: {
+                    fontSize: 7,
+                    cellPadding: 2,
+                    valign: "top",
+                    overflow: "linebreak"
+                },
+                headStyles: {
+                    fillColor: [0, 102, 153],
+                    textColor: 255,
+                    fontStyle: "bold"
+                },
+                margin: {
+                    left: margin,
+                    right: margin,
+                    bottom: bottomMargin
+                },
+                columnStyles: {
+                    0: { cellWidth: 8 },
+                    1: { cellWidth: 20 },
+                    2: { cellWidth: 20 },
+                    3: { cellWidth: 20 },
+                    4: { cellWidth: 24 },
+                    5: { cellWidth: 24 },
+                    6: { cellWidth: 30 },
+                    7: { cellWidth: 30 },
+                    8: { cellWidth: "auto" }
+                },
+                rowPageBreak: "avoid"
+            });
 
-        y = (doc.lastAutoTable?.finalY || y) + 8;
+            y = (doc.lastAutoTable?.finalY || y) + 4;
+
+            // 2) site images uploaded for this validation
+            const siteImages = Array.isArray(item.siteImages) ? item.siteImages : [];
+
+            if (siteImages.length > 0) {
+                printLine(`Site Images (${siteImages.length}):`, { bold: true, indent: 0 });
+            }
+
+            for (let k = 0;k < siteImages.length;k++) {
+                const img = siteImages[k];
+                const name = img?.originalFileName || img?.imageFileName || "Site Image";
+
+                const blob = await fetchValidationAttachment("image", img?.id);
+
+                if (!blob || !blob.type || !blob.type.startsWith("image/")) {
+                    printLine(`${k + 1}. ${name} - (unable to load image)`, { size: 8 });
+                    continue;
+                }
+
+                try {
+                    const dataUrl = await blobToDataURL(blob);
+                    await drawAttachmentImage(dataUrl, `${k + 1}. ${name}`);
+                } catch (error) {
+                    console.error("Site image error:", error);
+                    printLine(`${k + 1}. ${name} - (unable to load image)`, { size: 8 });
+                }
+            }
+
+            // 3) supporting files uploaded for this validation
+            const supportFiles = Array.isArray(item.files) ? item.files : [];
+            const pdfBytesList = [];
+
+            if (supportFiles.length > 0) {
+                y += 1;
+                printLine(`Supporting Files (${supportFiles.length}):`, { bold: true, indent: 0 });
+            }
+
+            for (let f = 0;f < supportFiles.length;f++) {
+                const file = supportFiles[f];
+                const name = file?.originalFileName || file?.fileName || "Supporting File";
+                const label =
+                    `${f + 1}. ${name}` +
+                    (file?.description ? ` - ${file.description}` : "");
+
+                const blob = await fetchValidationAttachment("file", file?.id);
+
+                if (!blob) {
+                    printLine(`${label} - (unable to load file)`, { size: 8 });
+                    continue;
+                }
+
+                const isPdf =
+                    blob.type === "application/pdf" ||
+                    /\.pdf$/i.test(name);
+
+                if (isPdf) {
+                    try {
+                        const bytes = await blob.arrayBuffer();
+                        // make sure it is a readable PDF before promising it
+                        await PDFDocument.load(bytes, { ignoreEncryption: true });
+                        pdfBytesList.push(bytes);
+                        printLine(`${label} (PDF attached on the following pages)`, { size: 8 });
+                    } catch (error) {
+                        console.error("Supporting PDF error:", error);
+                        printLine(`${label} - (unable to attach PDF)`, { size: 8 });
+                    }
+                } else if (blob.type && blob.type.startsWith("image/")) {
+                    try {
+                        const dataUrl = await blobToDataURL(blob);
+                        await drawAttachmentImage(dataUrl, label);
+                    } catch (error) {
+                        console.error("Supporting image error:", error);
+                        printLine(`${label} - (unable to load image)`, { size: 8 });
+                    }
+                } else {
+                    printLine(`${label} - (file type cannot be embedded)`, { size: 8 });
+                }
+            }
+
+            // 4) end of this validation
+            const endText = `*** End of Validation ${i + 1} of ${total} ***`;
+
+            if (pdfBytesList.length > 0) {
+                // PDFs are merged right after this page; the end marker is
+                // stamped on the last page of those PDFs in mergeWithExternalPdfs
+                validationInserts.push({
+                    afterPage: doc.internal.getNumberOfPages(),
+                    pdfBytesList,
+                    endText
+                });
+                needNewPage = true;
+            } else {
+                ensureSpace(14);
+                y += 2;
+                doc.setDrawColor(150);
+                doc.setLineWidth(0.3);
+                doc.line(margin, y, pageWidth - margin, y);
+                doc.setDrawColor(0);
+                y += 5;
+                doc.setFont(undefined, "bold");
+                doc.setFontSize(9);
+                doc.text(endText, pageWidth / 2, y, { align: "center" });
+                y += 8;
+            }
+        }
+
+        // the last validation had PDFs: the rest of the report must not share
+        // that page, otherwise the PDFs would be merged in front of it
+        if (needNewPage) {
+            doc.addPage();
+            y = margin;
+        }
 
 
         /* =====================================================
@@ -3303,7 +3822,8 @@ const generatePDF = async (
     const mergedBlob =
         await mergeWithExternalPdfs(
             doc,
-            externalPdfBlobs
+            externalPdfBlobs,
+            validationInserts
         );
 
 
@@ -3384,6 +3904,278 @@ const generatePDF = async (
 
 
 
+
+
+	/* ============================================================
+	   LATEST VALUES FOR THE ACTION COLUMN
+	   The columns are memoised once, so the Action cell reads the
+	   current values from this ref instead of a stale closure.
+	   ============================================================ */
+	const actionCtx = useRef({});
+	actionCtx.current = { openDropdownRow, canReopenAccess };
+
+	// Does the logged-in user have reopen access? (checked from the session on the server)
+	useEffect(() => {
+		axios
+			.get(`${API_BASE_URL}/rfi/reopen-access`, { withCredentials: true })
+			.then(res => setCanReopenAccess(res.data?.canReopen === true))
+			.catch(() => setCanReopenAccess(false));
+	}, []);
+
+	// Close whichever popup is open on Escape
+	useEffect(() => {
+		if (!reopenTarget && !showUploadPopupAttachDocs) return;
+
+		const onKeyDown = (e) => {
+			if (e.key !== "Escape") return;
+			if (reopenTarget) closeReopenPopup();
+			else handleClosePopPupAttachement();
+		};
+
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [reopenTarget, showUploadPopupAttachDocs, isReopening, isUploadingAttachment]);
+
+	/* ============================================================
+	   CUSTOM THREE-DOTS ACTION MENU
+	   Position is measured from the clicked button, so the menu
+	   always opens right next to the dots.
+	   ============================================================ */
+	const closeActionMenu = () => {
+		setOpenDropdownRow(null);
+		setDropdownInfo(EMPTY_DROPDOWN);
+	};
+
+	const openActionMenu = (button, rowId, rfi, canReopen, canUploadAttachment) => {
+		const rect = button.getBoundingClientRect();
+		const itemCount = (canReopen ? 1 : 0) + (canUploadAttachment ? 1 : 0);
+		const menuHeight = itemCount * ACTION_MENU_ITEM_HEIGHT + 8;
+
+		// right edge of the menu lines up with the right edge of the dots button
+		const left = Math.max(8, Math.min(rect.right - ACTION_MENU_WIDTH, window.innerWidth - ACTION_MENU_WIDTH - 8));
+
+		// open below the dots; flip above when there is no room
+		let top = rect.bottom + 4;
+		if (top + menuHeight > window.innerHeight - 8) {
+			top = Math.max(8, rect.top - menuHeight - 4);
+		}
+
+		setOpenDropdownRow(rowId);
+		setDropdownInfo({ rowId, top, left, rfi, canReopen, canUploadAttachment });
+	};
+
+	useEffect(() => {
+		if (openDropdownRow === null) return;
+
+		const onMouseDown = (e) => {
+			if (e.target.closest?.(".rfi-action-menu") || e.target.closest?.(".rfi-action-btn")) return;
+			closeActionMenu();
+		};
+		const onKeyDown = (e) => {
+			if (e.key === "Escape") closeActionMenu();
+		};
+		const onScrollOrResize = () => closeActionMenu();
+
+		document.addEventListener("mousedown", onMouseDown);
+		document.addEventListener("keydown", onKeyDown);
+		window.addEventListener("scroll", onScrollOrResize, true);
+		window.addEventListener("resize", onScrollOrResize);
+
+		return () => {
+			document.removeEventListener("mousedown", onMouseDown);
+			document.removeEventListener("keydown", onKeyDown);
+			window.removeEventListener("scroll", onScrollOrResize, true);
+			window.removeEventListener("resize", onScrollOrResize);
+		};
+	}, [openDropdownRow]);
+
+	/* ============================================================
+	   PDF VALIDATION (same rules as the Inspection page)
+	   ============================================================ */
+	async function validatePdf(file) {
+		if (!file) {
+			return { valid: false, message: "No file selected." };
+		}
+
+		if (!file.name.toLowerCase().endsWith(".pdf")) {
+			return { valid: false, message: "Please select a PDF file." };
+		}
+
+		if (file.type !== "application/pdf") {
+			return { valid: false, message: "The selected file is not a valid PDF." };
+		}
+
+		if (file.size === 0) {
+			return { valid: false, message: "The selected PDF is empty." };
+		}
+
+		try {
+			const bytes = await file.arrayBuffer();
+			const header = new TextDecoder().decode(bytes.slice(0, 20));
+
+			if (!header.includes("%PDF-")) {
+				return { valid: false, message: "The selected file is not a genuine PDF document." };
+			}
+
+			await PDFDocument.load(bytes);
+			return { valid: true };
+		} catch (err) {
+			console.error("PDF Validation Error:", err);
+			return {
+				valid: false,
+				message: "The selected PDF is corrupted, damaged, or unreadable. Please upload a valid PDF."
+			};
+		}
+	}
+
+	async function handlePdfSelection(event, setter) {
+		const file = event.target.files?.[0];
+		if (!file) return;
+
+		const result = await validatePdf(file);
+
+		if (!result.valid) {
+			alert(result.message);
+			event.target.value = "";
+			setter(null);
+			return;
+		}
+
+		setter(file);
+	}
+
+	/* ============================================================
+	   REOPEN RFI (reason required, max 500 chars)
+	   ============================================================ */
+	const openReopenPopup = (rfi) => {
+		setReopenReason("");
+		setReopenTarget(rfi);
+	};
+
+	const closeReopenPopup = () => {
+		if (isReopening) return;
+		setReopenTarget(null);
+		setReopenReason("");
+	};
+
+	const handleReopenRfi = async () => {
+		const rfiId = reopenTarget?.id;
+		const reason = reopenReason.trim();
+
+		if (!rfiId) {
+			alert("RFI ID is missing.");
+			return;
+		}
+
+		if (!reason) {
+			alert("Please enter the reason for reopening this RFI.");
+			return;
+		}
+
+		if (reason.length > REOPEN_REASON_MAX_LENGTH) {
+			alert(`Reason cannot exceed ${REOPEN_REASON_MAX_LENGTH} characters.`);
+			return;
+		}
+
+		try {
+			setIsReopening(true);
+
+			const response = await fetch(
+				`${API_BASE_URL}/rfi/reopen/${rfiId}?reason=${encodeURIComponent(reason)}`,
+				{
+					method: "POST",
+					credentials: "include",
+				}
+			);
+
+			const message = await response.text();
+
+			if (!response.ok) {
+				throw new Error(message || "Failed to reopen RFI.");
+			}
+
+			alert(message || "RFI reopened successfully.");
+
+			setReopenTarget(null);
+			setReopenReason("");
+
+			// refresh the log so the new status shows
+			await fetchRfiLogs(formState, dashboardFilterStatus);
+		} catch (error) {
+			console.error("RFI reopen failed:", error);
+			alert(error.message || "Failed to reopen RFI.");
+		} finally {
+			setIsReopening(false);
+		}
+	};
+
+	/* ============================================================
+	   UPLOAD ATTACHMENT
+	   ============================================================ */
+	const handleClosePopPupAttachement = () => {
+		if (isUploadingAttachment) return;
+
+		setShowUploadPopupAttachDocs(false);
+		setSelectedRfi(null);
+		setUploadedFile(null);
+		setAttachmentDescription("");
+
+		const input = document.getElementById("uploadInputAttachment");
+		if (input) input.value = "";
+	};
+
+	const handleUploadAttachment = async () => {
+		try {
+			if (!selectedRfi?.id) {
+				alert("No RFI selected!");
+				return;
+			}
+
+			if (!attachmentDescription?.trim()) {
+				alert("Please enter a description!");
+				return;
+			}
+
+			if (!uploadedFile) {
+				alert("Please select a file!");
+				return;
+			}
+
+			setIsUploadingAttachment(true);
+
+			const formData = new FormData();
+			formData.append("rfiId", selectedRfi.id);
+			formData.append("description", attachmentDescription?.trim() || "");
+			formData.append("file", uploadedFile);
+
+			const res = await fetch(`${API_BASE_URL}/rfi/upload-attachment`, {
+				method: "POST",
+				body: formData,
+				credentials: "include",
+			});
+
+			const msg = await res.text();
+
+			if (res.ok) {
+				alert(msg);
+
+				setUploadedFile(null);
+				setAttachmentDescription("");
+				setShowUploadPopupAttachDocs(false);
+				setSelectedRfi(null);
+
+				const input = document.getElementById("uploadInputAttachment");
+				if (input) input.value = "";
+			} else {
+				alert("Upload Failed: " + msg);
+			}
+		} catch (err) {
+			console.error(err);
+			alert("Upload Error: " + err.message);
+		} finally {
+			setIsUploadingAttachment(false);
+		}
+	};
 
     const columns = useMemo(() => [
         { Header: 'RFI Category', accessor: 'rfiCategory' },
@@ -3475,30 +4267,82 @@ const generatePDF = async (
                         ) : null
                 }
             ]
-        }
+        },
+		{
+							Header: 'Action',
+							Cell: ({ row }) => {
+								const { openDropdownRow, canReopenAccess } = actionCtx.current;
+								const r = row.original;
+								const isDropdownOpen = openDropdownRow === row.id;
 
-    ], []);
+								const isWorkRfi = String(r.rfiCategory ?? "").trim().toUpperCase() === "WORK";
+								const isRfiRequiredNo =
+									String(r.isRfiRequired ?? r.rfiRequired ?? "").trim().toLowerCase() === "no";
+								const isInspectionDone = r.status === "INSPECTION_DONE";
+								const isInspectionAccepted =
+									String(r.enggApproval ?? r.approvalStatus ?? "").trim().toLowerCase() === "accepted";
 
-    const {
-        getTableProps,
-        getTableBodyProps,
-        headerGroups,
-        page,
-        rows,
-        prepareRow,
-        nextPage,
-        previousPage,
-        canNextPage,
-        canPreviousPage,
-        pageOptions,
-        state,
-        setGlobalFilter,
-        setPageSize
-    } = useTable(
-        { columns, data: processedData, initialState: { pageSize: 5 } },
-        useGlobalFilter,
-        usePagination
-    );
+								// Reopen: only users with reopen access, only INSPECTION_DONE, isInspectionAccepted
+								// and No optoin available for WORK RFIs where isRfiRequired = No.
+								const canReopen =
+									canReopenAccess &&
+									isInspectionDone &&
+									isInspectionAccepted &&
+									!(isWorkRfi && isRfiRequiredNo);
+
+								// Upload attachment: anyone, but only INSPECTION_DONE + Accepted.
+								const canUploadAttachment = isInspectionDone && isInspectionAccepted;
+
+								if (!canReopen && !canUploadAttachment) {
+									return '-';
+								}
+
+								return (
+									<div className="action-dropdown">
+										<button
+											type="button"
+											className="action-button rfi-action-btn"
+											aria-haspopup="menu"
+											aria-expanded={isDropdownOpen}
+											onClick={(e) => {
+												e.stopPropagation();
+												if (isDropdownOpen) {
+													closeActionMenu();
+												} else {
+													openActionMenu(e.currentTarget, row.id, r, canReopen, canUploadAttachment);
+												}
+											}}
+										>
+											&#8942;
+										</button>
+									</div>
+								);
+							}
+						}
+
+			    ], []);
+			
+			    const {
+			        getTableProps,
+			        getTableBodyProps,
+			        headerGroups,
+			        visibleColumns,
+			        page,
+			        rows,
+			        prepareRow,
+			        nextPage,
+			        previousPage,
+			        canNextPage,
+			        canPreviousPage,
+			        pageOptions,
+			        state,
+			        setGlobalFilter,
+			        setPageSize
+			    } = useTable(
+			        { columns, data: processedData, initialState: { pageSize: 5 } },
+			        useGlobalFilter,
+			        usePagination
+			    );
 
     const { pageIndex, pageSize, globalFilter } = state;
 
@@ -3506,7 +4350,19 @@ const generatePDF = async (
         <div className="dashboard">
             <div className="dashboard-main">
                 <div className="rfi-table-container">
-                    <h2 className="section-heading">REQUEST FOR INSPECTION LOG-(RFI LOG)</h2>
+				<h2 className="section-heading">
+				    {dashboardFilterStatus.includes("APPROVED")
+				        ? "APPROVED RFIs - RFI LOG"
+				        : dashboardFilterStatus.includes("REJECTED")
+				            ? "REJECTED RFIs - RFI LOG"
+				            : dashboardFilterStatus.includes("CLOSED")
+				                ? "CLOSED RFIs - RFI LOG"
+				                : dashboardFilterStatus.includes("REOPENED")
+				                    ? "REOPENED RFIs - RFI LOG"
+				                    : dashboardFilterStatus.includes("VALIDATION_PENDING")
+				                        ? "VALIDATION PENDING RFIs - RFI LOG"
+				                        : "REQUEST FOR INSPECTION LOG (RFI LOG)"}
+				</h2>
 					<div className="filterRow">
 
 					    {/* ============================================================
@@ -3889,7 +4745,7 @@ const generatePDF = async (
                                 {isDataLoading ? (
                                     <tr>
                                         <td
-                                            colSpan={columns.length + 3}
+                                            colSpan={visibleColumns.length}
                                             className="message-cell"
                                         >
                                             <i className="fa fa-spinner fa-spin"></i> Loading...
@@ -3898,7 +4754,7 @@ const generatePDF = async (
                                 ) : message ? (
                                     <tr>
                                         <td
-                                            colSpan={columns.length + 2}
+                                            colSpan={visibleColumns.length}
                                             className="message-cell"
                                         >
                                             {message}
@@ -3907,7 +4763,7 @@ const generatePDF = async (
                                 ) : page.length === 0 ? (
                                     <tr>
                                         <td
-                                            colSpan={columns.length + 2}
+                                            colSpan={visibleColumns.length}
                                             className="message-cell"
                                         >
                                             No RFIs Found
@@ -3941,40 +4797,59 @@ const generatePDF = async (
                                 <div className="form-row" style={{ display: 'flex', justifyContent: 'space-between' }}>
                                     <div className="form-fields">
                                         <label>Client:</label>
-                                        <p>South Western Railway</p>
+                                        <p>Eastern Railway</p>
                                     </div>
-                                    <div style={{ textAlign: 'right' }}>
-                                        <label style={{ color: '#636363' }}>RFI Status:</label>
-                                        <p
-                                            style={{
-                                                color:
-                                                    selectedInspection.rfiStatus === "DELETED"
-                                                        ? "red"
-                                                        : (selectedInspection.testStatus === "Rejected" || selectedInspection.validationStatus === 'REJECTED')
-                                                            ? "red"
-                                                            : selectedInspection.rfiStatus === "INSPECTION_DONE"
-                                                                ? "blue"
-                                                                : "green",
-                                                fontWeight: "bold",
-                                            }}
-                                        >
-                                            {selectedInspection.rfiStatus === "DELETED"
-                                                ? "Deleted"
-                                                : (selectedInspection.testStatus === "Rejected" || selectedInspection.validationStatus === 'REJECTED')
-                                                    ? "Rejected"
-                                                    : selectedInspection.rfiStatus === "INSPECTION_DONE"
-                                                        ? "Closed"
-                                                        : "Active"}
-                                        </p>
-                                    </div>
+									<div style={{ textAlign: 'right' }}>
+									    <label style={{ color: '#636363' }}>RFI Status:</label>
+
+									    <p
+									        style={{
+									            color:
+									                (selectedInspection.rfiStatus === "DELETED" || selectedInspection.rfiStatus === "REJECTED")
+									                    ? "red"
+									                    : selectedInspection.rfiStatus === "CANCELLED"
+									                        ? "gray"
+									                        : selectedInspection.isRfiReOpened === true
+									                            ? "orange"
+									                            : selectedInspection.rfiStatus === "INSPECTION_DONE" &&
+									                                selectedInspection.testStatus?.toUpperCase() === "REJECTED"
+									                                ? "red"
+									                                : selectedInspection.rfiStatus === "INSPECTION_DONE" &&
+									                                    selectedInspection.testStatus?.toUpperCase() === "ACCEPTED"
+									                                    ? "green"
+									                                    : selectedInspection.rfiStatus === "INSPECTION_DONE"
+									                                        ? "blue"
+									                                        : "green",
+									            fontWeight: "bold",
+									        }}
+									    >
+									        {selectedInspection.rfiStatus === "REJECTED"
+									            ? "Rejected (Actuals Cleared)"
+									            : selectedInspection.rfiStatus === "DELETED"
+									            ? "Deleted"
+									            : selectedInspection.rfiStatus === "CANCELLED"
+									                ? "Cancelled"
+									                : selectedInspection.isRfiReOpened === true
+									                    ? "REOPENED"
+									                    : selectedInspection.rfiStatus === "INSPECTION_DONE" &&
+									                        selectedInspection.testStatus?.toUpperCase() === "REJECTED"
+									                        ? "Rejected"
+									                        : selectedInspection.rfiStatus === "INSPECTION_DONE" &&
+									                            selectedInspection.testStatus?.toUpperCase() === "ACCEPTED"
+									                            ? "Approved"
+									                            : selectedInspection.rfiStatus === "INSPECTION_DONE"
+									                                ? "Closed"
+									                                : "Active"}
+									    </p>
+									</div>
                                 </div>
 
 
                                 <div className="form-row align-start">
 
                                     <div className="form-fields">
-                                        <label>Consultant:</label>
-                                        <p>N/A</p>
+                                        <label>Authority Engineer:</label>
+                                        <p>{selectedInspection.engineerAuthority}</p>
                                     </div>
 
 
@@ -4188,13 +5063,49 @@ const generatePDF = async (
 									        <p>{selectedInspection.verifiedByName}</p>
 									    </div>
 									)}
+									
+									{selectedInspection.conInspComment && (
+									    <div className="form-fields">
+									        <label>Contractor Inspection Comment:</label>
+									        <p>{selectedInspection.conInspComment}</p>
+									    </div>
+									)}
+									
+									{selectedInspection.enggInspComment && (
+									    <div className="form-fields">
+									        <label>Engineer Inspection Comment:</label>
+									        <p>{selectedInspection.enggInspComment}</p>
+									    </div>
+									)}
+									
+									
+									{selectedInspection.reopenedReason && (
+									    <div className="form-fields">
+									        <label>Reason for Reopened:</label>
+									        <p>{selectedInspection.reopenedReason}</p>
+									    </div>
+									)}
 
-                                    {selectedInspection.engineerRemarks && (
-                                        <div className="form-fields">
-                                            <label>Engineer Remarks:</label>
-                                            <p>{selectedInspection.engineerRemarks}</p>
-                                        </div>
-                                    )}
+									{selectedInspection.reopenedBy && (
+									    <div className="form-fields">
+									        <label>Reopened By:</label>
+									        <p>{selectedInspection.reopenedBy}</p>
+									    </div>
+									)}
+
+									{selectedInspection.clearActualsRejectedReason && (
+									    <div className="form-fields">
+									        <label>Reason for Clearing RFI from Activity:</label>
+									        <p>{selectedInspection.clearActualsRejectedReason}</p>
+									    </div>
+									)}
+
+									{selectedInspection.clearActualsRejectedUserName && (
+									    <div className="form-fields">
+									        <label>Cleared from Activity By:</label>
+									        <p>{selectedInspection.clearActualsRejectedUserName}</p>
+									    </div>
+									)}
                                 </div >
 								
 								{/* WORK DETAILS */}
@@ -4462,30 +5373,101 @@ const generatePDF = async (
                                     {validationList.length > 0 ? (
                                         <div style={{ overflowX: "auto" }}>
                                             <table className="measurements-table-prev">
-                                                <thead>
-                                                    <tr>
-                                                        <th>No.</th>
-                                                        <th>Validation Type</th>
-                                                        <th>Validated By</th>
-                                                        <th>Status</th>
-                                                        <th>Validated On</th>
-                                                        <th>Remarks</th>
-                                                        <th>Comment</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {validationList.map((item, index) => (
-                                                        <tr key={item.id ?? index}>
-                                                            <td>{index + 1}</td>
-                                                            <td>{item.validationType || "---"}</td>
-                                                            <td>{item.validatorName || "---"}</td>
-                                                            <td>{String(item.status || "---").replace(/_/g, " ")}</td>
-                                                            <td>{item.validatedOn || "---"}</td>
-                                                            <td style={{ whiteSpace: "pre-wrap" }}>{item.remarks || "---"}</td>
-                                                            <td style={{ whiteSpace: "pre-wrap" }}>{item.comment || "---"}</td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
+											<thead>
+											    <tr>
+											        <th>No.</th>
+											        <th>Validation Type</th>
+											        <th>Sent By</th>
+											        <th>Validated By</th>
+											        <th>Sent On</th>
+											        <th>Validated On</th>
+											        <th>Remarks</th>
+											        <th>Comment</th>
+											        <th>Site Images</th>
+											        <th>Supporting Files</th>
+											        <th>Status</th>
+											    </tr>
+											</thead>
+
+											<tbody>
+											    {validationList.map((item, index) => (
+											        <tr key={item.id ?? index}>
+											            <td>{index + 1}</td>
+											            <td>{item.validationType || "---"}</td>
+											            <td>{item.senderName || "---"}</td>
+											            <td>{item.validatorName || "---"}</td>
+											            <td>{item.sentOn || "---"}</td>
+											            <td>{item.validatedOn || "---"}</td>
+											            <td style={{ whiteSpace: "pre-wrap" }}>{item.remarks || "---"}</td>
+											            <td style={{ whiteSpace: "pre-wrap" }}>{item.comment || "---"}</td>
+											            <td>
+											                {item.siteImages?.length > 0 ? (
+											                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+											                        {item.siteImages.map((att) => (
+											                            <div
+											                                key={att.id}
+											                                style={{ display: "flex", alignItems: "center", gap: "6px", justifyContent: "space-between" }}
+											                            >
+											                                <span
+											                                    style={{ wordBreak: "break-all" }}
+											                                    title={att.originalFileName || att.imageFileName}
+											                                >
+											                                    {att.originalFileName || att.imageFileName || "Site Image"}
+											                                </span>
+											                                <button
+											                                    type="button"
+											                                    className="btn btn-sm btn-outline-primary"
+											                                    onClick={() => viewAttachment("image", att.id)}
+											                                >
+											                                    View
+											                                </button>
+											                            </div>
+											                        ))}
+											                    </div>
+											                ) : (
+											                    "---"
+											                )}
+											            </td>
+											            <td>
+											                {item.files?.length > 0 ? (
+											                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+											                        {item.files.map((att) => {
+    const fileLabel = att.originalFileName || att.fileName || "Supporting File";
+
+    return (
+        <div
+            key={att.id}
+            style={{ display: "flex", flexDirection: "column", gap: "4px" }}
+        >
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", justifyContent: "space-between" }}>
+                <span
+                    style={{ wordBreak: "break-all" }}
+                    title={att.originalFileName || att.fileName}
+                >
+                    {fileLabel}
+                </span>
+                <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary"
+                    onClick={() => viewAttachment("file", att.id)}
+                >
+                    View
+                </button>
+            </div>
+
+            <ValidationFileDescription title={fileLabel} text={att.description} />
+        </div>
+    );
+})}
+											                    </div>
+											                ) : (
+											                    "---"
+											                )}
+											            </td>
+											            <td>{String(item.status || "---").replace(/_/g, " ")}</td>
+											        </tr>
+											    ))}
+											</tbody>
                                             </table>
                                         </div>
                                     ) : (
@@ -4940,6 +5922,219 @@ const generatePDF = async (
                             </div>
                         </div>
                     )}
+
+					{/* ============================================================
+					    ACTION MENU (opens beside the three dots)
+					   ============================================================ */}
+					{openDropdownRow !== null && dropdownInfo.rfi && ReactDOM.createPortal(
+						<div
+							className="rfi-action-menu"
+							role="menu"
+							style={{ top: dropdownInfo.top, left: dropdownInfo.left, width: ACTION_MENU_WIDTH }}
+						>
+							{dropdownInfo.canReopen && (
+								<button
+									type="button"
+									role="menuitem"
+									className="rfi-action-menu-item"
+									onClick={() => {
+										const rfi = dropdownInfo.rfi;
+										closeActionMenu();
+										openReopenPopup(rfi);
+									}}
+								>
+									Reopen RFI
+								</button>
+							)}
+
+							{dropdownInfo.canUploadAttachment && (
+								<button
+									type="button"
+									role="menuitem"
+									className="rfi-action-menu-item"
+									onClick={() => {
+										const rfi = dropdownInfo.rfi;
+										closeActionMenu();
+										setSelectedRfi(rfi);
+										setShowUploadPopupAttachDocs(true);
+									}}
+								>
+									Upload Attachments
+								</button>
+							)}
+						</div>,
+						document.body
+					)}
+
+					{/* ============================================================
+					    REOPEN RFI POPUP
+					   ============================================================ */}
+					{reopenTarget && ReactDOM.createPortal(
+						<div className="rfi-modal-overlay" onClick={closeReopenPopup}>
+							<div
+								className="rfi-modal"
+								role="dialog"
+								aria-modal="true"
+								aria-labelledby="reopenModalTitle"
+								onClick={(e) => e.stopPropagation()}
+							>
+								<div className="rfi-modal-header">
+									<h3 id="reopenModalTitle" className="rfi-modal-title">Reopen RFI</h3>
+									<button
+										type="button"
+										className="rfi-modal-close"
+										aria-label="Close"
+										onClick={closeReopenPopup}
+										disabled={isReopening}
+									>
+										&times;
+									</button>
+								</div>
+
+								<div className="rfi-modal-body">
+									<div className="rfi-modal-info">
+										<span className="rfi-modal-info-label">RFI ID</span>
+										<span className="rfi-modal-info-value">{reopenTarget.rfiId || "-"}</span>
+									</div>
+
+									<label htmlFor="reopenReason" className="rfi-modal-label">
+										Reason for reopening <span className="rfi-modal-required">*</span>
+									</label>
+									<textarea
+										id="reopenReason"
+										className="rfi-modal-textarea"
+										rows={5}
+										maxLength={REOPEN_REASON_MAX_LENGTH}
+										value={reopenReason}
+										placeholder="Enter the reason for reopening this RFI"
+										onChange={(e) => setReopenReason(e.target.value.slice(0, REOPEN_REASON_MAX_LENGTH))}
+										disabled={isReopening}
+										autoFocus
+									/>
+									<div
+										className={
+											"rfi-modal-counter" +
+											(reopenReason.length >= REOPEN_REASON_MAX_LENGTH ? " rfi-modal-counter-limit" : "")
+										}
+									>
+										{reopenReason.length} / {REOPEN_REASON_MAX_LENGTH}
+									</div>
+								</div>
+
+								<div className="rfi-modal-footer">
+									<button
+										type="button"
+										className="rfi-modal-btn rfi-modal-btn-secondary"
+										onClick={closeReopenPopup}
+										disabled={isReopening}
+									>
+										Cancel
+									</button>
+									<button
+										type="button"
+										className="rfi-modal-btn rfi-modal-btn-primary"
+										onClick={handleReopenRfi}
+										disabled={isReopening || !reopenReason.trim()}
+									>
+										{isReopening ? "Reopening..." : "Reopen RFI"}
+									</button>
+								</div>
+							</div>
+						</div>,
+						document.body
+					)}
+
+					{/* ============================================================
+					    UPLOAD ATTACHMENT POPUP
+					   ============================================================ */}
+					{showUploadPopupAttachDocs && ReactDOM.createPortal(
+						<div className="rfi-modal-overlay" onClick={handleClosePopPupAttachement}>
+							<div
+								className="rfi-modal"
+								role="dialog"
+								aria-modal="true"
+								aria-labelledby="uploadModalTitle"
+								onClick={(e) => e.stopPropagation()}
+							>
+								<div className="rfi-modal-header">
+									<h3 id="uploadModalTitle" className="rfi-modal-title">Upload Attachment</h3>
+									<button
+										type="button"
+										className="rfi-modal-close"
+										aria-label="Close"
+										onClick={handleClosePopPupAttachement}
+										disabled={isUploadingAttachment}
+									>
+										&times;
+									</button>
+								</div>
+
+								<div className="rfi-modal-body">
+									<div className="rfi-modal-info">
+										<span className="rfi-modal-info-label">RFI ID</span>
+										<span className="rfi-modal-info-value">{selectedRfi?.rfiId || "-"}</span>
+									</div>
+
+									<label htmlFor="attachmentDescription" className="rfi-modal-label">
+										Description <span className="rfi-modal-required">*</span>
+									</label>
+									<input
+										id="attachmentDescription"
+										type="text"
+										className="rfi-modal-input"
+										value={attachmentDescription}
+										placeholder="Enter description"
+										onChange={(e) => setAttachmentDescription(e.target.value)}
+										disabled={isUploadingAttachment}
+									/>
+
+									<label className="rfi-modal-label">
+										Attach File <span className="rfi-modal-required">*</span>
+									</label>
+									<div className="rfi-modal-file">
+										<button
+											type="button"
+											className="rfi-modal-btn rfi-modal-btn-secondary rfi-modal-file-btn"
+											onClick={() => document.getElementById("uploadInputAttachment").click()}
+											disabled={isUploadingAttachment}
+										>
+											Choose PDF
+										</button>
+										<span className="rfi-modal-file-name">
+											{uploadedFile ? uploadedFile.name : "No file selected"}
+										</span>
+										<input
+											type="file"
+											id="uploadInputAttachment"
+											style={{ display: "none" }}
+											accept=".pdf,application/pdf"
+											onChange={(e) => handlePdfSelection(e, setUploadedFile)}
+										/>
+									</div>
+								</div>
+
+								<div className="rfi-modal-footer">
+									<button
+										type="button"
+										className="rfi-modal-btn rfi-modal-btn-secondary"
+										onClick={handleClosePopPupAttachement}
+										disabled={isUploadingAttachment}
+									>
+										Cancel
+									</button>
+									<button
+										type="button"
+										className="rfi-modal-btn rfi-modal-btn-primary"
+										onClick={handleUploadAttachment}
+										disabled={isUploadingAttachment || !uploadedFile || !attachmentDescription.trim()}
+									>
+										{isUploadingAttachment ? "Uploading..." : "Upload"}
+									</button>
+								</div>
+							</div>
+						</div>,
+						document.body
+					)}
 
                     <div className="paginationBar">
                         <span>

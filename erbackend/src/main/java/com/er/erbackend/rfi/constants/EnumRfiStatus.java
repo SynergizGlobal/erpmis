@@ -31,7 +31,11 @@ public enum EnumRfiStatus {
 	    CANCELLED,
 	    
 //  Contractor Can delete the RFI on reasonable cases	    
-	    DELETED
-	    
+	    DELETED,
+
+// Activity Register > Clear Actuals: the RFI's quantity was cleared from the activity.
+// Final status - it cannot be reopened. Reason / by / date are in rejection_reason, rejected_by, rejected_at.
+	    REJECTED
+
 
 }

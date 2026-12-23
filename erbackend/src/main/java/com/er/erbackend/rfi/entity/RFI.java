@@ -327,6 +327,18 @@ public class RFI {
     @OneToMany(mappedBy = "rfi", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
     private List<RfiAttachments> attachments = new ArrayList<>();
+    
+    @Column(name = "is_under_engg_rectification", nullable = false)
+    private Boolean isUnderEnggRectification = false;
+    
+    @Column(name = "is_reopened", nullable = false)
+    private Boolean isReopened = false;
+    
+    @Column(name = "reopened_by", length = 100)
+    private String reopenedBy;
+
+    @Column(name = "reopen_reason", columnDefinition = "TEXT")
+    private String reopenReason;
 
 
 }

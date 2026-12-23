@@ -17,10 +17,12 @@ public class GetRfiDTO {
 	public Long longRfiValidateId;
 	private String status;
 	private String remarks;
-	private String valdationAuth;
+	private String rfiStatus;
+	private Boolean isRfiReOpened;
 	private String comment;
 	private String projectName;
 	private String contractName;
+	
 	
 
 }

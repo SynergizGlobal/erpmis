@@ -235,3 +235,1107 @@
 }
 
 
+
+/* ================= STRUCTURE PERMISSION TABLE ================= */
+
+.structurePermissionSection {
+  width: 100%;
+  margin: 24px 0;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #dbe2ea;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.structurePermissionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.structurePermissionHeading h3 {
+  margin: 0 0 5px;
+  color: #1f2937;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.structurePermissionHeading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.addStructureRowButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  border: 1px solid #15803d;
+  border-radius: 6px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.addStructureRowButton:hover {
+  background: #15803d;
+  transform: translateY(-1px);
+}
+
+.structureTableScroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.structurePermissionTable {
+  width: 100%;
+  min-width: 920px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.structurePermissionTable thead th {
+  padding: 12px 14px;
+  background: #f1f5f9;
+  color: #334155;
+  border-bottom: 1px solid #dbe2ea;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.structurePermissionTable tbody td {
+  padding: 12px;
+  background: #fff;
+  border-bottom: 1px solid #edf1f5;
+  vertical-align: top;
+}
+
+.structurePermissionTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.structurePermissionTable tbody tr:hover td {
+  background: #fbfdff;
+}
+
+.structurePermissionTable th:nth-child(1),
+.structurePermissionTable td:nth-child(1) {
+  width: 55px;
+}
+
+.structurePermissionTable th:nth-child(2),
+.structurePermissionTable td:nth-child(2) {
+  width: 22%;
+}
+
+.structurePermissionTable th:nth-child(3),
+.structurePermissionTable td:nth-child(3) {
+  width: 23%;
+}
+
+.structurePermissionTable th:nth-child(4),
+.structurePermissionTable td:nth-child(4) {
+  width: 45%;
+}
+
+.structurePermissionTable th:nth-child(5),
+.structurePermissionTable td:nth-child(5) {
+  width: 75px;
+}
+
+.rowNumberColumn,
+.rowNumberCell,
+.actionColumn,
+.actionCell {
+  text-align: center !important;
+}
+
+.rowNumberCell {
+  color: #64748b;
+  font-weight: 600;
+  padding-top: 22px !important;
+}
+
+.structureSelectCell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 260px;
+}
+
+.selectAllStructures {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  margin: 0;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.selectAllStructures input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: #2563eb;
+}
+
+.selectAllStructures input:disabled {
+  cursor: not-allowed;
+}
+
+.removeStructureRowButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 2px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fff;
+  color: #dc2626;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.removeStructureRowButton:hover {
+  background: #fef2f2;
+  border-color: #f87171;
+}
+
+.structurePermissionTable .react-select__control {
+  min-height: 38px;
+  border-color: #cbd5e1;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.structurePermissionTable .react-select__control:hover {
+  border-color: #94a3b8;
+}
+
+.structurePermissionTable .react-select__control--is-focused {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+}
+
+.structurePermissionTable .react-select__placeholder {
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.structurePermissionTable .react-select__input-container,
+.structurePermissionTable .react-select__single-value,
+.structurePermissionTable .react-select__multi-value__label {
+  font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  .structurePermissionSection {
+    padding: 12px;
+  }
+
+  .structurePermissionHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .addStructureRowButton {
+    align-self: flex-end;
+  }
+
+  .structurePermissionTable {
+    min-width: 850px;
+  }
+}
+
+
+/* Structure Responsible / Execution & Monitoring permission cards */
+.structurePermissionRows { display:flex; flex-direction:column; gap:14px; }
+.structurePermissionCard { border:1px solid #dbe2ea; border-radius:9px; background:#fff; overflow:visible; }
+.structurePermissionCardHeader { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 15px; background:#f8fafc; border-bottom:1px solid #e8edf3; }
+.structurePermissionRowTitle { display:flex; align-items:center; gap:10px; }
+.structurePermissionRowTitle strong { display:block; color:#1f2937; font-size:14px; }
+.structurePermissionRowTitle small { display:block; margin-top:2px; color:#64748b; font-size:12px; }
+.structurePermissionRowNumber { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; background:#e0ecff; color:#1d4ed8; font-weight:700; font-size:13px; }
+.structurePermissionFields { display:grid; grid-template-columns:minmax(200px,.9fr) minmax(240px,1.1fr); gap:16px; padding:16px; }
+.structurePermissionField { min-width:0; display:flex; flex-direction:column; gap:7px; }
+.structurePermissionField > label { color:#334155; font-size:13px; font-weight:600; }
+.structurePermissionField > label span { color:#dc2626; }
+.structurePermissionField > small, .structurePermissionHint { color:#64748b; font-size:11px; }
+.structurePermissionStructures { grid-column:1 / -1; }
+.structureSelectToolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.structureSelectToolbar > small { color:#64748b; font-size:12px; }
+.structurePermissionFooter { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; padding-top:14px; border-top:1px solid #e8edf3; }
+.structurePermissionFooter > span { color:#64748b; font-size:12px; }
+@media (max-width:768px) { .structurePermissionFields { grid-template-columns:1fr; padding:12px; } .structurePermissionStructures { grid-column:auto; } .structurePermissionFooter { align-items:stretch; flex-direction:column; } .structurePermissionFooter .addStructureRowButton { width:100%; } }
+
+
+
+/* =========================================================
+   USER FORM - PROFILE HEADER & ACCESS CONTROL
+   ========================================================= */
+
+.userProfileHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  margin: 0 0 22px;
+  padding: 16px 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #fbfdff 0%, #f7f9fc 100%);
+}
+
+.userProfileIntro {
+  align-self: center;
+  min-width: 0;
+}
+
+.userProfileIntro h3 {
+  margin: 0 0 5px;
+  color: #1e293b;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.userProfileIntro p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.userProfileImageCard {
+  display: flex;
+  flex: 0 0 190px;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.userProfileImageCard .imageUploadLabel {
+  margin: 0;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.profileAvatarWrapper {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  overflow: hidden;
+  border: 3px solid #e2e8f0;
+  border-radius: 50%;
+  background: #f1f5f9;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.10);
+}
+
+.profileAvatar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profileAvatarPlaceholder {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  background: #eef2f7;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.profileAvatarWrapper .imagePreviewOverlay {
+  border-radius: 50%;
+}
+
+.userProfileImageCard .fileUploadWrapper {
+  width: 100%;
+  gap: 5px;
+}
+
+.userProfileImageCard .fileUploadLabel {
+  width: 100%;
+  padding: 8px 10px;
+  border-width: 1px;
+  border-style: dashed;
+  font-size: 12px;
+}
+
+.userProfileImageCard .fileInfo {
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.userProfileImageCard .selectedFileName {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+
+.accessControlSection {
+  width: 100%;
+  margin: 18px 0 22px;
+  padding: 18px;
+  border: 1px solid #dbe2ea;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.045);
+}
+
+.accessControlHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid #e8edf3;
+}
+
+.accessControlHeading h3 {
+  margin: 0 0 4px;
+  color: #1f2937;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.accessControlHeading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.accessControlCount {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid #dbeafe;
+  border-radius: 20px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.moduleCheckboxRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+
+.moduleCheckbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid #dbe2ea;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+
+.moduleCheckbox:hover {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.moduleCheckbox:has(input:checked) {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.moduleCheckbox input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.rfiPermissionSection {
+  display: block;
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto 22px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #dbe2ea;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.permissionPanelHeading {
+  padding: 13px 18px;
+  border-bottom: 1px solid #e5eaf0;
+  background: #f8fafc;
+  text-align: center;
+}
+
+.permissionPanelHeading h3 {
+  margin: 0 0 4px;
+  color: rgb(89, 92, 198);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.permissionPanelHeading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.rfiPermissionTableWrap {
+  width: 100%;
+  overflow-x: auto;
+  padding: 8px 14px 14px;
+}
+
+.rfiPermissionTable {
+  width: 100%;
+  min-width: 650px;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.rfiPermissionTable thead th {
+  padding: 11px 12px;
+  background: #f1f5f9;
+  color: #334155;
+  border-bottom: 1px solid #dbe2ea;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.rfiPermissionTable thead th:first-child,
+.rfiPermissionTable tbody td:first-child {
+  text-align: left;
+}
+
+.rfiPermissionTable tbody td {
+  padding: 12px;
+  border-bottom: 1px solid #e8edf3;
+  color: #334155;
+  font-size: 12px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.rfiPermissionTable tbody tr:nth-child(odd) td {
+  background: #fff;
+}
+
+.rfiPermissionTable tbody tr:nth-child(even) td {
+  background: #f7f9fc;
+}
+
+.rfiPermissionTable tbody tr:hover td {
+  background: #eef5ff;
+}
+
+.rfiPermissionTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rfiPermissionTable input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #2563eb;
+  vertical-align: middle;
+}
+
+.accessPermissionGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+  margin: 18px 0;
+  align-items: stretch;
+}
+
+.accessPermissionCard {
+  min-width: 0;
+  overflow: visible;
+  border: 1px solid #dbe2ea;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.045);
+}
+
+.accessPermissionCardHeader {
+  min-height: 68px;
+  padding: 13px 16px;
+  border-bottom: 1px solid #e8edf3;
+  border-radius: 9px 9px 0 0;
+  background: #f8fafc;
+}
+
+.accessPermissionCardHeader h3 {
+  margin: 0 0 4px;
+  color: #1f2937;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.accessPermissionCardHeader p {
+  margin: 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.accessPermissionCardBody {
+  padding: 15px 16px 16px;
+}
+
+.accessSelectField {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.accessSelectToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.accessSelectToolbar > small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.selectAllAccessOptions {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.selectAllAccessOptions input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.selectAllAccessOptions input:disabled {
+  cursor: not-allowed;
+}
+
+.accessPermissionCard .react-select__control {
+  min-height: 40px;
+  border-color: #cbd5e1;
+  border-radius: 7px;
+  box-shadow: none;
+}
+
+.accessPermissionCard .react-select__control:hover {
+  border-color: #94a3b8;
+}
+
+.accessPermissionCard .react-select__control--is-focused {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, .12);
+}
+
+.accessPermissionCard .react-select__placeholder,
+.accessPermissionCard .react-select__input-container,
+.accessPermissionCard .react-select__multi-value__label {
+  font-size: 12px;
+}
+
+.accessPermissionGrid > .accessPermissionCard:only-child {
+  grid-column: 1 / -1;
+}
+
+.accessPermissionGrid > .structurePermissionSection {
+  grid-column: 1 / -1;
+}
+
+/* Zebra treatment for multiple Execution & Monitoring permission rows */
+.structurePermissionRows {
+  gap: 12px;
+}
+
+.structurePermissionCard {
+  border-color: #d7e0ea;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.structurePermissionCard:nth-child(odd) {
+  background: #fff;
+}
+
+.structurePermissionCard:nth-child(even) {
+  background: #f5f8fc;
+}
+
+.structurePermissionCard:nth-child(odd) .structurePermissionCardHeader {
+  background: #f8fafc;
+}
+
+.structurePermissionCard:nth-child(even) .structurePermissionCardHeader {
+  background: #eaf0f7;
+}
+
+.structurePermissionCard:nth-child(even) .structurePermissionFields {
+  background: #f5f8fc;
+}
+
+.structurePermissionCard:hover {
+  border-color: #b8c8dc;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, .06);
+}
+
+@media (max-width: 900px) {
+  .accessPermissionGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .accessPermissionGrid > .accessPermissionCard:only-child {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .userProfileHeader {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 13px;
+  }
+
+  .userProfileIntro {
+    order: 2;
+  }
+
+  .userProfileImageCard {
+    align-self: flex-end;
+    width: min(100%, 210px);
+  }
+
+  .accessControlSection {
+    padding: 13px;
+  }
+
+  .accessControlHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .accessControlCount {
+    align-self: flex-start;
+  }
+
+  .moduleCheckboxRow {
+    gap: 7px;
+  }
+
+  .moduleCheckbox {
+    flex: 1 1 180px;
+  }
+
+  .rfiPermissionSection {
+    max-width: 100%;
+  }
+
+  .accessPermissionCardHeader,
+  .accessPermissionCardBody {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+
+/* ================= USER FORM SECTION PANELS ================= */
+.userFormSection {
+  width: 100%;
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid #dbe2ea;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.045);
+}
+
+.userFormSectionHeading {
+  margin-bottom: 15px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e8edf3;
+}
+
+.userFormSectionHeading h3 {
+  margin: 0 0 4px;
+  color: #1f2937;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.userFormSectionHeading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ================= PROFILE IMAGE PREVIEW MODAL ================= */
+.profileAvatar,
+.profileAvatarWrapper > img {
+  cursor: zoom-in;
+}
+
+.imageModalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(3px);
+}
+
+.imageModalContent {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: min(90vw, 900px);
+  max-height: 90vh;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.imageModalImage {
+  display: block;
+  max-width: calc(90vw - 48px);
+  max-height: calc(90vh - 48px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.imageModalClose {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  transition: background .18s ease, transform .18s ease;
+}
+
+.imageModalClose:hover {
+  background: #b91c1c;
+  transform: scale(1.05);
+}
+
+/* Bootstrap table rules can otherwise override the permission header colors. */
+.rfiPermissionTable.table > thead > tr > th,
+.rfiPermissionTable.table thead th {
+  background: #1d4ed8 !important;
+  background-color: #1d4ed8 !important;
+  color: #fff !important;
+  border-color: #1e40af !important;
+  font-weight: 700 !important;
+  text-align: center;
+}
+
+.rfiPermissionTable.table > thead > tr > th:first-child {
+  text-align: left;
+}
+
+.rfiPermissionTable.table > tbody > tr > td {
+  color: #334155 !important;
+}
+
+@media (max-width: 768px) {
+  .userFormSection {
+    padding: 13px;
+  }
+
+  .imageModalOverlay {
+    padding: 14px;
+  }
+
+  .imageModalContent {
+    max-width: 96vw;
+    max-height: 88vh;
+  }
+
+  .imageModalImage {
+    max-width: calc(96vw - 36px);
+    max-height: calc(88vh - 36px);
+  }
+
+  .imageModalClose {
+    top: -11px;
+    right: -8px;
+  }
+}
+
+
+/* ================= USER PROFILE: DETAILS + PHOTO ================= */
+.userProfileSection {
+  width: 100%;
+  margin: 0 0 22px;
+  padding: 18px 20px 20px;
+  border: 1px solid #dbe2ea;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #fbfdff 0%, #f7f9fc 100%);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.045);
+}
+.userProfileSectionHeading {
+  width: 100%;
+  margin: 0 0 20px;
+  padding: 0 0 13px;
+  border-bottom: 1px solid #e5eaf0;
+  text-align: center;
+}
+.userProfileSectionHeading h3 {
+  margin: 0 0 5px;
+  color: #1f2937;
+  font-size: 19px;
+  font-weight: 700;
+}
+.userProfileSectionHeading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.userProfileContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  align-items: center;
+  gap: 28px;
+}
+.userProfileDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.userProfileDetails :global(.form-field) {
+  width: 100%;
+  margin: 0;
+}
+.userIdBadge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 9px;
+  padding: 7px 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 7px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 12px;
+}
+.userIdBadge span { color: #64748b; font-weight: 500; }
+.userIdBadge strong { color: #1d4ed8; font-weight: 700; }
+.userProfileSection .userProfileImageCard {
+  width: 100%;
+  max-width: 220px;
+  justify-self: end;
+  flex: none;
+}
+.contactFieldsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  width: 100%;
+}
+.contactFieldsGrid :global(.form-field) {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}
+@media (max-width: 768px) {
+  .userProfileSection { padding: 14px; }
+  .userProfileContent { grid-template-columns: 1fr; gap: 18px; }
+  .userProfileSection .userProfileImageCard { justify-self: center; max-width: 220px; }
+  .contactFieldsGrid { grid-template-columns: 1fr; gap: 13px; }
+}
+
+/* ================= CENTERED HEADINGS (all h3) ================= */
+.userFormSectionHeading,
+.userProfileSectionHeading,
+.permissionPanelHeading,
+.accessPermissionCardHeader {
+  text-align: center;
+}
+.userFormSectionHeading h3,
+.userFormSectionHeading p,
+.accessPermissionCardHeader h3,
+.accessPermissionCardHeader p,
+.permissionCard h3 {
+  text-align: center;
+}
+
+/* Headings that sat in a row with a button/count: stack and center them */
+.accessControlHeading,
+.structurePermissionHeading {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.accessControlHeading h3,
+.accessControlHeading p,
+.structurePermissionHeading h3,
+.structurePermissionHeading p {
+  text-align: center;
+}
+.accessControlCount {
+  align-self: center;
+}
+
+/* Safety net: any other h3 inside the form is centered too */
+.container h3 {
+  text-align: center;
+}
+
+/* ================= USER ID BADGE - centered above the photo ================= */
+.userProfileImageCard .userIdBadge,
+.userIdBadge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0 auto 4px;
+  text-align: center;
+}
+
+/* ================= PROFILE PHOTO PREVIEW ================= */
+.profileAvatarWrapper {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+.profileAvatarWrapper > img,
+.profileAvatarWrapper .profileAvatar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.profileAvatarWrapper:hover .imagePreviewOverlay {
+  opacity: 1;
+}
+/* mobile: the narrow-screen rule above moved the card to flex-end; keep the photo block centered */
+@media (max-width: 768px) {
+  .userProfileImageCard { align-self: center; }
+}
+.form-loading-container {
+    min-height: 75vh;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: #fff;
+}
+
+.form-spinner {
+    width: 50px;
+    height: 50px;
+    border: 5px solid #e9ecef;
+    border-top: 5px solid #007bff;
+    border-radius: 50%;
+    animation: formSpin 0.8s linear infinite;
+}
+
+.form-loading-container h5 {
+    margin-top: 20px;
+    font-size: 17px;
+    font-weight: 600;
+    color: #343a40;
+}
+
+.form-loading-container p {
+    font-size: 13px;
+    color: #6c757d;
+    margin-top: 5px;
+}
+
+@keyframes formSpin {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}

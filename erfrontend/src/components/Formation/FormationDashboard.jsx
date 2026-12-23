@@ -28,6 +28,21 @@ export default function FormationDashboard({ projectId } = {}) {
   const [mPerRow, setMPerRow] = useState(3000);
   const [pop, setPop] = useState(null); // right-click inspect popup: {x,y,from,to,kind,rows,loading}
   const [show3d, setShow3d] = useState(false); // 3D opens as a full-screen overlay (covers the sidebar; instant Back)
+
+  // While a bridge's 3D is open, the address bar shows that bridge's own shareable link
+  // (/erpmis/bridge-viewer?project=..&structure=..) - the same link the Progress Table uses -
+  // so the link is identical whichever way the bridge was opened. The browser's back button
+  // closes the 3D and returns the address bar to the strip chart.
+  useEffect(() => {
+    if (!show3d) return;
+    const onPop = () => { if (!/\/bridge-viewer$/.test(window.location.pathname)) setShow3d(false); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [show3d]);
+  const closeBridge = () => {
+    if (/\/bridge-viewer$/.test(window.location.pathname)) window.history.back();   // popstate above closes it
+    else setShow3d(false);
+  };
   const [pay, setPay] = useState(null); // earthwork payments summary table
 
   useEffect(() => {
@@ -93,7 +108,7 @@ export default function FormationDashboard({ projectId } = {}) {
 
   const src = data.source || "PMIS";
   const title = /^SWR/.test(src)
-    ? "South Western Railway · Formation Alignment"
+    ? "Eastern Railway · Formation Alignment"
     : /^WCR/.test(src)
     ? "West Central Railway · Formation Alignment"
     : "PMIS · Formation Alignment";
@@ -112,10 +127,16 @@ export default function FormationDashboard({ projectId } = {}) {
       cfg: p.cfg,
       progress: p.elements && Object.keys(p.elements).length ? p.elements : null,
       progressRows: p.rows && p.rows.length ? p.rows : null,
-      returnTo: "/swrpmis/formation",
+      returnTo: "/erpmis/formation",
       info: p.info || {},
     });
     setShow3d(true);   // open the 3D as a full-screen overlay instead of navigating away (instant Back, hides sidebar)
+    // show this bridge's unique link in the address bar (no reload - the overlay stays instant)
+    const proj = data.project || projectId;
+    if (proj && p.structure) {
+      window.history.pushState({ bridge3d: true }, "",
+        `/erpmis/bridge-viewer?project=${encodeURIComponent(proj)}&structure=${encodeURIComponent(p.structure)}`);
+    }
   }
 
   return (
@@ -315,7 +336,7 @@ export default function FormationDashboard({ projectId } = {}) {
           chart stays mounted underneath so "← Back" (onBack) closes instantly — no reload. */}
       {show3d && createPortal(
         <div style={{ position: "fixed", inset: 0, zIndex: 2147483647, background: "#0b1320" }}>
-          <BridgeViewer onBack={() => setShow3d(false)} />
+          <BridgeViewer onBack={closeBridge} />
         </div>,
         document.body   // portal to <body> so it escapes the sidebar's backdrop-filter / Layout stacking context
       )}

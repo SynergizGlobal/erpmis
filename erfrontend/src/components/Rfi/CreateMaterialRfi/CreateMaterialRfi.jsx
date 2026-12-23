@@ -474,6 +474,15 @@ export default function CreateMaterialRfi() {
 
 	    fetchDescriptions();
 	}, [API_BASE_URL, selectedMaterials]);
+	
+	
+
+	const [rfiStatus, setRfiStatus] = useState("");
+
+	const [canCreateWork, setCanCreateWork] = useState(false);
+
+	const [reopeningRfi, setReopeningRfi] = useState(false);
+	
 
     // Edit mode: fetch the existing RFI and pre-fill the form.
     useEffect(() => {
@@ -485,6 +494,9 @@ export default function CreateMaterialRfi() {
                 if (!rfi) return;
 				
 				setRfiIdentifier(rfi.rfi_Id ?? rfi.rfi_id ?? rfi.rfiId ?? "");
+				
+				// Get RFI status
+				setRfiStatus(rfi.status || "");
 
 
                 const rfiDescriptionIds = (rfi.rfiDescriptionList
@@ -562,6 +574,73 @@ export default function CreateMaterialRfi() {
                 alert(isViewMode ? "Could not load this RFI for viewing." : "Could not load this RFI for editing.");
             });
     }, [rfiIdToLoad]);
+	
+	
+	const checkWorkCreatePermission = async () => {
+	    try {
+	        const response = await api.get(
+	            `${API_BASE_URL}/rfi/api/can-create`,
+	            {
+	                params: {
+	                    rfiCategory: "MATERIAL"
+	                },
+	                withCredentials: true
+	            }
+	        );
+
+	        setCanCreateWork(response.data?.canCreate === true);
+
+	    } catch (error) {
+	        setCanCreateWork(false);
+	        console.error("MATERIAL RFI create permission check failed:", error);
+	    }
+	};
+
+	useEffect(() => {
+		if (!isViewMode) return;
+	    checkWorkCreatePermission();
+	}, [API_BASE_URL]);
+	
+	
+	const handleReopenRfi = async (rfiId) => {
+	    if (!rfiId) {
+	        alert("RFI ID is missing.");
+	        return;
+	    }
+
+	    if (!window.confirm(
+	        "Are you sure you want to reopen this MATERIAL RFI and send it for DY_CE validation?"
+	    )) {
+	        return;
+	    }
+
+	    try {
+	        setReopeningRfi(true);
+
+	        const response = await api.post(
+	            `${API_BASE_URL}/rfi/reopen/${rfiId}`,
+	            {},
+	            {
+	                withCredentials: true
+	            }
+	        );
+
+	        alert(response.data || "MATERIAL RFI reopened successfully.");
+
+	        navigate("/rfi/material-list");
+
+	    } catch (error) {
+	        console.error("MATERIAL RFI reopen failed:", error);
+
+	        alert(
+	            error.response?.data ||
+	            "Failed to reopen MATERIAL RFI."
+	        );
+	    } finally {
+	        setReopeningRfi(false);
+	    }
+	};
+	
 
     const handleRfiDescriptionToggle = (idStr) => {
         setSelectedRfiDescriptions(prev =>
@@ -723,10 +802,24 @@ export default function CreateMaterialRfi() {
                 alert("Please select Contractor Representative.");
                 return;
             }
-            if (form.action === "Reschedule" && (!form.inspectionDate || !form.inspectionTime)) {
-                alert("Please select Date of Inspection and Time of Inspection.");
-                return;
-            }
+			if (form.action === "Reschedule") {
+
+			    if (!form.inspectionDate || !form.inspectionTime) {
+			        alert("Please select Date of Inspection and Time of Inspection.");
+			        return;
+			    }
+
+			    const today = new Date();
+			    today.setHours(0, 0, 0, 0);
+
+			    const selectedDate = new Date(form.inspectionDate);
+			    selectedDate.setHours(0, 0, 0, 0);
+
+			    if (selectedDate < today) {
+			        alert("Date of Inspection cannot be earlier than today.");
+			        return;
+			    }
+			}
         } else {
         if (!form.project || !form.contract) {
             alert("Please select Project and Contract.");
@@ -976,20 +1069,38 @@ export default function CreateMaterialRfi() {
 
 					
 					<div className="form-field">
-					                        <label>Action <span className={styles.required}>*</span></label>
-											<select
-                                                className="form-control"
-                                                value={form.action}
-                                                onChange={e => setForm(prev => ({ ...prev, action: e.target.value }))}
-                                                disabled={!isEditMode}
-                                            >
-                                                {!isEditMode && <option value="Create">Create</option>}
-                                                {isEditMode && <option value="">Select...</option>}
-                                                <option value="Update">Update</option>
-                                                <option value="Reassign">Reassign</option>
-												<option value="Reschedule">Reschedule</option>
-                                            </select>
-					                    </div>
+					    <label>Action <span className={styles.required}>*</span></label>
+
+					    <select
+					        className="form-control"
+					        value={form.action}
+					        onChange={e => setForm(prev => ({
+					            ...prev,
+					            action: e.target.value
+					        }))}
+					        disabled={!isEditMode}
+					    >
+					        {!isEditMode && (
+					            <option value="Create">Create</option>
+					        )}
+
+					        {isEditMode && rfiStatus === "CANCELLED" && (
+								<>
+								<option value="">Select...</option>
+					            <option value="Reschedule">Reschedule</option>
+								</>
+					        )}
+
+					        {isEditMode && rfiStatus !== "CANCELLED" && (
+					            <>
+					                <option value="">Select...</option>
+					                <option value="Update">Update</option>
+					                <option value="Reassign">Reassign</option>
+					                <option value="Reschedule">Reschedule</option>
+					            </>
+					        )}
+					    </select>
+					</div>
 
 										<div className="form-field">
 										    <label>Type of RFI</label>

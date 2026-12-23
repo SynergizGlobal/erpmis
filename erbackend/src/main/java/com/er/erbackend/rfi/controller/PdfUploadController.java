@@ -166,6 +166,51 @@ public class PdfUploadController {
     
     
     
+    // =========================================================
+    // FIXED LAYOUT CONSTANTS
+    //
+    // These MUST match pdfUtils.js:
+    //   PART2_Y            -> const PART2_Y = 465
+    //   ENGG_DATE_ROW_Y    -> 2nd row of Part I (rowY = 225 + 12 + 8)
+    //
+    // All values are measured from the TOP of the page (jsPDF style)
+    // and converted to PDFBox coordinates (origin = bottom-left)
+    // using: pdfY = pageHeight - topY
+    // =========================================================
+    private static final float PART2_Y = 465f;
+    private static final float ENGG_DATE_ROW_Y = 245f;
+
+    private static final float TICK_BOX_Y = PART2_Y + 45f;      // checkbox top
+    private static final float REMARKS_Y = PART2_Y + 105f;      // first remarks line baseline
+    private static final float REMARKS_MAX_BOTTOM = 745f;       // same limit as pdfUtils.js
+    private static final float APPROVED_BOX_X = 50f;            // "Approved" checkbox (left)
+    private static final float NOT_APPROVED_BOX_X = 350f;       // "Not Approved" checkbox (right)
+
+
+    // =========================================================
+    // DRAW TICK INSIDE A 12x12 CHECKBOX
+    //
+    // Same geometry as the tick drawn by pdfUtils.js.
+    // boxX / boxTopY are in jsPDF coordinates (top-left origin).
+    // =========================================================
+    private void drawApprovalTick(
+            PDPageContentStream content,
+            float boxX,
+            float boxTopY,
+            float pageHeight
+    ) throws IOException {
+
+        content.setStrokingColor(Color.BLACK);
+        content.setLineWidth(1.5f);
+
+        content.moveTo(boxX + 2, pageHeight - (boxTopY + 6));
+        content.lineTo(boxX + 5, pageHeight - (boxTopY + 9));
+        content.lineTo(boxX + 10, pageHeight - (boxTopY + 2));
+        content.stroke();
+    }
+
+
+
     @PostMapping("/rfi/uploadPdf/Engg")
     public ResponseEntity<String> uploadPdfEngineer(
             @RequestParam("inspectionStatus") String inspectionStatus,
@@ -496,7 +541,7 @@ public class PdfUploadController {
             float x = 465;
 
             float y =
-                    pageHeight - 225;
+                    pageHeight - ENGG_DATE_ROW_Y;
 
 
             // =====================================================
@@ -533,62 +578,32 @@ public class PdfUploadController {
 
 
                 // -------------------------------------------------
-                // COORDINATES
+                // DRAW APPROVED / NOT APPROVED TICK
+                //
+                // Accepted -> left box, Rejected -> right box
+                // (positions are fixed, see layout constants)
                 // -------------------------------------------------
-
-                Map<String, float[]> coords =
-                        new HashMap<>();
-
-                coords.put(
-                        "Accepted",
-                        new float[]{53, 343}
-                );
-
-                coords.put(
-                        "Rejected",
-                        new float[]{353, 343}
-                );
-
-                coords.put(
-                        "Remarks",
-                        new float[]{53, 299}
-                );
-
-
-                // -------------------------------------------------
-                // DRAW ACCEPTED / REJECTED
-                // -------------------------------------------------
-
-                content.setFont(
-                        tickFont,
-                        12
-                );
-
 
                 if ("Accepted".equalsIgnoreCase(
                         inspectionStatus
                 )) {
 
-                    float[] pos =
-                            coords.get("Accepted");
-
-                    drawTickMark(
+                    drawApprovalTick(
                             content,
-                            pos[0],
-                            pos[1]
+                            APPROVED_BOX_X,
+                            TICK_BOX_Y,
+                            pageHeight
                     );
 
                 } else if ("Rejected".equalsIgnoreCase(
                         inspectionStatus
                 )) {
 
-                    float[] pos =
-                            coords.get("Rejected");
-
-                    drawTickMark(
+                    drawApprovalTick(
                             content,
-                            pos[0],
-                            pos[1]
+                            NOT_APPROVED_BOX_X,
+                            TICK_BOX_Y,
+                            pageHeight
                     );
                 }
 
@@ -628,26 +643,51 @@ public class PdfUploadController {
                             10
                     );
 
-                    float[] remarkPos =
-                            coords.get("Remarks");
-
-                    float startX =
-                            remarkPos[0];
+                    float startX = 50;
 
                     float startY =
-                            remarkPos[1];
+                            pageHeight - REMARKS_Y;
 
-                    float maxWidth = 480;
+                    float maxWidth = 495;
 
                     float lineHeight = 12;
 
-                    List<String> lines =
-                            wrapText(
-                                    engRemarks,
-                                    maxWidth,
-                                    remarkFont,
-                                    10
+                    // Same line limit as pdfUtils.js (stops above signatures)
+                    int maxLines =
+                            (int) Math.max(
+                                    1,
+                                    Math.floor(
+                                            (REMARKS_MAX_BOTTOM - REMARKS_Y)
+                                                    / lineHeight
+                                    ) + 1
                             );
+
+                    List<String> lines =
+                            new ArrayList<>(
+                                    wrapText(
+                                            engRemarks,
+                                            maxWidth,
+                                            remarkFont,
+                                            10
+                                    )
+                            );
+
+                    if (lines.size() > maxLines) {
+
+                        lines =
+                                new ArrayList<>(
+                                        lines.subList(0, maxLines)
+                                );
+
+                        String last =
+                                lines.get(maxLines - 1);
+
+                        lines.set(
+                                maxLines - 1,
+                                last.replaceAll("\\s*\\S{0,3}$", "")
+                                        + " ..."
+                        );
+                    }
 
 
                     for (String line : lines) {

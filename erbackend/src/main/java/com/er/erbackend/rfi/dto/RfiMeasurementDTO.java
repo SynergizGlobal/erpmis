@@ -17,5 +17,7 @@ public class RfiMeasurementDTO {
     private BigDecimal weight;
     private String units;
     private BigDecimal totalQty;
+    private String component;
+    private String element;
     private String activityName;
 }

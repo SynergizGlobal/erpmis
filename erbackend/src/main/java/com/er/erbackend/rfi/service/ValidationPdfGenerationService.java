@@ -13,9 +13,11 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import org.apache.pdfbox.Loader;
@@ -46,6 +48,8 @@ import com.er.erbackend.rfi.dto.RfiEnclosureChecklistDTO;
 import com.er.erbackend.rfi.dto.RfiChecklistItemDTO;
 import com.er.erbackend.rfi.dto.WorkInspectionDetailsDTO;
 import com.er.erbackend.rfi.entity.RfiValidation;
+import com.er.erbackend.rfi.entity.ValidationFileUploads;
+import com.er.erbackend.rfi.entity.ValidationSiteImages;
 
 import lombok.RequiredArgsConstructor;
 
@@ -82,7 +86,7 @@ public class ValidationPdfGenerationService {
     /**
      * Existing site image / attachment storage.
      */
-    @Value("${rfi.file.storage-path:}")
+    @Value("${rfi.inspection.images.upload-dir}")
     private String fileStoragePath;
 
     /**
@@ -98,6 +102,10 @@ public class ValidationPdfGenerationService {
      */
     @Value("${supporting.docs.upload-dir}")
     private String supportingDocsUploadDir;
+
+
+    @Value("${rfi.attachments.upload-dir}")
+    private String attachmentsUploadDir;
 
     // ============================================================
     // JSON
@@ -307,6 +315,11 @@ public class ValidationPdfGenerationService {
 
             if (mainPdf.length == 0) {
                 throw new IOException("Generated main PDF is empty");
+            }
+
+            // Put each validation's supporting PDFs right after its own page(s).
+            if (!ctx.validationInserts.isEmpty()) {
+                mainPdf = insertValidationPdfs(mainPdf, ctx.validationInserts);
             }
 
             // Validation rebuild includes every document type in frontend order.
@@ -549,6 +562,7 @@ public class ValidationPdfGenerationService {
         drawText(ctx, "Validation Details", CONTENT_LEFT, ctx.y, bold, 12);
         ctx.y += 18;
 
+        // Every validation row of the RFI is printed (not only completed ones).
         List<RfiValidation> rowsToPrint = new ArrayList<>();
         if (validationHistory != null) {
             for (RfiValidation item : validationHistory) {
@@ -572,68 +586,449 @@ public class ValidationPdfGenerationService {
             rowsToPrint.add(currentValidation);
         }
 
+        String[] headers = new String[] {
+                "Validatation Type", "Validator Name", "Status",
+                "Validated On", "Remarks | Comments"
+        };
+        float[] widths = new float[] {95f, 105f, 75f, 95f, 145f};
+
+        if (rowsToPrint.isEmpty()) {
+            List<String[]> emptyRows = new ArrayList<>();
+            emptyRows.add(new String[] {"-", "-", "No validation yet", "-", "-"});
+            ctx.y = drawTable(ctx, headers, emptyRows, widths);
+            ctx.y += 12;
+            return;
+        }
+
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
-        List<String[]> tableRows = new ArrayList<>();
+        int total = rowsToPrint.size();
+        boolean needNewPage = false;
 
-        for (RfiValidation item : rowsToPrint) {
-            String validator = safe(item.getValidatedByUserName());
-            if (validator.isBlank() || "-".equals(validator)) {
-                validator = safe(item.getSentToUserName());
-            }
-            if (validator.isBlank() || "-".equals(validator)) {
-                validator = item.getValidationAuthority() == null
-                        ? "-" : item.getValidationAuthority().name();
-            }
+        for (int i = 0; i < total; i++) {
 
-            String status = item.getEnumValidation() == null
-                    ? "Pending" : item.getEnumValidation().name();
+            RfiValidation item = rowsToPrint.get(i);
 
-            if (status.equalsIgnoreCase("APPROVED")
-                    || status.equalsIgnoreCase("ACCEPTED")) {
-                status = "Approved";
-            } else if (status.equalsIgnoreCase("REJECTED")) {
-                status = "Rejected";
-            } else if (status.equalsIgnoreCase("RETURNED_FOR_CLARIFICATION")) {
-                status = "Returned for Clarification";
+            // A previous validation had PDFs that are merged right after its
+            // page, so this validation has to start on a fresh page.
+            if (needNewPage) {
+                newPage(ctx);
+                needNewPage = false;
             } else {
-                status = status.replace('_', ' ');
+                ensureSpace(ctx, 90);
             }
 
-            LocalDateTime date = item.getValidatedOn() != null
-                    ? item.getValidatedOn() : item.getSentForValidationAt();
-            String dateText = date == null ? "-" : date.format(formatter);
+            // ----- 1) validation details row -----
+            drawText(ctx, "Validation " + (i + 1) + " of " + total,
+                    CONTENT_LEFT, ctx.y, bold, 10);
+            ctx.y += 14;
 
-            String remarks = safe(item.getRemarks());
-            String comment = safe(item.getComment());
-            String comments;
-            if (!isBlankValue(remarks) && !isBlankValue(comment)) {
-                comments = remarks + " | " + comment;
-            } else if (!isBlankValue(comment)) {
-                comments = comment;
+            List<String[]> oneRow = new ArrayList<>();
+            oneRow.add(buildValidationRow(item, formatter));
+            ctx.y = drawTable(ctx, headers, oneRow, widths);
+            ctx.y += 8;
+
+            // ----- 2) site images of this validation -----
+            List<ValidationSiteImages> siteImages =
+                    item.getValidationSiteImages() == null
+                            ? List.of() : item.getValidationSiteImages();
+
+            if (!siteImages.isEmpty()) {
+                drawValidationNote(ctx, "Site Images (" + siteImages.size() + "):", true, 10);
+
+                int n = 0;
+                for (ValidationSiteImages img : siteImages) {
+                    n++;
+                    String name = firstNonBlank(
+                            img.getOriginalFileName(),
+                            img.getImageFileName(),
+                            "Site Image");
+                    String caption = n + ". " + name;
+
+                    Path imagePath = resolveValidationUpload(img.getImageFileName(), true);
+
+                    if (imagePath == null || !drawValidationImage(ctx, imagePath, caption)) {
+                        drawValidationNote(ctx, caption + " - (unable to load image)", false, 8);
+                    }
+                }
+            }
+
+            // ----- 3) supporting files of this validation -----
+            List<ValidationFileUploads> files =
+                    item.getValidationFileUploads() == null
+                            ? List.of() : item.getValidationFileUploads();
+
+            List<Path> pdfPaths = new ArrayList<>();
+
+            if (!files.isEmpty()) {
+                ctx.y += 4;
+                drawValidationNote(ctx, "Supporting Files (" + files.size() + "):", true, 10);
+
+                int n = 0;
+                for (ValidationFileUploads file : files) {
+                    n++;
+                    String name = firstNonBlank(
+                            file.getOriginalFileName(),
+                            file.getFileName(),
+                            "Supporting File");
+                    String label = n + ". " + name
+                            + (isBlankValue(safe(file.getDescription()))
+                                    ? "" : " - " + safe(file.getDescription()));
+
+                    Path filePath = resolveValidationUpload(file.getFileName(), false);
+
+                    if (filePath == null) {
+                        drawValidationNote(ctx, label + " - (file not found)", false, 8);
+                        continue;
+                    }
+
+                    String lower = filePath.getFileName().toString().toLowerCase(Locale.ROOT);
+
+                    if (lower.endsWith(".pdf")) {
+                        if (isReadablePdf(filePath)) {
+                            pdfPaths.add(filePath);
+                            drawValidationNote(ctx, label + " (PDF attached on the following pages)", false, 8);
+                        } else {
+                            drawValidationNote(ctx, label + " - (unable to attach PDF)", false, 8);
+                        }
+                    } else if (isEmbeddableImage(lower)) {
+                        if (!drawValidationImage(ctx, filePath, label)) {
+                            drawValidationNote(ctx, label + " - (unable to load image)", false, 8);
+                        }
+                    } else {
+                        drawValidationNote(ctx, label + " - (file type cannot be embedded)", false, 8);
+                    }
+                }
+            }
+
+            // ----- 4) end of this validation -----
+            String endText = "*** End of Validation " + (i + 1) + " of " + total + " ***";
+
+            if (!pdfPaths.isEmpty()) {
+                // The PDFs are merged right after this page. The end marker is
+                // stamped on the last page of those PDFs (insertValidationPdfs).
+                ctx.validationInserts.add(new ValidationPdfInsert(
+                        ctx.document.getNumberOfPages(), pdfPaths, endText));
+                needNewPage = true;
             } else {
-                comments = remarks;
-            }
+                ensureSpace(ctx, 34);
+                ctx.y += 4;
 
-            tableRows.add(new String[] {
-                    dashIfBlank(safe(item.getValidationType())),
-                    dashIfBlank(validator),
-                    dashIfBlank(status),
-                    dashIfBlank(dateText),
-                    dashIfBlank(comments)
-            });
+                try (PDPageContentStream cs = contentStream(ctx)) {
+                    cs.setStrokingColor(Color.GRAY);
+                    cs.setLineWidth(0.5f);
+                    cs.moveTo(CONTENT_LEFT, PAGE_HEIGHT - ctx.y);
+                    cs.lineTo(CONTENT_RIGHT, PAGE_HEIGHT - ctx.y);
+                    cs.stroke();
+                }
+
+                ctx.y += 14;
+                float endWidth = textWidth(bold, 9, endText);
+                drawText(ctx, endText, (PAGE_WIDTH - endWidth) / 2f, ctx.y, bold, 9);
+                ctx.y += 18;
+            }
         }
 
-        if (tableRows.isEmpty()) {
-            tableRows.add(new String[] {"-", "-", "No validation yet", "-", "-"});
+        // The last validation had PDFs: the inspection details that follow must
+        // not share its page, otherwise the PDFs would be merged in front of them.
+        if (needNewPage) {
+            newPage(ctx);
+        } else {
+            ctx.y += 4;
+        }
+    }
+
+    private String[] buildValidationRow(
+            RfiValidation item,
+            DateTimeFormatter formatter
+    ) {
+        String validator = safe(item.getValidatedByUserName());
+        if (validator.isBlank() || "-".equals(validator)) {
+            validator = safe(item.getSentToUserName());
+        }
+        if (validator.isBlank() || "-".equals(validator)) {
+            validator = item.getValidationAuthority() == null
+                    ? "-" : item.getValidationAuthority().name();
         }
 
-        ctx.y = drawTable(
+        String status = item.getEnumValidation() == null
+                ? "Pending" : item.getEnumValidation().name();
+
+        if (status.equalsIgnoreCase("APPROVED")
+                || status.equalsIgnoreCase("ACCEPTED")) {
+            status = "Approved";
+        } else if (status.equalsIgnoreCase("REJECTED")) {
+            status = "Rejected";
+        } else if (status.equalsIgnoreCase("RETURNED_FOR_CLARIFICATION")) {
+            status = "Returned for Clarification";
+        } else {
+            status = status.replace('_', ' ');
+        }
+
+        LocalDateTime date = item.getValidatedOn() != null
+                ? item.getValidatedOn() : item.getSentForValidationAt();
+        String dateText = date == null ? "-" : date.format(formatter);
+
+        String remarks = safe(item.getRemarks());
+        String comment = safe(item.getComment());
+        String comments;
+        if (!isBlankValue(remarks) && !isBlankValue(comment)) {
+            comments = remarks + " | " + comment;
+        } else if (!isBlankValue(comment)) {
+            comments = comment;
+        } else {
+            comments = remarks;
+        }
+
+        return new String[] {
+                dashIfBlank(safe(item.getValidationType())),
+                dashIfBlank(validator),
+                dashIfBlank(status),
+                dashIfBlank(dateText),
+                dashIfBlank(comments)
+        };
+    }
+
+    // ------------------------------------------------------------
+    // Validation attachment helpers
+    // ------------------------------------------------------------
+
+    private String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return "";
+    }
+
+    private boolean isEmbeddableImage(String lowerCaseName) {
+        return lowerCaseName.endsWith(".png")
+                || lowerCaseName.endsWith(".jpg")
+                || lowerCaseName.endsWith(".jpeg")
+                || lowerCaseName.endsWith(".gif")
+                || lowerCaseName.endsWith(".bmp")
+                || lowerCaseName.endsWith(".tif")
+                || lowerCaseName.endsWith(".tiff");
+    }
+
+    private boolean isReadablePdf(Path path) {
+        try (PDDocument ignored = Loader.loadPDF(path.toFile())) {
+            return true;
+        } catch (Exception ex) {
+            System.err.println("Validation PDF is not readable: " + path + " : " + ex.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Finds a validation site image / supporting file by its stored file name.
+     *
+     * Validation site images are saved in rfi.inspection.images.upload-dir and
+     * validation supporting files in rfi.attachments.upload-dir (same folders
+     * RfiValidationServiceImpl writes to and serves from).
+     */
+    private Path resolveValidationUpload(String storedName, boolean image) {
+
+        if (storedName == null || storedName.isBlank()) {
+            return null;
+        }
+
+        String clean = storedName.trim();
+
+        Path fileOnly = Path.of(clean).getFileName();
+        if (fileOnly == null) {
+            return null;
+        }
+
+        String folder = image ? fileStoragePath : attachmentsUploadDir;
+
+        if (folder == null || folder.isBlank()) {
+            return null;
+        }
+
+        Path directory = Path.of(folder).toAbsolutePath().normalize();
+        Path candidate = directory.resolve(fileOnly.toString()).normalize();
+
+        if (candidate.startsWith(directory) && Files.isRegularFile(candidate)) {
+            return candidate;
+        }
+
+        System.err.println("Validation upload not found: " + candidate);
+        return null;
+    }
+
+    private void drawValidationNote(
+            PdfContext ctx,
+            String text,
+            boolean boldFont,
+            float fontSize
+    ) throws IOException {
+
+        PDFont font = new PDType1Font(
+                boldFont
+                        ? Standard14Fonts.FontName.HELVETICA_BOLD
+                        : Standard14Fonts.FontName.HELVETICA);
+
+        ensureSpace(ctx, fontSize + 8);
+
+        ctx.y = drawWrappedText(
                 ctx,
-                new String[] {"Validatation Type", "Validator Name", "Status", "Validated On", "Remarks | Comments"},
-                tableRows,
-                new float[] {95f, 105f, 75f, 95f, 145f}
+                text,
+                CONTENT_LEFT,
+                CONTENT_WIDTH,
+                font,
+                fontSize,
+                ctx.y + fontSize,
+                fontSize + 3
         );
-        ctx.y += 12;
+
+        ctx.y += 3;
+    }
+
+    /**
+     * Draws one image (caption above it) scaled to fit, keeping its aspect ratio.
+     * Returns false when the image cannot be read, without drawing anything.
+     */
+    private boolean drawValidationImage(
+            PdfContext ctx,
+            Path imagePath,
+            String caption
+    ) throws IOException {
+
+        PDImageXObject image;
+
+        try {
+            image = PDImageXObject.createFromByteArray(
+                    ctx.document,
+                    Files.readAllBytes(imagePath),
+                    imagePath.getFileName().toString());
+        } catch (Exception ex) {
+            System.err.println("Unable to add validation image: " + imagePath + " : " + ex.getMessage());
+            return false;
+        }
+
+        final float maxWidth = 240f;
+        final float maxHeight = 150f;
+
+        float scale = Math.min(
+                maxWidth / image.getWidth(),
+                maxHeight / image.getHeight());
+
+        float width = image.getWidth() * scale;
+        float height = image.getHeight() * scale;
+
+        ensureSpace(ctx, height + 28);
+        drawValidationNote(ctx, caption, false, 8);
+        ensureSpace(ctx, height + 8);
+
+        try (PDPageContentStream cs = contentStream(ctx)) {
+            cs.drawImage(
+                    image,
+                    CONTENT_LEFT + 4,
+                    PAGE_HEIGHT - ctx.y - height,
+                    width,
+                    height);
+        }
+
+        ctx.y += height + 10;
+        return true;
+    }
+
+    /**
+     * Inserts each validation's supporting PDFs right after the page on which
+     * that validation ended, and stamps the validation end marker on the last
+     * page of those PDFs.
+     */
+    private byte[] insertValidationPdfs(
+            byte[] mainPdf,
+            List<ValidationPdfInsert> inserts
+    ) throws IOException {
+
+        Map<Integer, List<ValidationPdfInsert>> byPage = new HashMap<>();
+        for (ValidationPdfInsert insert : inserts) {
+            byPage.computeIfAbsent(insert.afterPage, k -> new ArrayList<>()).add(insert);
+        }
+
+        List<PDDocument> openDocuments = new ArrayList<>();
+
+        try (PDDocument source = Loader.loadPDF(mainPdf);
+             PDDocument target = new PDDocument()) {
+
+            PDFont stampFont = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+
+            for (int i = 0; i < source.getNumberOfPages(); i++) {
+
+                target.importPage(source.getPage(i));
+
+                List<ValidationPdfInsert> group = byPage.get(i + 1);
+                if (group == null) {
+                    continue;
+                }
+
+                for (ValidationPdfInsert insert : group) {
+
+                    PDPage lastPage = null;
+
+                    for (Path pdfPath : insert.pdfPaths) {
+                        try {
+                            PDDocument external = Loader.loadPDF(pdfPath.toFile());
+                            openDocuments.add(external);
+
+                            for (PDPage page : external.getPages()) {
+                                lastPage = target.importPage(page);
+                            }
+                        } catch (Exception ex) {
+                            System.err.println("Unable to merge validation PDF: "
+                                    + pdfPath + " : " + ex.getMessage());
+                        }
+                    }
+
+                    PDPage stampPage = lastPage != null
+                            ? lastPage
+                            : target.getPage(target.getNumberOfPages() - 1);
+
+                    stampEndText(target, stampPage, stampFont, insert.endText);
+                }
+            }
+
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            target.save(out);
+            return out.toByteArray();
+
+        } finally {
+            for (PDDocument document : openDocuments) {
+                try { document.close(); } catch (IOException ignored) { }
+            }
+        }
+    }
+
+    private void stampEndText(
+            PDDocument document,
+            PDPage page,
+            PDFont font,
+            String text
+    ) throws IOException {
+
+        PDRectangle box = page.getMediaBox();
+        float fontSize = 9f;
+        float width = font.getStringWidth(text) / 1000f * fontSize;
+
+        try (PDPageContentStream cs = new PDPageContentStream(
+                document,
+                page,
+                PDPageContentStream.AppendMode.APPEND,
+                true,
+                true)) {
+
+            cs.beginText();
+            cs.setFont(font, fontSize);
+            cs.setNonStrokingColor(Color.DARK_GRAY);
+            cs.newLineAtOffset(
+                    box.getLowerLeftX() + Math.max((box.getWidth() - width) / 2f, 10f),
+                    box.getLowerLeftY() + 14f);
+            cs.showText(text);
+            cs.endText();
+        }
     }
 
     private boolean sameValidation(RfiValidation left, RfiValidation right) {
@@ -736,7 +1131,7 @@ public class ValidationPdfGenerationService {
 
          ClassPathResource logoResource =
                  new ClassPathResource(
-                         "static/static/media/er-logo.png"
+                         "static/static/media/swr-logo.png"
                  );
 
          if (logoResource.exists()) {
@@ -745,7 +1140,7 @@ public class ValidationPdfGenerationService {
                      PDImageXObject.createFromByteArray(
                              ctx.document,
                              logoResource.getInputStream().readAllBytes(),
-                             "er-logo"
+                             "swr-logo"
                      );
 
              try (
@@ -782,7 +1177,7 @@ public class ValidationPdfGenerationService {
 
             writeCentered(
                     cs,
-                    "South Western Railway",
+                    "Eastern Railway",
                     new PDType1Font(
                             Standard14Fonts.FontName.HELVETICA_BOLD
                     ),
@@ -942,7 +1337,7 @@ public class ValidationPdfGenerationService {
 
      drawText(
              ctx,
-             "Engineer :- South Western Railway",
+             "Engineer :- Eastern Railway",
              boxLeft + 10,
              ctx.y + 14,
              normalFont,
@@ -3005,15 +3400,15 @@ public class ValidationPdfGenerationService {
         }
 
         if (
-                fileStoragePath == null ||
-                fileStoragePath.isBlank()
+        		attachmentsUploadDir == null ||
+                		attachmentsUploadDir.isBlank()
         ) {
 
             return supplied;
         }
 
         return Path.of(
-                fileStoragePath,
+        		attachmentsUploadDir,
                 supplied.getFileName().toString()
         );
     }
@@ -4253,6 +4648,26 @@ public class ValidationPdfGenerationService {
     // CONTEXT
     // ============================================================
 
+    private static class ValidationPdfInsert {
+
+        // 1-based page of the generated document after which the PDFs go
+        private final int afterPage;
+
+        private final List<Path> pdfPaths;
+
+        private final String endText;
+
+        private ValidationPdfInsert(
+                int afterPage,
+                List<Path> pdfPaths,
+                String endText
+        ) {
+            this.afterPage = afterPage;
+            this.pdfPaths = pdfPaths;
+            this.endText = endText;
+        }
+    }
+
     private static class PdfContext {
 
         private final PDDocument document;
@@ -4260,6 +4675,11 @@ public class ValidationPdfGenerationService {
         private PDPage page;
 
         private float y;
+
+        // Supporting PDFs of each validation, merged right after that
+        // validation's page(s) once the main document has been saved.
+        private final List<ValidationPdfInsert> validationInserts =
+                new ArrayList<>();
 
         private PdfContext(
                 PDDocument document,

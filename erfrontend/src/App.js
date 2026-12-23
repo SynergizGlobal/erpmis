@@ -11,6 +11,7 @@ import QualityObligationsPage from "./components/UpdateForms/QualityTestRegister
 import QualityTestMasterAdmin from "./components/UpdateForms/QualityTestRegister/QualityTestMasterAdmin";
 import TestGenerationEngineSimulatorPage from "./components/UpdateForms/QualityTestRegister/TestGenerationEngineSimulatorPage";
 import StructureReferenceMaster from "./components/UpdateForms/QualityTestRegister/StructureReferenceMaster";
+import ExceptionReportPage from './components/ExceptionReport/ExceptionReportPage'
 import Trash from "./components/Mail/Trash/Trash";
 import Drafts from "./components/Mail/Drafts/Drafts";
 import SentMail from "./components/Mail/SentMail/SentMail";
@@ -22,6 +23,7 @@ import InspectionDocumentsMaster from "./components/Admin/ReferenceForms/Referen
 import ComposeMail from "./components/Mail/ComposeMail/ComposeMail";
 import MailTopbar from "./components/Mail/MailTopbar/MailTopbar";
 import MailSidebar from "./components/Mail/MailSidebar/MailSidebar";
+import ActivityRegister from "./components/UpdateForms/ActivityRegister/ActivityRegister";
 import Inbox from "./components/Mail/Inbox/Inbox";
 import Mail from "./components/Mail/Mail";
 import OrganizationDepartment from "./components/Admin/ReferenceForms/ReferenceFormsList/OrganizationDepartment/OrganizationDepartment";
@@ -149,6 +151,7 @@ import LandAcquisition from "./components/UpdateForms/LandAcquisition/LandAcquis
 import Works from "./components/Works/Works";
 import Work from "./components/UpdateForms/Work/Work";
 import WorkForm from "./components/UpdateForms/Work/WorkForm/WorkForm";
+import EpcBillBank from "./components/UpdateForms/EpcBillBank/EpcBillBank";
 import Project from "./components/UpdateForms/Project/Project";
 import RdsoDigitalLibrary from "./components/RdsoDigitalLibrary/RdsoDigitalLibrary";
 import RdsoRevisionMonitor from "./components/RdsoRevisionMonitor/RdsoRevisionMonitor";
@@ -191,6 +194,7 @@ import ProgressChart from "./components/Works/ProgressChart";
 import ProgressTableDashboard from "./components/Works/ProgressTableDashboard";
 import ProjectWeightages from "./components/Works/ProjectWeightages";
 import ContractsOverview from "./components/Works/ContractsOverview";
+import ContractDetails from "./components/Works/ContractDetails";
 import LandAcquisitionDashboard from "./components/Works/LandAcquisition";
 import IssuesOverview from "./components/Works/IssuesOverview";
 import UtilityShiftingDashboard from "./components/Works/UtilityShifting";
@@ -204,6 +208,7 @@ import PlannedVsActual from "./components/Works/PlannedVsActual";
 import IssuesPendingDashboard from "./components/Works/IssuesPendingDashboard";
 import UtilityShiftingStripChart from "./components/Works/UtilityShiftingStripChart";
 import UtilityShiftingDetails from "./components/Works/UtilityShiftingDetails";
+import DrawingWiseStatus from "./components/Works/DrawingWiseStatus";
 import UtilityShiftingMap from "./components/Works/UtilityShiftingMap";
 import ExecutionStripChart from "./components/Works/ExecutionStripChart";
 import Design from "./components/Works/Design";
@@ -240,8 +245,16 @@ import BridgeViewer from "./components/Formation/BridgeViewer";
 import BridgeList from "./components/Formation/BridgeList";
 import FormationDashboard from "./components/Formation/FormationDashboard";
 import useIdleLogout from './hooks/useIdleLogout';
-import AddNewContractDocMain from "./components/UpdateForms/UploadBOQ/AddNewContractDoc/AddNewContractDocMain";
-import UploadBOQ from "./components/UpdateForms/UploadBOQ/UploadBOQ";
+import TrackStripChart from "./components/Works/TrackStripChart";
+import StationStripChart from "./components/Works/StationStripChart";
+import DroneMonitoring from "./components/DroneMonitoring/DroneMonitoring";
+import DroneUploadPage from "./components/DroneMonitoring/DroneUploadPage";
+import DroneSurveyPage from "./components/DroneMonitoring/DroneSurveyPage";
+
+import ProgressTablePage from "./components/Works/ProgressTablePage";
+
+
+
 
 /*import ProjectPerformance from "./components/Modules/ProjectPerformance";
 import TimelineSchedule from "./components/Modules/TimelineSchedule";
@@ -276,6 +289,8 @@ function App() {
 				<Routes>
 					<Route path="/login" element={<Login />} />
 					<Route path="/forgot-password" element={<ForgotPassword />} />
+					<Route path="/bridge-viewer" element={isAuthenticated ? <BridgeViewer /> : <Navigate to="/login" />} />
+
 					<Route path="/" element={isAuthenticated ? <Navigate to="/home" /> : <Navigate to="/login" />} />
 					<Route path="/" element={isAuthenticated ? <Layout /> : <Navigate to="/login" />}>
 						<Route path="home" element={<Home />} />
@@ -292,7 +307,6 @@ function App() {
 
 						<Route path="/formation" element={<FormationDashboard />} />
 						<Route path="/bridges" element={<BridgeList />} />
-						<Route path="/bridge-viewer" element={<BridgeViewer />} />
 
 						<Route path="work-overview-dashboard" element={<WorkOverviewDashboard />} />
 						<Route path="project-overview-dashboard" element={<ProjectOverviewDashboard />} />
@@ -301,6 +315,12 @@ function App() {
 						<Route path="contract-overview-dashboard" element={<ContractOverviewDashboard />} />
 						<Route path="progress-table-dashboard" element={<ProgressTableDashboard />} />
 						<Route path="site-photos-by-project-level/:projectId" element={<SitePhotosByProjectLevel />} />
+						<Route path="/drone-videos" element={<DroneSurveyPage />} />
+						<Route path="/drone-videos/:projectId" element={<DroneSurveyPage />} />
+
+						<Route path="/progresstablev2/:projectId" element={<ProgressTablePage />} />
+
+
 						<Route path="timeline-schedule-dashboard" element={<TimelineScheduleDashboard />} />
 						<Route path="issues-overview-dashboard" element={<IssuesDashboard />} />
 						<Route path="monthwise-progress-dashboard" element={<MonthwiseProgress />} />
@@ -315,6 +335,8 @@ function App() {
 
 						<Route path="/faq" element={<FAQ />} />
 						<Route path="/tutorialvideos" element={<TutorialVideos />} />
+						<Route path="/exception-report/:projectId" element={<ExceptionReportPage />} />
+
 
 
 
@@ -412,6 +434,7 @@ function App() {
 
 							<Route path="p6-new-data" element={<P6NewData />} />
 							<Route path="new-activities-update" element={<NewActivitiesUpdate />} />
+							<Route path="activity-register" element={<ActivityRegister />} />
 							<Route path="modify-actuals" element={<ModifyActuals />} />
 							<Route path="progress-approval-page" element={<ValidateData />} />
 							<Route path="issues" element={<Issues />}>
@@ -448,11 +471,18 @@ function App() {
 								<Route index element={<NcrObservations />} />
 								<Route path=":id" element={<NcrObservationDetails />} />
 							</Route>
-							<Route path="upload-boq">
-								<Route index element={<UploadBOQ />} />
-								<Route path="add" element={<AddNewContractDocMain />} />
+							<Route
+								path="epc-bill-bank"
+								element={<EpcBillBank />}
+							/>
+								<Route
+									path="epc-bill-bank"
+									element={<EpcBillBank />}
+								/>
+								<Route path="drone-monitoring" element={<DroneMonitoring />} />
+								<Route path="drone-upload" element={<DroneUploadPage />} />
+
 							</Route>
-						</Route>
 						<Route path="letter-view" element={<LetterViewPage />} />
 						<Route path="works" element={<Works />} />
 
@@ -462,6 +492,7 @@ function App() {
 						<Route path="progress-table/:projectId" element={<ProgressTable />} />
 						<Route path="project-weightages/:projectId" element={<ProjectWeightages />} />
 						<Route path="contracts-overview/:projectId" element={<ContractsOverview />} />
+						<Route path="contract-details/:projectId" element={<ContractDetails />} />
 						<Route path="in-progress/:projectId" element={<ContractsOverviewInProgress />} />
 						<Route path="completed/:projectId" element={<ContractsOverviewCompleted />} />
 						<Route path="land-acquisition/:projectId" element={<LandAcquisitionDashboard />} />
@@ -473,11 +504,13 @@ function App() {
 						<Route path="utility-shifting/:projectId" element={<UtilityShiftingDashboard />} />
 						<Route path="utility-strip-chart/:projectId" element={<UtilityShiftingStripChart />} />
 						<Route path="utility-shifting-details/:projectId" element={<UtilityShiftingDetails />} />
+						<Route path="drawing-wise-status/:projectId" element={<DrawingWiseStatus />} />
 						<Route path="utility-shifting-map/:projectId" element={<UtilityShiftingMap />} />
 						<Route path="execution-strip-chart/:projectId" element={<ExecutionStripChart />} />
 						<Route path="design/:projectId" element={<Design />} />
 						<Route path="daily-progress-by-project-level/:projectId" element={<DailyProgressByProjectLevel />} />
-
+						<Route path="track-strip-chart/:projectId" element={<TrackStripChart />} />
+						<Route path="station-strip-chart/:projectId" element={<StationStripChart />} />
 						<Route path="modules/fortnight-meeting" element={<FortnightMeeting />} />
 						<Route path="modules/drawing-status" element={<DrawingStatus />} />
 

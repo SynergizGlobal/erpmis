@@ -14,7 +14,7 @@ const Documents = () => {
 
             <div className={styles.card}>
               <Link to="codes-and-manuals" className={styles.cardButton}>
-                Codes & Manuals
+                Codes & Specifications
               </Link>
             </div>
 

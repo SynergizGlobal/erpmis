@@ -90,6 +90,10 @@ public class NoRfiInspectionPdfService {
     @Value("${supporting.docs.upload-dir}")
     private String supportingDocsUploadDir;
 
+    @Value("${rfi.attachments.upload-dir}")
+    private String attachmentsUploadDir;
+
+
     // ============================================================
     // JSON
     // ============================================================
@@ -270,7 +274,7 @@ public class NoRfiInspectionPdfService {
 
          ClassPathResource logoResource =
                  new ClassPathResource(
-                         "static/static/media/er-logo.png"
+                         "static/static/media/swr-logo.png"
                  );
 
          if (logoResource.exists()) {
@@ -279,7 +283,7 @@ public class NoRfiInspectionPdfService {
                      PDImageXObject.createFromByteArray(
                              ctx.document,
                              logoResource.getInputStream().readAllBytes(),
-                             "er-logo"
+                             "swr-logo"
                      );
 
              try (
@@ -316,7 +320,7 @@ public class NoRfiInspectionPdfService {
 
             writeCentered(
                     cs,
-                    "South Western Railway",
+                    "Eastern Railway",
                     new PDType1Font(
                             Standard14Fonts.FontName.HELVETICA_BOLD
                     ),
@@ -476,7 +480,7 @@ public class NoRfiInspectionPdfService {
 
      drawText(
              ctx,
-             "Engineer :- South Western Railway",
+             "Engineer :- Eastern Railway",
              boxLeft + 10,
              ctx.y + 14,
              normalFont,
@@ -3431,16 +3435,16 @@ public class NoRfiInspectionPdfService {
         }
 
         if (
-                fileStoragePath == null ||
-                fileStoragePath.isBlank()
+        		attachmentsUploadDir == null ||
+        				attachmentsUploadDir.isBlank()
         ) {
 
             return supplied;
         }
 
         return Path.of(
-                fileStoragePath,
-                clean
+        		attachmentsUploadDir,
+                supplied.getFileName().toString()
         );
     }
 

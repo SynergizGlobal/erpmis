@@ -14,6 +14,7 @@ public class FileResourceConfig implements WebMvcConfigurer {
 	@Value("${design.folder.path}")
 	private String designFolderPath;
 	
+	
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         registry.addResourceHandler("/DESIGN_UPLOADED_FILES/**")
@@ -25,9 +26,12 @@ public class FileResourceConfig implements WebMvcConfigurer {
                     "file:" + CommonConstants.DESIGN_REVISION_FILES + "/"
                 );
                 registry.addResourceHandler("/DESIGN_STATUS_FILES/**")
-                .addResourceLocations(
-                    "file:" + designFolderPath + "/DESIGN_STATUS_FILES/"
+                .addResourceLocations("file:" + designFolderPath + "/DESIGN_STATUS_FILES/"
                 );
+                registry.addResourceHandler("/DESIGN_STATUS_DOCUMENTS/**")
+                .addResourceLocations("file:" + designFolderPath + "/DESIGN_STATUS_DOCUMENTS/"
+                 );
+
                 registry.addResourceHandler("/P6_FILES/**")
                 .addResourceLocations(
                     "file:" + CommonConstants2.P6_FILE_SAVING_PATH + "/"

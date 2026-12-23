@@ -150,3 +150,21 @@
   cursor: pointer;
   font-size: 16px;
 }
+
+/* Issue verification status badges */
+.statusBadge {
+	padding: 2px 8px;
+	border-radius: 10px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.statusPending {
+	color: #8a6d00;
+	background: #fff3cd;
+}
+
+.statusRejected {
+	color: #b02a37;
+	background: #fdecea;
+}

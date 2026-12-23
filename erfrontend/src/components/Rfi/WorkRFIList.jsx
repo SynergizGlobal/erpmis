@@ -40,6 +40,7 @@
 	    INSPECTION_DONE: { background: "#dcfce7", color: "#166534" },
 	    CANCELLED: { background: "#f1f5f9", color: "#64748b" },
 	    DELETED: { background: "#f1f5f9", color: "#64748b" },
+	    REJECTED: { background: "#fee2e2", color: "#991b1b" }, // Activity Register > Clear Actuals
 	};
 	
 	function StatusBadge({ status }) {

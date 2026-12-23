@@ -10,7 +10,6 @@ import { MdOutlineDeleteSweep } from 'react-icons/md';
 import { BiListPlus } from 'react-icons/bi';
 import { RiAttachment2 } from 'react-icons/ri';
 
-
 export default function DesignDrawingForm() {
 
 	const navigate = useNavigate();
@@ -29,6 +28,8 @@ export default function DesignDrawingForm() {
 	const [structureOptions, setStructureOptions] = useState([]);
 	const [allStructureTypes, setAllStructureTypes] = useState([]);
 	const [allStructures, setAllStructures] = useState([]);
+	const [editListsReady, setEditListsReady] = useState(false);
+	const editPrefillDone = useRef(false);
 	
 	const [isSaving, setIsSaving] = useState(false);
 	const {
@@ -43,7 +44,7 @@ export default function DesignDrawingForm() {
 	} = useForm({
 		defaultValues: {
 			project_id_fk: "",
-			approving_railway: "",
+			approving_railway: { value: "SWR", label: "SWR" },
 			structure_type_fk: "",
 			structure_id_fk: "",
 			component: "",
@@ -122,7 +123,7 @@ export default function DesignDrawingForm() {
 			})) || [];
 			
 			setAllStructureTypes(formattedTypes);
-			setStructureTypeOptions(formattedTypes);
+			if (!isEdit) setStructureTypeOptions(formattedTypes);
 		} catch (error) {
 			console.error("Error fetching all structure types:", error);
 		}
@@ -157,7 +158,7 @@ export default function DesignDrawingForm() {
 			})) || [];
 			
 			setAllStructures(formattedStructures);
-			setStructureOptions(formattedStructures);
+			if (!isEdit) setStructureOptions(formattedStructures);
 		} catch (error) {
 			console.error("Error fetching all structures:", error);
 		}
@@ -194,12 +195,14 @@ export default function DesignDrawingForm() {
 				);
 
 				// Contract Dropdown
-				setContractOptions(
-					data.contractsList?.map(c => ({
-						value: c.contract_id,
-						label: `${c.contract_id}${c.contract_short_name ? " - " + c.contract_short_name : ""}`
-					})) || []
-				);
+				if (!isEdit) {
+				    setContractOptions(
+				        data.contractsList?.map(c => ({
+				            value: c.contract_id,
+				            label: `${c.contract_id}${c.contract_short_name ? " - " + c.contract_short_name : ""}`
+				        })) || []
+				    );
+				}
 
 				// Prepared By Dropdown
 				setPreparedByOptions(
@@ -218,12 +221,17 @@ export default function DesignDrawingForm() {
 
 				setApprovingRailwayOptions(railwayOptions);
 
-				// AUTO SELECT if only one option
-				if (railwayOptions.length === 1) {
-					setValue("approving_railway", railwayOptions[0], {
-						shouldValidate: true,
-						shouldDirty: true,
-					});
+				// Default to SWR in add mode
+				if (!isEdit) {
+					const swr = railwayOptions.find(
+						o => String(o.value).trim().toUpperCase() === "SWR"
+					);
+					if (swr) {
+						setValue("approving_railway", swr, {
+							shouldValidate: true,
+							shouldDirty: true,
+						});
+					}
 				}
 
 				// Drawing Types
@@ -352,7 +360,7 @@ export default function DesignDrawingForm() {
 
 		// Dropdown Prefill
 		values.project_id_fk = findOption(projectOptions, d.project_id_fk);
-		values.approving_railway = findOption(approvingRailwayOptions, d.approving_railway);
+		values.approving_railway = { value: "SWR", label: "SWR" };
 		values.structure_type_fk = findOption(structureTypeOptions, d.structure_type_fk);
 		values.structure_id_fk = findOption(structureOptions, d.structure_id_fk, d.structure_name);
 		values.drawing_type_fk = findOption(drawingTypeOptions, d.drawing_type_fk);
@@ -398,13 +406,15 @@ export default function DesignDrawingForm() {
 			    latest: (s.latest_disp ?? "").toString().trim().toLowerCase() === "yes",
 			    remarkss: s.remarks || "",                          
 			    uploadFileNames: s.upload_file || "",
+				uploadFileNames2: s.upload_file2 || "",
 			}));
 		    replaceDrawingStatus(cleanedStatus);
 			if (d.drawing_type_fk) {
-					    fetchApprovalMatrixForDrawingType(d.drawing_type_fk).then(matrix => {
-					        if (cleanedStatus.length) loadOrganizations(cleanedStatus.length - 1, cleanedStatus, matrix);
-					    });
-					}
+			    fetchApprovalMatrixForDrawingType(d.drawing_type_fk).then(matrix => {
+			        autoFillApprovalAuthority(matrix);   // always the current top order from the matrix
+			        if (cleanedStatus.length) loadOrganizations(cleanedStatus.length - 1, cleanedStatus, matrix);
+			    });
+			}
 
 		    cleanedStatus.forEach((row, index) => {
 		        // Seed the Organisation dropdown with the stored value so it renders immediately,
@@ -458,6 +468,63 @@ export default function DesignDrawingForm() {
 		replace,
 		replaceDrawingStatus
 	]);
+	
+	useEffect(() => {
+	    if (!isEdit || !designDetails) return;
+	    const d = designDetails;
+	    const projectId = d.project_id_fk || "";
+	    const contractId = d.contract_id_fk || "";
+	    const typeId = d.structure_type_fk || "";
+
+	    const post = async (path, body) => {
+	        const res = await fetch(`${API_BASE_URL}/design/ajax/${path}`, {
+	            method: "POST",
+	            headers: { "Content-Type": "application/json" },
+	            body: JSON.stringify(body),
+	        });
+	        const text = await res.text();
+	        return text ? JSON.parse(text) : [];
+	    };
+
+	    // keep the saved value in the list even if it no longer matches the filter
+	    const withSaved = (list, saved) =>
+	        saved && !list.some(o => String(o.value) === String(saved.value)) ? [saved, ...list] : list;
+
+	    (async () => {
+	        try {
+	            const [contracts, types, structures] = await Promise.all([
+	                post("getContractsListForDesignForm", { project_id_fk: projectId }),
+	                post("getStructureTypesforDesign", { project_id_fk: projectId, contract_id_fk: contractId }),
+	                post("getStructureIdsforDesign", {
+	                    project_id_fk: projectId,
+	                    contract_id_fk: contractId,
+	                    structure_type_fk: typeId,
+	                }),
+	            ]);
+
+	            const contractOpts = (contracts || []).map(c => ({
+	                value: c.contract_id,
+	                label: `${c.contract_id}${c.contract_short_name ? " - " + c.contract_short_name : ""}`,
+	            }));
+	            const typeOpts = (types || []).map(s => ({ value: s.structure_type_fk, label: s.structure_type_fk }));
+	            const structOpts = (structures || []).map(s => ({ value: s.structure_id_fk, label: s.structure_name }));
+
+	            setContractOptions(withSaved(contractOpts, contractId && { value: contractId, label: contractId }));
+	            setStructureTypeOptions(withSaved(typeOpts, typeId && { value: typeId, label: typeId }));
+	            setStructureOptions(withSaved(
+	                structOpts,
+	                d.structure_id_fk && { value: d.structure_id_fk, label: d.structure_name || d.structure_id_fk }
+	            ));
+	        } catch (e) {
+	            console.error("Error loading filtered lists for edit:", e);
+	            // fall back to the full lists so the form still works
+	            setStructureTypeOptions(allStructureTypes);
+	            setStructureOptions(allStructures);
+	        } finally {
+	            setEditListsReady(true);
+	        }
+	    })();
+	}, [isEdit, designDetails]);
 
 	// ✅ useRef guard ensures exactly ONE row is added on mount in add mode.
 	useEffect(() => {
@@ -499,31 +566,22 @@ export default function DesignDrawingForm() {
 		});
 	};
 
-	const fetchStructureTypesForContract = async (contractId) => {
-	    if (!contractId) {
+	const fetchStructureTypesForContract = async (contractId, projectId = "") => {
+	    setValue("structure_type_fk", null);
+	    setValue("structure_id_fk", null);
+	    if (!contractId && !projectId) {
 	        setStructureTypeOptions(allStructureTypes);
-	        setValue("structure_type_fk", null);
-	        setValue("structure_id_fk", null);
 	        setStructureOptions(allStructures);
 	        return;
 	    }
 	    try {
-	        const response = await fetch(
-	            `${API_BASE_URL}/design/ajax/getStructureTypesforDesign`,
-	            {
-	                method: "POST",
-	                headers: { "Content-Type": "application/json" },
-	                body: JSON.stringify({ contract_id_fk: contractId }),
-	            }
-	        );
+	        const response = await fetch(`${API_BASE_URL}/design/ajax/getStructureTypesforDesign`, {
+	            method: "POST",
+	            headers: { "Content-Type": "application/json" },
+	            body: JSON.stringify({ contract_id_fk: contractId, project_id_fk: projectId }),
+	        });
 	        const data = await response.json();
-	        const formattedTypes = data?.map((s) => ({
-	            value: s.structure_type_fk,
-	            label: s.structure_type_fk,
-	        })) || [];
-	        setStructureTypeOptions(formattedTypes);
-	        setValue("structure_type_fk", null);
-	        setValue("structure_id_fk", null);
+	        setStructureTypeOptions(data?.map(s => ({ value: s.structure_type_fk, label: s.structure_type_fk })) || []);
 	        setStructureOptions([]);
 	    } catch (error) {
 	        console.error("Error fetching structure types:", error);
@@ -550,8 +608,12 @@ export default function DesignDrawingForm() {
 	            value: s.structure_id_fk,
 	            label: s.structure_name,
 	        })) || [];
-	        setStructureOptions(formattedStructures);
-	        setValue("structure_id_fk", null);
+			setStructureOptions(formattedStructures);
+			const current = getValues("structure_id_fk");
+			const stillValid = current && formattedStructures.some(
+				s => String(s.value) === String(current.value)
+			);
+			if (!stillValid) setValue("structure_id_fk", null);
 	    } catch (error) {
 	        console.error("Error fetching structure IDs:", error);
 	    }
@@ -647,128 +709,134 @@ export default function DesignDrawingForm() {
 			console.error("Error fetching contracts:", error);
 		}
 	};
+	
+	// ---------- shared submit helpers (used by Add and Update) ----------
+	const SELECT_FIELDS = [
+		"project_id_fk",
+		"approving_railway",
+		"structure_type_fk",
+		"structure_id_fk",
+		"drawing_type_fk",
+		"approval_authority_fk",
+		"contract_id_fk",
+		"prepared_by_id_fk",
+	];
+
+	// Rows the user actually filled in; untouched blank rows are skipped
+	const getFilledStatusRows = (rows) =>
+		(rows || []).filter(r =>
+			String(r?.drawing_nos || "").trim() ||
+			r?.stage_fks ||
+			r?.submitted_by_authority ||
+			r?.submitted_to_authority ||
+			r?.submssion_purposes
+		);
+
+	// Plain form fields (everything except the two table arrays)
+	const appendCommonFields = (formData, data) => {
+		normalizeSelectFields(data, SELECT_FIELDS);
+		Object.keys(data).forEach((key) => {
+			if (key === "revisionDetailsFields" || key === "drawingStatusFields") return;
+			if (data[key] != null) formData.append(key, data[key]);
+		});
+	};
+
+	const appendRevisionRows = (formData, rows, requireFile) => {
+		(rows || []).forEach((item) => {
+			formData.append("revisions", item.revisions || "");
+			formData.append("drawing_nos", item.drawing_nos || "");
+			formData.append("correspondence_letter_nos", item.correspondence_letter_nos || "");
+			formData.append("revision_dates", item.revision_dates || "");
+			formData.append("revision_status_fks", item.revision_status || "");
+			formData.append("remarkss", item.remarkss || "");
+			formData.append("currents", item.current ? "Y" : "N");
+
+			if (item.uploadFiles?.length > 0) {
+				formData.append("uploadFiles", item.uploadFiles[0]);
+				formData.append("uploadFileNames", item.uploadFiles[0].name);
+			} else if (requireFile) {
+				throw new Error("Please upload a file for each revision row.");
+			} else {
+				formData.append("uploadFiles", new Blob([]), "");
+				formData.append("uploadFileNames", item.uploadFileNames || "");
+			}
+		});
+	};
+
+	const appendStatusRows = (formData, rows) => {
+		rows.forEach((item) => {
+			formData.append("sub_drawing_nos", item.drawing_nos || "");
+			formData.append("stage_fks", item.stage_fks || "");
+			formData.append("submssion_purposes", item.submssion_purposes || "");
+			formData.append("correspondences", item.correspondence || "");
+			formData.append("submitted_dates", item.submitted_dates || "");
+			formData.append("latest", item.latest ? "Yes" : "No");
+			formData.append("status_remarks_arr", item.remarkss || "");
+			formData.append("submitted_by_authority", item.submitted_by_authority || "");
+			formData.append("submitted_by_department", item.submitted_by_department || "");
+			formData.append("submitted_by_official", item.submitted_by_official || "");
+			formData.append("submitted_to_authority", item.submitted_to_authority || "");
+			formData.append("submitted_to_department", item.submitted_to_department || "");
+			formData.append("submitted_to_official", item.submitted_to_official || "");
+			if (item.uploadFiles?.length > 0) {
+				formData.append("statusFiles", item.uploadFiles[0]);
+				formData.append("upload_files", item.uploadFiles[0].name);
+			} else {
+				formData.append("statusFiles", new Blob([]), "");
+				formData.append("upload_files", item.uploadFileNames || "");
+			}
+			if (item.uploadFiles2?.length > 0) {
+				formData.append("statusFiles2", item.uploadFiles2[0]);
+				formData.append("upload_files2", item.uploadFiles2[0].name);
+			} else {
+				formData.append("statusFiles2", new Blob([]), "");
+				formData.append("upload_files2", item.uploadFileNames2 || "");
+			}
+		});
+		formData.append("statusRowNo", rows.length);
+	};
+
+	const postDesign = async (path, formData) => {
+		const response = await fetch(`${API_BASE_URL}${path}`, {
+			method: "POST",
+			body: formData,
+			credentials: "include",
+		});
+		if (!response.ok) throw new Error(`Server returned ${response.status}`);
+	};
 
 	const onSubmitSave = async (data) => {
 		try {
-			setIsSaving(true);   
+			setIsSaving(true);
 
-			console.log("Saving Design:", data);
-
-			const formData = new FormData();
-
-			// Normalize selects
-			normalizeSelectFields(data, [
-				"project_id_fk",
-				"approving_railway",
-				"structure_type_fk",
-				"structure_id_fk",
-				"drawing_type_fk",
-				"approval_authority_fk",
-				"contract_id_fk",
-				"prepared_by_id_fk",
-			]);
-			const workCodeValue = data.project_id_fk;
-			formData.append("work_code", workCodeValue);
-
-			// Append all normal fields except table rows
-			Object.keys(data).forEach((key) => {
-				if (key !== "revisionDetailsFields" && key !== "drawingStatusFields" && data[key] != null) {
-					formData.append(key, data[key]);
-				}
-			});
-			
-			if (data.drawingStatusFields.some((row) => !String(row.drawing_nos || "").trim())) {
-			    alert("Please enter Drawing No. for every Drawing Status row.");
-			    setIsSaving(false);
-			    return;
-			}
-			if (data.drawingStatusFields.some((row) => !String(row.submssion_purposes || "").trim())) {
-			    alert("Please select Purpose of Submission for every Drawing Status row.");
-			    setIsSaving(false);
-			    return;
-			}
-			
-			const dupes = checkDuplicateDrawingNos(data.drawingStatusFields);
-			if (dupes.size > 0) {
-			    alert("Duplicate Drawing No. found. Please make each Drawing No. unique.");
-			    setIsSaving(false);
-			    return;
-			}
-
-			// REVISION rows
-			data.revisionDetailsFields.forEach((item) => {
-				formData.append("revisions", item.revisions || "");
-				formData.append("drawing_nos", item.drawing_nos || "");
-				formData.append("correspondence_letter_nos", item.correspondence_letter_nos || "");
-				formData.append(
-					"revision_dates",
-					item.revision_dates
-						? new Date(item.revision_dates).toISOString().slice(0, 10)
-						: ""
-				);
-				formData.append("revision_status_fks", item.revision_status || "");
-				formData.append("remarkss", item.remarkss || "");
-				formData.append("currents", item.current ? "Y" : "N");
-
-				if (!item.uploadFiles?.length) {
-					alert("Please upload a file for each revision row.");
-					throw new Error("Missing file");
-				}
-
-				const file = item.uploadFiles[0];
-				formData.append("uploadFiles", file);
-				formData.append("uploadFileNames", file.name);
-			
-			});
-
-			// Drawing Status rows
-			data.drawingStatusFields.forEach((item) => {
-			    formData.append("sub_drawing_nos", item.drawing_nos || "");
-			    formData.append("stage_fks", item.stage_fks || "");
-			    formData.append("submssion_purposes", item.submssion_purposes || "");
-				formData.append("correspondences", item.correspondence || "");
-			    formData.append("submitted_dates", item.submitted_dates || "");
-			    formData.append("latest", item.latest ? "Yes" : "No");
-			    formData.append("status_remarks_arr", item.remarkss || "");
-			    formData.append("submitted_by_authority", item.submitted_by_authority || "");
-			    formData.append("submitted_by_department", item.submitted_by_department || "");
-			    formData.append("submitted_by_official", item.submitted_by_official || "");
-			    formData.append("submitted_to_authority", item.submitted_to_authority || "");
-			    formData.append("submitted_to_department", item.submitted_to_department || "");
-			    formData.append("submitted_to_official", item.submitted_to_official || "");
-				if (item.uploadFiles?.length > 0) {
-				    formData.append("statusFiles", item.uploadFiles[0]);
-				   formData.append("upload_files", item.uploadFiles[0].name);
-				} else {
-				    formData.append("statusFiles", new Blob([]), "");
-				    formData.append("upload_files", item.uploadFileNames || "");
-				}
-			});
-			formData.append("statusRowNo", data.drawingStatusFields.length);
-
-			// API call
-			const response = await fetch(`${API_BASE_URL}/design/add-design`, {
-				method: "POST",
-				body: formData,
-				credentials: "include",
-			});
-
-			if (!response.ok) {
-				alert("Save Failed!");
+			if (checkDuplicateDrawingNos(data.drawingStatusFields).size > 0) {
+				alert("Duplicate Drawing No. found. Please make each Drawing No. unique.");
 				return;
 			}
+			
+			if (hasNewRowAfterFinalApproval(data.drawingStatusFields)) {
+			    alert("Approval is already complete. Remove the extra row(s) added after the final approval.");
+			    return;
+			}
+
+			const formData = new FormData();
+			appendCommonFields(formData, data);
+			formData.append("work_code", data.project_id_fk);
+			appendRevisionRows(formData, data.revisionDetailsFields, true);
+			appendStatusRows(formData, getFilledStatusRows(data.drawingStatusFields));
+
+			await postDesign("/design/add-design", formData);
 
 			alert("Design Saved Successfully!");
 			navigate("/updateforms/design");
-
 		} catch (err) {
 			console.error("Save Error:", err);
+			alert("Save failed: " + (err?.message || err));
+		} finally {
+			setIsSaving(false);
 		}
-		finally {
-				setIsSaving(false);   // 👈 STOP loading ALWAYS
-			}
 	};
-
+	
 	const [submittedByDepartments, setSubmittedByDepartments] = useState({});
 	const [submittedToDepartments, setSubmittedToDepartments] = useState({});
 	
@@ -807,6 +875,25 @@ export default function DesignDrawingForm() {
 	    }
 	};
 	
+	// Approval Authority = authority with the highest approval order for the drawing type
+	const autoFillApprovalAuthority = (matrix) => {
+	    if (!matrix?.length) return;
+
+	    // approval_order is varchar in the DB, so compare as numbers, not strings
+	    const top = matrix.reduce((best, m) =>
+	        (parseInt(m.approvalOrder, 10) || 0) > (parseInt(best.approvalOrder, 10) || 0) ? m : best
+	    , matrix[0]);
+
+	    if (!(parseInt(top.approvalOrder, 10) > 0)) return;
+
+	    const name = String(top.approvalAuthority || "").trim();
+	    const option =
+	        approvalAuthorityOptions.find(o => String(o.value).trim().toLowerCase() === name.toLowerCase())
+	        || { value: name, label: name };
+
+	    setValue("approval_authority_fk", option, { shouldValidate: true, shouldDirty: true });
+	};
+	
 	const resetDrawingStatusForNewDrawingType = () => {
 	    replaceDrawingStatus([{
 	        drawing_nos: "",
@@ -834,37 +921,71 @@ export default function DesignDrawingForm() {
 	};
 	const isApprovedApproval = (r) => r?.stage_fks === "Approval" && r?.submssion_purposes === "Approved";
 
-	const getCycleForRow = (rows, rowIndex) => {
-	    let cycle = 1;
-	    for (let i = 0; i < rowIndex; i++) if (isApprovedApproval(rows[i])) cycle++;
-	    return cycle;
-	};
+
 
 	const getAllowedStages = (rows, index) => {
 	    // Both Review and Approval are always selectable — no forced restriction.
 	    return stageOptions;
+	};
+	
+	const normOrg = (v) => String(v || "").toLowerCase().replace(/\bswr\b/g, "").replace(/[^a-z0-9]/g, "");
+	const isContractorOrg = (v) => normOrg(v) === "contractor";
+	const orderOfAuthority = (matrix, name) => {
+	    if (!name || isContractorOrg(name)) return 0;
+	    const m = matrix.find(x => normOrg(x.approvalAuthority) === normOrg(name));
+	    return m ? (parseInt(m.approvalOrder, 10) || 0) : 0;
+	};
+
+	// holder = previous row's "Submitted To"
+	const getHolderInfo = (rows, rowIndex, matrix) => {
+	    if (rowIndex === 0) return { holder: 1, contractorHolds: false, lastOrder: 1 };
+	    const prevTo = rows[rowIndex - 1]?.submitted_to_authority;
+	    const contractorHolds = isContractorOrg(prevTo);
+	    const top = matrix.reduce((m, x) => Math.max(m, parseInt(x.approvalOrder, 10) || 0), 0);
+
+	    const approvedBefore = rows.slice(0, rowIndex).filter(isApprovedApproval).length;
+	    const legacyEstimate = Math.min(top, 1 + approvedBefore);
+
+	    let lastOrder = 0;
+	    for (let i = rowIndex - 1; i >= 0; i--) {
+	        const o = orderOfAuthority(matrix, rows[i]?.submitted_to_authority)
+	               || orderOfAuthority(matrix, rows[i]?.submitted_by_authority);
+	        if (o) { lastOrder = o; break; }
+	    }
+	    lastOrder = lastOrder || legacyEstimate;
+
+	    const holder = contractorHolds ? lastOrder : (orderOfAuthority(matrix, prevTo) || legacyEstimate);
+	    return { holder, contractorHolds, lastOrder };
 	};
 
 	const buildOrgOptions = (rows, rowIndex, matrix) => {
 	    const stage = rows[rowIndex]?.stage_fks;
 	    if (!stage || !matrix?.length) return { by: [], to: [] };
 
-	    const cycle = getCycleForRow(rows, rowIndex);
-	    const find = (o) => matrix.find(m => parseInt(m.approvalOrder, 10) === o);
-	    const opt = (m) => m ? { value: m.approvalAuthority, label: m.approvalAuthority } : null;
-	    const contractor = { value: "Contractor", label: "Contractor" };
-	    const current = opt(find(cycle));
-	    const previous = cycle > 1 ? opt(find(cycle - 1)) : null;
-	    const next = opt(find(cycle + 1));
+	   // const cycle = getCycleForRow(rows, rowIndex);
+		const find = (o) => matrix.find(m => parseInt(m.approvalOrder, 10) === o);
+		const opt = (m) => m ? { value: m.approvalAuthority, label: m.approvalAuthority } : null;
+		const contractor = { value: "Contractor", label: "Contractor" };
+		const { holder, contractorHolds } = getHolderInfo(rows, rowIndex, matrix);
+		const current  = opt(find(holder));
+		const previous = holder > 1 ? opt(find(holder - 1)) : null;
+		const next     = opt(find(holder + 1));
 
-	    let by = [], to = [];
-	    if (stage === "Review") {
-	        if (rowIndex === 0) { by = [contractor]; to = [current]; }
-	        else { by = [current, contractor]; to = [current, previous, contractor]; }
-	    } else { // Approval
-	        by = [current];
-	        to = [current, next, contractor];
-	    }
+		let by = [], to = [];
+		if (rowIndex === 0) {
+			if (stage === "Review") { by = [contractor]; to = [current]; }
+			else { by = [current]; to = [current, next, contractor]; }  
+		} else if (contractorHolds) {
+		    by = [contractor];
+		    to = [current, previous];
+		} else if (stage === "Review") {
+		    by = [current, contractor];
+		    to = [current, previous, contractor];
+		} else { // Approval
+		    const prevApproved = isApprovedApproval(rows[rowIndex - 1]);   // previous row = Approval + Approved
+		    by = prevApproved ? [current, next] : [current];
+		    to = [current, next, contractor];
+		}
 
 		// keep the saved value visible (edit mode)
 		const norm = (v) => String(v || "").trim().toLowerCase();
@@ -896,9 +1017,15 @@ export default function DesignDrawingForm() {
 	const maxRealOrder = approvalMatrixList.reduce(
 	    (max, item) => Math.max(max, parseInt(item.approvalOrder, 10) || 0), 0);
 
-	const finalApprovalReached = maxRealOrder > 0 && allStatusRows.some(
-	    (r, i) => isApprovedApproval(r) && getCycleForRow(allStatusRows, i) === maxRealOrder
-	);
+		const isFinalApprovalRow = (r) =>
+		    maxRealOrder > 0 && isApprovedApproval(r) &&
+		    orderOfAuthority(approvalMatrixList, r?.submitted_by_authority) === maxRealOrder;
+		const finalApprovalReached = allStatusRows.some(isFinalApprovalRow);
+
+		const hasNewRowAfterFinalApproval = (rows) => {
+		    const idx = (rows || []).findIndex(isFinalApprovalRow);
+		    return idx !== -1 && rows.slice(idx + 1).some(r => r?.isNew);
+		};
 
 	const lastIndex = drawingStatusFields.length - 1;
 
@@ -912,6 +1039,10 @@ export default function DesignDrawingForm() {
 
 	const addNextStatusRow = () => {
 	    const rows = getValues("drawingStatusFields") || [];
+		if (rows.some(isFinalApprovalRow)) {
+		    alert("Approval is already complete (final authority reached). No further rows can be added.");
+		    return;
+		}
 	    const last = rows[rows.length - 1];
 	    if (last) {
 	        if (!String(last.drawing_nos || "").trim() || !last.stage_fks ||
@@ -1087,7 +1218,7 @@ export default function DesignDrawingForm() {
 	const checkDuplicateDrawingNos = (rows) => {
 	    const seen = {};
 	    const dupes = new Set();
-	    rows.forEach((row, i) => {
+	    (rows || []).forEach((row, i) => {
 	        const val = String(row?.drawing_nos || "").trim().toLowerCase();
 	        if (!val) return;
 	        if (seen[val] !== undefined) {
@@ -1103,120 +1234,49 @@ export default function DesignDrawingForm() {
 	
 	const onSubmitUpdate = async (data) => {
 		try {
-			setIsSaving(true); 
-			console.log("Updating Design:", data);
+			setIsSaving(true);
 
-			const formData = new FormData();
-
-			formData.append("design_id", designId);
-			formData.append("design_seq_id", designDetails?.design_seq_id || "");
-
-			// Normalize select fields
-			normalizeSelectFields(data, [
-				"project_id_fk",
-				"approving_railway",
-				"structure_type_fk",
-				"structure_id_fk",
-				"drawing_type_fk",
-				"approval_authority_fk",
-				"contract_id_fk",
-				"prepared_by_id_fk",
-			]);
-
-			Object.keys(data).forEach((key) => {
-				if (key !== "revisionDetailsFields" && key !== "drawingStatusFields") {
-					if (data[key] != null) formData.append(key, data[key]);
-				}
-			});
-			
-			if (data.drawingStatusFields.some((row) => !String(row.drawing_nos || "").trim())) {
-			    alert("Please enter Drawing No. for every Drawing Status row.");
-			    setIsSaving(false);
-			    return;
-			}
-			if (data.drawingStatusFields.some((row) => !String(row.submssion_purposes || "").trim())) {
-			    alert("Please select Purpose of Submission for every Drawing Status row.");
-			    setIsSaving(false);
-			    return;
-			}
-			const dupes = checkDuplicateDrawingNos(data.drawingStatusFields);
-			if (dupes.size > 0) {
-			    alert("Duplicate Drawing No. found. Please make each Drawing No. unique.");
-			    setIsSaving(false);
-			    return;
-			}
-
-			// Revision rows
-			(data.revisionDetailsFields || []).forEach((item) => {
-				formData.append("revisions", item.revisions || "");
-				formData.append("drawing_nos", item.drawing_nos || "");
-				formData.append("correspondence_letter_nos", item.correspondence_letter_nos || "");
-				formData.append(
-					"revision_dates",
-					item.revision_dates
-						? new Date(item.revision_dates).toISOString().slice(0, 10)
-						: ""
-				);
-				formData.append("revision_status_fks", item.revision_status || "");
-				formData.append("remarkss", item.remarkss || "");
-				formData.append("currents", item.current ? "Y" : "N");
-
-				if (item.uploadFiles?.length > 0) {
-					const file = item.uploadFiles[0];
-					formData.append("uploadFiles", file);
-					formData.append("uploadFileNames", file.name);
-				} else {
-					formData.append("uploadFiles", new Blob([]), "");
-					formData.append("uploadFileNames", item.uploadFileNames || "");
-				}
-			});
-
-			// Drawing Status rows
-			(data.drawingStatusFields || []).forEach((item) => {
-			    formData.append("sub_drawing_nos", item.drawing_nos || "");
-			    formData.append("stage_fks", item.stage_fks || "");
-			    formData.append("submssion_purposes", item.submssion_purposes || "");
-				formData.append("correspondences", item.correspondence || "");
-			    formData.append("submitted_dates", item.submitted_dates || "");
-			    formData.append("latest", item.latest ? "Yes" : "No");
-			    formData.append("status_remarks_arr", item.remarkss || "");
-			    formData.append("submitted_by_authority", item.submitted_by_authority || "");
-			    formData.append("submitted_by_department", item.submitted_by_department || "");
-			    formData.append("submitted_by_official", item.submitted_by_official || "");
-			    formData.append("submitted_to_authority", item.submitted_to_authority || "");
-			    formData.append("submitted_to_department", item.submitted_to_department || "");
-			    formData.append("submitted_to_official", item.submitted_to_official || "");
-			    if (item.uploadFiles?.length > 0) {
-			        formData.append("statusFiles", item.uploadFiles[0]);
-			        formData.append("upload_files", item.uploadFiles[0].name);   
-			    } else {
-			        formData.append("statusFiles", new Blob([]), "");
-			        formData.append("upload_files", item.uploadFileNames || "");  
-			    }
-			});
-			formData.append("statusRowNo", (data.drawingStatusFields || []).length);
-			// API call
-			const response = await fetch(`${API_BASE_URL}/design/update-design`, {
-				method: "POST",
-				body: formData,
-				credentials: "include",
-			});
-
-			if (!response.ok) {
-				alert("Update Failed!");
+			if (checkDuplicateDrawingNos(data.drawingStatusFields).size > 0) {
+				alert("Duplicate Drawing No. found. Please make each Drawing No. unique.");
 				return;
 			}
+			if (hasNewRowAfterFinalApproval(data.drawingStatusFields)) {
+			    alert("Approval is already complete. Remove the extra row(s) added after the final approval.");
+			    return;
+			}
+
+			const formData = new FormData();
+			formData.append("design_id", designId);
+			formData.append("design_seq_id", designDetails?.design_seq_id || "");
+			appendCommonFields(formData, data);
+			appendRevisionRows(formData, data.revisionDetailsFields, false);
+			appendStatusRows(formData, getFilledStatusRows(data.drawingStatusFields));
+
+			await postDesign("/design/update-design", formData);
 
 			alert("Design Updated Successfully!");
 			navigate("/updateforms/design");
-
 		} catch (err) {
 			console.error("Update Error:", err);
+			alert("Update failed: " + (err?.message || err));
+		} finally {
+			setIsSaving(false);
 		}
-		finally {
-				setIsSaving(false);   
-			}
-		
+	};
+	
+	const onInvalid = (errs) => {
+		const labels = {
+			project_id_fk: "Project",
+			structure_type_fk: "Structure Type",
+			structure_id_fk: "Structure",
+			drawing_type_fk: "Drawing Type",
+			approval_authority_fk: "Approval Authority",
+			drawing_title: "Drawing Title",
+		};
+		console.log("Form validation errors:", errs);
+		alert("Please fill the required field(s): " +
+			Object.keys(errs).map(k => labels[k] || k).join(", "));
+		window.scrollTo({ top: 0, behavior: "smooth" });
 	};
 
 	return (
@@ -1228,7 +1288,7 @@ export default function DesignDrawingForm() {
 					</h2>
 				</div>
 				<div className="innerPage">
-					<form onSubmit={handleSubmit(isEdit ? onSubmitUpdate : onSubmitSave)}
+					<form onSubmit={handleSubmit(isEdit ? onSubmitUpdate : onSubmitSave, onInvalid)}
 						encType="multipart/form-data">
 
 						<h6 className="d-flex justify-content-center mt-1 mb-2">Work Details</h6>
@@ -1250,9 +1310,10 @@ export default function DesignDrawingForm() {
 											isSearchable
 											isClearable
 											onChange={(selected) => {
-												field.onChange(selected);
-												const projectId = selected?.value || "";
-												fetchContractsByProject(projectId);
+											    field.onChange(selected);
+											    const projectId = selected?.value || "";
+											    fetchContractsByProject(projectId);
+											    fetchStructureTypesForContract("", projectId);
 											}}
 										/>
 									)}
@@ -1261,23 +1322,16 @@ export default function DesignDrawingForm() {
 							</div>
 
 							{/* APPROVING RAILWAY */}
+							{/* APPROVING RAILWAY (fixed: SWR) */}
 							<div className="form-field">
-								<label>Approving Railway <span className="red">*</span></label>
-								<Controller
-									name="approving_railway"
-									control={control}
-									rules={{ required: true }}
-									render={({ field }) => (
-										<Select
-											{...field}
-											options={approvingRailwayOptions}
-											classNamePrefix="react-select"
-											placeholder="Select Value"
-											isSearchable
-										/>
-									)}
+								<label>Approving Railway</label>
+								<input
+									type="text"
+									readOnly
+									tabIndex={-1}
+									value="ER"
+									style={{ backgroundColor: "#f1f1f1", cursor: "not-allowed" }}
 								/>
-								{errors.approving_railway && <span className="red">Required</span>}
 							</div>
 							
 							{/* CONTRACT */}
@@ -1294,11 +1348,10 @@ export default function DesignDrawingForm() {
 							                placeholder="Select"
 							                isSearchable
 							                isClearable
-							                onChange={(selected) => {
-							                    field.onChange(selected);
-							                    const contractId = selected?.value || "";
-							                    fetchStructureTypesForContract(contractId);
-							                }}
+											onChange={(selected) => {
+											    field.onChange(selected);
+											    fetchStructureTypesForContract(selected?.value || "", watch("project_id_fk")?.value || "");
+											}}
 							            />
 							        )}
 							    />
@@ -1351,35 +1404,7 @@ export default function DesignDrawingForm() {
 								/>
 								{errors.structure_id_fk && <span className="red">Required</span>}
 							</div>
-
-							{/* COMPONENT */}
-							<div className="form-field">
-								<label>Component Detail</label>
-								<input
-									{...register("component")}
-									type="text"
-									placeholder="Enter Component"
-								/>
-							</div>
-
-							{/* PREPARED BY */}
-							<div className="form-field">
-								<label>Prepared By</label>
-								<Controller
-									name="prepared_by_id_fk"
-									control={control}
-									render={({ field }) => (
-										<Select
-											{...field}
-											options={preparedByOptions}
-											classNamePrefix="react-select"
-											placeholder="Select"
-											isSearchable
-											isClearable
-										/>
-									)}
-								/>
-							</div>
+							
 
 							{/* CONSULTANT */}
 							<div className="form-field">
@@ -1415,7 +1440,7 @@ export default function DesignDrawingForm() {
 								            classNamePrefix="react-select"
 								            placeholder="Select Value"
 								            isSearchable
-											onChange={(selected) => {
+											onChange={async (selected) => {
 											    const hasExistingData = drawingStatusFields.some(f =>
 											        String(f?.drawing_nos || "").trim() ||
 											        String(f?.submitted_by_authority || "").trim() ||
@@ -1430,8 +1455,10 @@ export default function DesignDrawingForm() {
 											    }
 
 											    field.onChange(selected);
-											    fetchApprovalMatrixForDrawingType(selected?.value || "");
 											    resetDrawingStatusForNewDrawingType();
+
+											    const matrix = await fetchApprovalMatrixForDrawingType(selected?.value || "");
+											    autoFillApprovalAuthority(matrix);   // <-- new
 											}}
 								        />
 								    )}
@@ -1439,7 +1466,7 @@ export default function DesignDrawingForm() {
 								{errors.drawing_type_fk && <span className="red">Required</span>}
 							</div>
 
-							{/* APPROVAL AUTHORITY */}
+							{/* APPROVAL AUTHORITY (auto-filled from Drawing Type, not editable) */}
 							<div className="form-field">
 								<label>Approval Authority <span className="red">*</span></label>
 								<Controller
@@ -1447,27 +1474,26 @@ export default function DesignDrawingForm() {
 									control={control}
 									rules={{ required: true }}
 									render={({ field }) => (
-										<Select
-											{...field}
-											options={approvalAuthorityOptions}
-											classNamePrefix="react-select"
-											placeholder="Select Value"
-											isSearchable
+										<input
+											type="text"
+											readOnly
+											tabIndex={-1}
+											value={field.value?.label || ""}
+											placeholder="Auto-filled from Drawing Type"
+											style={{ backgroundColor: "#f1f1f1", cursor: "not-allowed" }}
 										/>
 									)}
 								/>
-								{errors.approval_authority_fk && <span className="red">Required</span>}
+								{errors.approval_authority_fk && <span className="red">Select a Drawing Type with an approval flow</span>}
 							</div>
 
-							<div className="form-field">
-								<label>Required Date</label>
-								<input {...register("required_date")} type="date" placeholder="Enter Value" />
-							</div>
 
 							<div className="form-field">
-								<label>GFC Release Date</label>
+								<label>Drawing Approval Date</label>
 								<input {...register("gfc_released")} type="date" />
 							</div>
+							<div className="form-field"></div>
+							<div className="form-field"></div>
 						</div>
 
 						<h6 className="d-flex justify-content-center mt-1 mb-2">Drawing Details</h6>
@@ -1495,7 +1521,7 @@ export default function DesignDrawingForm() {
 								<input {...register("contractor_drawing_no")} type="text" placeholder="Enter Value" />
 							</div>
 							<div className="form-field">
-								<label>SWR Drawing No</label>
+								<label>ER Drawing No</label>
 								<input {...register("mrvc_drawing_no")} type="text" placeholder="Enter Value" />
 							</div>
 							<div className="form-field">
@@ -1527,7 +1553,7 @@ export default function DesignDrawingForm() {
 								<table className="table table-bordered align-middle">
 									<thead className="table-light">
 										<tr>
-											<th rowSpan={2} style={{ width: "150px" }}>Drawing No <span className="red">*</span></th>
+											<th rowSpan={2} style={{ width: "150px" }}>Bridge No <span className="red">*</span></th>
 											<th rowSpan={2} style={{ width: "160px", verticalAlign: "middle" }}>Stage</th>
 											<th colSpan={3} className="text-center">Submitted By</th>
 											<th colSpan={3} className="text-center">Submitted To</th>
@@ -1535,7 +1561,8 @@ export default function DesignDrawingForm() {
 											<th rowSpan={2} style={{ width: "180px", verticalAlign: "middle" }}>Correspondence</th> 
 											<th rowSpan={2} style={{ width: "180px", verticalAlign: "middle" }}>Remarks</th>
 											<th rowSpan={2} style={{ width: "140px", verticalAlign: "middle" }}>Submitted Date</th>
-											<th rowSpan={2} style={{ width: "120px", verticalAlign: "middle" }}>Upload File</th>
+											<th rowSpan={2} style={{ width: "120px", verticalAlign: "middle" }}>Upload Drawing</th>
+											<th rowSpan={2} style={{ width: "120px", verticalAlign: "middle" }}>Upload Document</th>
 											<th rowSpan={2} style={{ width: "80px", verticalAlign: "middle" }}>Latest</th>
 											<th rowSpan={2} style={{ width: "100px", verticalAlign: "middle" }}>Action</th>
 										</tr>
@@ -1811,7 +1838,7 @@ export default function DesignDrawingForm() {
 															) : watch(`drawingStatusFields.${index}.uploadFileNames`) ? (
 															    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 															        <a
-															            href={`${API_BASE_URL}/DESIGN_STATUS_FILES/${watch(`drawingStatusFields.${index}.uploadFileNames`)}`}
+															           href={`${API_BASE_URL}/DESIGN_STATUS_FILES/${watch(`drawingStatusFields.${index}.uploadFileNames`)}`}
 															            target="_blank"
 															            rel="noopener noreferrer"
 															            style={{ color: "blue", textDecoration: "underline" }}
@@ -1829,6 +1856,35 @@ export default function DesignDrawingForm() {
 																	    </button>
 																	)}
 															    </div>
+															) : null}
+														</div>
+													</td>
+													
+													{/* Upload File 2 */}
+													<td>
+														<div className={styles["file-upload-wrapper"]}>
+															<label htmlFor={`status-file2-${index}`} className={styles["file-upload-label-icon"]} style={{ display: index !== lastIndex ? "none" : undefined }}>
+																<RiAttachment2 size={20} style={{ marginRight: "6px" }} />
+															</label>
+
+															<input
+																id={`status-file2-${index}`}
+																type="file"
+																{...register(`drawingStatusFields.${index}.uploadFiles2`)}
+																className={styles["file-upload-input"]}
+															/>
+
+															{watch(`drawingStatusFields.${index}.uploadFiles2`)?.[0]?.name ? (
+																<p>{watch(`drawingStatusFields.${index}.uploadFiles2`)[0].name}</p>
+															) : watch(`drawingStatusFields.${index}.uploadFileNames2`) ? (
+																<a
+																	href={`${API_BASE_URL}/DESIGN_STATUS_DOCUMENTS/${watch(`drawingStatusFields.${index}.uploadFileNames2`)}`}
+																	target="_blank"
+																	rel="noopener noreferrer"
+																	style={{ color: "blue", textDecoration: "underline" }}
+																>
+																	{watch(`drawingStatusFields.${index}.uploadFileNames2`)}
+																</a>
 															) : null}
 														</div>
 													</td>

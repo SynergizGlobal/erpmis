@@ -34,7 +34,7 @@ const COMPANY_NAME = "South Western Railways";
 // Local : http://localhost:3000/swrpmis/
 // Prod  : https://pmis-swrindianrailways.org/swrpmis/
 // The origin comes from self.location.origin; only the path is fixed.
-const APP_BASE_PATH = "/swrpmis";
+const APP_BASE_PATH = "/erpmis";
 const DEFAULT_ROUTE = "/home";
 
 const notificationIcon = new URL(

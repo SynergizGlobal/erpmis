@@ -10,6 +10,7 @@ import com.er.erbackend.DTO.Contract;
 import com.er.erbackend.DTO.LandAcquisition;
 import com.er.erbackend.DTO.OrganizationDTO;
 import com.er.erbackend.DTO.RandRMain;
+import com.er.erbackend.DTO.Report;
 import com.er.erbackend.DTO.RfiPermissionDTO;
 //import com.er.erbackend.DTO.RfiPermissionDTO;
 import com.er.erbackend.DTO.Risk;
@@ -256,4 +257,25 @@ public class UserService implements IUserService {
 	    return userDoaService.getStructuresByContractAndType(filterDTO);
 	}
 	
+	@Override
+	public void saveUserReportPermissions(
+	        String userId,
+	        String userType,
+	        String userRole,
+	        String[] reportIds) throws Exception {
+
+		userDoaService.saveUserReportPermissions(
+	        userId, userType, userRole, reportIds
+	    );
+	}
+
+	@Override
+	public List<String> getUserReportPermissions(String userId) throws Exception {
+	    return userDoaService.getUserReportPermissions(userId);
+	}
+
+	@Override
+	public List<Report> getAvailableReportsForUserForm() throws Exception {
+	    return userDoaService.getAvailableReportsForUserForm();
+	}
 }

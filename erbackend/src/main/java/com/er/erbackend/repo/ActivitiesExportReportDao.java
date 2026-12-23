@@ -30,4 +30,8 @@ public interface ActivitiesExportReportDao {
 	List<StripChart> generateStationImprovementsReport(StripChart obj) throws Exception;
 
 	List<StripChart> getStationImprovementDivisionList(StripChart obj) throws Exception;
+
+	List<StripChart> getProjectsFilterListInActivitiesExportReport(StripChart obj, String userId, boolean fullAccess) throws Exception;
+
+	List<StripChart> getContractListInActivitiesExportReport(StripChart obj, String userId, boolean fullAccess) throws Exception;
 }

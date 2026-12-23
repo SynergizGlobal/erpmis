@@ -65,4 +65,8 @@ public interface IUtilityShiftingService {
 
 	boolean checkUtilityIdExists(String utilityShiftingId) throws Exception;
 
+	List<UtilityShifting> getProjectListFilter(UtilityShifting obj)throws Exception ;
+
+	List<UtilityShifting> getRDetailsListByIds(List<String> ids)throws Exception ;
+
 }

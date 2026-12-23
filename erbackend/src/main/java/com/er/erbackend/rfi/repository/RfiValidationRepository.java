@@ -1,8 +1,10 @@
 package com.er.erbackend.rfi.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -13,6 +15,9 @@ import com.er.erbackend.rfi.dto.ProjectFilterDto;
 import com.er.erbackend.rfi.dto.RfiCategoryFilterDto;
 import com.er.erbackend.rfi.dto.RfiCategoryPermissionDto;
 import com.er.erbackend.rfi.dto.UserNameEmailProjection;
+import com.er.erbackend.rfi.dto.ValidationDetailsProjection;
+import com.er.erbackend.rfi.dto.ValidationFileProjection;
+import com.er.erbackend.rfi.dto.ValidationSiteImageProjection;
 import com.er.erbackend.rfi.entity.RfiValidation;
 
 @Repository
@@ -66,31 +71,139 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 	        @Param("rfiId") Long rfiId
 	);
 	
+	@Query(value =
+	        "SELECT DISTINCT " +
+	        "    u.user_id, " +
+	        "    u.user_name, " +
+	        "    up.validate_type " +
+	        "FROM user_permissions up " +
+	        "JOIN \"user\" u ON u.user_id = up.user_id " +
+	        "JOIN contract_executive ce " +
+	        "    ON ce.executive_user_id_fk = up.user_id " +
+	        "WHERE LOWER(up.permission_type) = :permissionType " +
+	        "  AND up.can_validate = TRUE " +
+	        "  AND ce.contract_id_fk = :contractId " +
+	        "  AND up.validate_type IS NOT NULL " +
+	        "  AND TRIM(up.validate_type) <> '' " +
+	        "  AND UPPER(TRIM(up.validate_type)) = ( " +
+	        "      SELECT UPPER(TRIM(rv.validation_type)) " +
+	        "      FROM rfi_validation rv " +
+	        "      WHERE rv.rfi_id_fk = :rfiId " +
+	        "        AND rv.action = 'Returned_For_Clarification' " +
+	        "      ORDER BY rv.id DESC " +
+	        "      LIMIT 1 " +
+	        "  ) " +
+	        "ORDER BY u.user_name",
+	        nativeQuery = true)
+	List<Object[]> getValidatorsForRectification(
+	        @Param("contractId") String contractId,
+	        @Param("permissionType") String permissionType,
+	        @Param("rfiId") Long rfiId
+	);
+	
+	
+	
+	@Query(value = """
+		    SELECT
+		        u.user_id,
+		        u.user_name,
+		        up.validate_type
+		    FROM user_permissions up
+		    JOIN contract_executive ce
+		        ON ce.executive_user_id_fk = up.user_id
+		    JOIN "user" u
+		        ON u.user_id = up.user_id
+		    WHERE LOWER(TRIM(up.permission_type)) = :permissionType
+		      AND up.can_validate = TRUE
+		      AND ce.contract_id_fk = :contractId
+		      AND UPPER(TRIM(up.validate_type)) = 'DY_CE'
+		    ORDER BY up.permission_id DESC
+		    LIMIT 1
+		    """, nativeQuery = true)
+		List<Object[]> getDyCeValidatorForReopen(
+		        @Param("contractId") String contractId,
+		        @Param("permissionType") String permissionType
+		);
+		
+	
 	List<RfiValidation> findByRfi_IdAndIsValidationCompletedTrueOrderByValidatedOnAsc(Long rfiId);
+	
+	List<RfiValidation> findByRfi_IdOrderByValidatedOnAsc(Long rfiId);
 	
 	
 	
 
 	@Query(value = """
 		    SELECT
+		        rv.id,
 		        rv.validation_type,
+
+		        COALESCE(u.user_name, '') AS sender_name,
+
 		        COALESCE(
 		            NULLIF(TRIM(rv.validated_by_user_name), ''),
 		            NULLIF(TRIM(rv.sent_to_user_name), ''),
 		            ''
 		        ) AS validator_name,
+
 		        COALESCE(rv.action, 'Pending') AS status,
+
+		        TO_CHAR(rv.sent_for_validation_at, 'DD-MM-YYYY HH24:MI:SS') AS sent_on,
+
 		        TO_CHAR(rv.validated_on, 'DD-MM-YYYY HH24:MI:SS') AS validated_on,
+
 		        rv.remarks,
 		        rv.comment
+
 		    FROM rfi_validation rv
+
+		    LEFT JOIN "user" u
+		        ON u.user_id = rv.sent_by_user_id
+
 		    WHERE rv.rfi_id_fk = :rfiId
-		      AND rv.is_validation_completed = TRUE
-		    ORDER BY rv.validated_on ASC
+
+		    ORDER BY rv.sent_for_validation_at ASC
+
 		    """, nativeQuery = true)
 		List<Object[]> findCompletedValidationHistoryForInspection(
 		        @Param("rfiId") Long rfiId
 		);
+		
+		
+		
+		// FETCH VALIDATION HISTORY UP TO THE SELECTED VALIDATION ID
+		@Query(value = """
+			    SELECT
+			        rv.id,
+			        rv.validation_type,
+			        COALESCE(u.user_name, '') AS sender_name,
+			        COALESCE(
+			            NULLIF(TRIM(rv.validated_by_user_name), ''),
+			            NULLIF(TRIM(rv.sent_to_user_name), ''),
+			            ''
+			        ) AS validator_name,
+			        COALESCE(rv.action, 'Pending') AS status,
+			        TO_CHAR(rv.sent_for_validation_at, 'DD-MM-YYYY HH24:MI:SS') AS sent_on,
+			        TO_CHAR(rv.validated_on, 'DD-MM-YYYY HH24:MI:SS') AS validated_on,
+			        COALESCE(rv.remarks, 'Pending') AS remarks,
+			        COALESCE(rv.comment, 'Pending') AS comment
+			    FROM rfi_validation rv
+			    LEFT JOIN "user" u
+			        ON u.user_id = rv.sent_by_user_id
+			    WHERE rv.rfi_id_fk = :rfiId
+			      AND rv.id <= :validationId
+			      AND rv.validation_type = (
+			          SELECT target.validation_type
+			          FROM rfi_validation target
+			          WHERE target.id = :validationId
+			            AND target.rfi_id_fk = :rfiId
+			      )
+			    ORDER BY rv.id ASC
+			    """, nativeQuery = true)
+			List<Object[]> findValidationHistoryForValidationPreview(
+			        @Param("rfiId") Long rfiId,
+			        @Param("validationId") Long validationId
+			);
 		
 		
 		
@@ -153,7 +266,16 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 					        rv.remarks AS remarks,
 
-					        rv.validation_authority AS valdationAuth,
+					        r.status AS rfiStatus,
+					        
+					        (
+							    COALESCE(r.is_reopened, FALSE)
+							    AND r.status NOT IN (
+							        'INSPECTION_DONE',
+							        'CANCELLED',
+							        'DELETED'
+							    )
+							) AS "isRfiReOpened",
 
 					        rv.comment,
 
@@ -229,8 +351,18 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 					        rv.action AS status,
 
 					        rv.remarks AS remarks,
+					        
+					        
+					        (
+							    COALESCE(r.is_reopened, FALSE)
+							    AND r.status NOT IN (
+							        'INSPECTION_DONE',
+							        'CANCELLED',
+							        'DELETED'
+							    )
+							) AS "isRfiReOpened",
 
-					        rv.validation_authority AS valdationAuth,
+					        r.status AS rfiStatus,
 
 					        rv.comment AS comment,
 
@@ -287,7 +419,16 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 					        rv.remarks AS remarks,
 
-					        rv.validation_authority AS valdationAuth,
+					        r.status AS rfiStatus,
+					        
+					        (
+							    COALESCE(r.is_reopened, FALSE)
+							    AND r.status NOT IN (
+							        'INSPECTION_DONE',
+							        'CANCELLED',
+							        'DELETED'
+							    )
+							) AS "isRfiReOpened",
 
 					        rv.comment AS comment,
 
@@ -362,7 +503,16 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 					        rv.remarks AS remarks,
 
-					        rv.validation_authority AS valdationAuth,
+					        r.status AS rfiStatus,
+					        
+					        (
+							    COALESCE(r.is_reopened, FALSE)
+							    AND r.status NOT IN (
+							        'INSPECTION_DONE',
+							        'CANCELLED',
+							        'DELETED'
+							    )
+							) AS "isRfiReOpened",
 
 					        rv.comment AS comment,
 
@@ -645,7 +795,7 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 				        c.contract_id AS contractId,
 
-				        c.contract_name AS contractName
+				        c.contract_short_name AS contractName
 
 				    FROM rfi_data r
 
@@ -656,9 +806,9 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
 			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
 
-				      AND c.contract_name IS NOT NULL
+				      AND c.contract_short_name IS NOT NULL
 
-				      AND c.contract_name <> ''
+				      AND c.contract_short_name <> ''
 
 				      AND (:projectId IS NULL OR r.project_id = :projectId)
 
@@ -666,7 +816,7 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 				           OR r.rfi_category::text = :rfiCategory)
 
-				    ORDER BY c.contract_name
+				    ORDER BY c.contract_short_name
 
 				    """, nativeQuery = true)
 
@@ -684,7 +834,7 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 				        c.contract_id AS contractId,
 
-				        c.contract_name AS contractName
+				        c.contract_short_name AS contractName
 
 				    FROM rfi_data r
 
@@ -697,9 +847,9 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 				      AND r.contract_id IN (:contracts)
 
-				      AND c.contract_name IS NOT NULL
+				      AND c.contract_short_name IS NOT NULL
 
-				      AND c.contract_name <> ''
+				      AND c.contract_short_name <> ''
 
 				      AND (:projectId IS NULL OR r.project_id = :projectId)
 
@@ -707,7 +857,7 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 				           OR r.rfi_category::text = :rfiCategory)
 
-				    ORDER BY c.contract_name
+				    ORDER BY c.contract_short_name
 
 				    """, nativeQuery = true)
 
@@ -727,7 +877,7 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 				        c.contract_id AS contractId,
 
-				        c.contract_name AS contractName
+				        c.contract_short_name AS contractName
 
 				    FROM rfi_data r
 
@@ -758,9 +908,9 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 				      )
 
-				      AND c.contract_name IS NOT NULL
+				      AND c.contract_short_name IS NOT NULL
 
-				      AND c.contract_name <> ''
+				      AND c.contract_short_name <> ''
 
 				      AND (:projectId IS NULL OR r.project_id = :projectId)
 
@@ -768,7 +918,7 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 				           OR r.rfi_category::text = :rfiCategory)
 
-				    ORDER BY c.contract_name
+				    ORDER BY c.contract_short_name
 
 				    """, nativeQuery = true)
 
@@ -788,7 +938,7 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 				        c.contract_id AS contractId,
 
-				        c.contract_name AS contractName
+				        c.contract_short_name AS contractName
 
 				    FROM rfi_data r
 
@@ -819,9 +969,9 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 				      )
 
-				      AND c.contract_name IS NOT NULL
+				      AND c.contract_short_name IS NOT NULL
 
-				      AND c.contract_name <> ''
+				      AND c.contract_short_name <> ''
 
 				      AND (:projectId IS NULL OR r.project_id = :projectId)
 
@@ -829,7 +979,7 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 
 				           OR r.rfi_category::text = :rfiCategory)
 
-				    ORDER BY c.contract_name
+				    ORDER BY c.contract_short_name
 
 				    """, nativeQuery = true)
 
@@ -1028,6 +1178,214 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 				        @Param("contractId") String contractId);
 
 		
+				@Modifying
+				@Query(value = """
+				    UPDATE rfi_validation
+				    SET is_validation_completed = FALSE
+				    WHERE rfi_id_fk = :rfiId
+				      AND UPPER(TRIM(validation_type)) = 'DY_CE'
+				    """, nativeQuery = true)
+				int resetDyCeValidationByRfiId(@Param("rfiId") Long rfiId);
 
+				
+				// File upload queries
+				
+				@Modifying
+				@Query(value = """
+				    INSERT INTO rfi_validation_site_images
+				    (validation_id_fk, rfi_id_fk, image_file_name, original_file_name, uploaded_by)
+				    SELECT :validationId, :rfiId, :imageFileName, :originalFileName, :uploadedBy
+				    WHERE EXISTS (
+				        SELECT 1
+				        FROM rfi_validation v
+				        WHERE v.id = :validationId
+				          AND v.rfi_id_fk = :rfiId
+				    )
+				    """, nativeQuery = true)
+				int insertValidationSiteImage(
+				        @Param("validationId") Long validationId,
+				        @Param("rfiId") Long rfiId,
+				        @Param("imageFileName") String imageFileName,
+				        @Param("originalFileName") String originalFileName,
+				        @Param("uploadedBy") String uploadedBy
+				);
+
+
+				@Modifying
+				@Query(value = """
+				    INSERT INTO rfi_validation_file_uploads
+				    (validation_id_fk, rfi_id_fk, file_name, original_file_name, description, uploaded_by)
+				    SELECT :validationId, :rfiId, :fileName, :originalFileName, :description, :uploadedBy
+				    WHERE EXISTS (
+				        SELECT 1
+				        FROM rfi_validation v
+				        WHERE v.id = :validationId
+				          AND v.rfi_id_fk = :rfiId
+				    )
+				    """, nativeQuery = true)
+				int insertValidationFile(
+				        @Param("validationId") Long validationId,
+				        @Param("rfiId") Long rfiId,
+				        @Param("fileName") String fileName,
+				        @Param("originalFileName") String originalFileName,
+				        @Param("description") String description,
+				        @Param("uploadedBy") String uploadedBy
+				);
+				
+				
+				// Validation files delete queries 
+				
+				
+				
+				// Find site image filename
+				@Query(value = """
+				    SELECT image_file_name
+				    FROM rfi_validation_site_images
+				    WHERE id = :id
+				    """, nativeQuery = true)
+				String findValidationSiteImageName(@Param("id") Long id);
+
+
+				// Delete site image record
+				@Modifying
+				@Query(value = """
+				    DELETE FROM rfi_validation_site_images
+				    WHERE id = :id
+				    """, nativeQuery = true)
+				int deleteValidationSiteImage(@Param("id") Long id);
+
+
+				// Find validation file filename
+				@Query(value = """
+				    SELECT file_name
+				    FROM rfi_validation_file_uploads
+				    WHERE id = :id
+				    """, nativeQuery = true)
+				String findValidationFileName(@Param("id") Long id);
+
+
+				// Delete validation file record
+				@Modifying
+				@Query(value = """
+				    DELETE FROM rfi_validation_file_uploads
+				    WHERE id = :id
+				    """, nativeQuery = true)
+				int deleteValidationFile(@Param("id") Long id);
+				
+				
+				
+				
+				
+// Get view details queries
+				
+				
+				// ========================================================
+				// FETCH VALIDATION DETAILS
+				// ========================================================
+
+				// ========================================================
+				// FETCH VALIDATION DETAILS WITH RFI INFORMATION
+				// ========================================================
+
+				@Query(value = """
+					    SELECT
+					        v.id AS "validationId",
+					        r.id AS "rfiId",
+					        r.rfi_id AS "rfiNumber",
+					        r.rfi_category::text AS "rfiCategory",
+					        p.project_name AS "projectName",
+					        c.contract_short_name AS "contractName",
+					        (
+					            COALESCE(r.is_reopened, FALSE)
+					            AND COALESCE(r.status::text, '') NOT IN (
+					                'INSPECTION_DONE',
+					                'CANCELLED',
+					                'DELETED',
+					                'REJECTED'
+					            )
+					        ) AS "rfiReOpened",
+					        r.reopen_reason AS "reopenReason"
+					    FROM rfi_validation v
+					    INNER JOIN rfi_data r
+					        ON r.id = v.rfi_id_fk
+					    LEFT JOIN project p
+					        ON p.project_id = r.project_id
+					    LEFT JOIN contract c
+					        ON c.contract_id = r.contract_id
+					    WHERE v.id = :validationId
+					    """, nativeQuery = true)
+					Optional<ValidationDetailsProjection> findValidationDetails(
+					        @Param("validationId") Long validationId
+					);
+
+
+				// ========================================================
+				// FETCH VALIDATION SITE IMAGES
+				// ========================================================
+
+				@Query(value = """
+				    SELECT
+				        si.id AS "id",
+				        si.image_file_name AS "imageFileName",
+				        si.original_file_name AS "originalFileName",
+				        COALESCE(u.user_name, si.uploaded_by) AS "uploadedBy",
+				        si.uploaded_at AS "uploadedAt"
+				    FROM rfi_validation_site_images si
+				    LEFT JOIN "user" u
+				        ON u.user_id = si.uploaded_by
+				    WHERE si.validation_id_fk = :validationId
+				      AND si.rfi_id_fk = :rfiId
+				    ORDER BY si.id ASC
+				    """, nativeQuery = true)
+				List<ValidationSiteImageProjection> findValidationSiteImages(
+				        @Param("validationId") Long validationId,
+				        @Param("rfiId") Long rfiId
+				);
+				
+				
+				
+				// ========================================================
+				// FETCH VALIDATION FILES
+				// ========================================================
+
+				@Query(value = """
+				    SELECT
+				        fu.id AS "id",
+				        fu.file_name AS "fileName",
+				        fu.original_file_name AS "originalFileName",
+				        fu.description AS "description",
+				        COALESCE(u.user_name, fu.uploaded_by) AS "uploadedBy",
+				        fu.uploaded_at AS "uploadedAt"
+				    FROM rfi_validation_file_uploads fu
+				    LEFT JOIN "user" u
+				        ON u.user_id = fu.uploaded_by
+				    WHERE fu.validation_id_fk = :validationId
+				      AND fu.rfi_id_fk = :rfiId
+				    ORDER BY fu.id ASC
+				    """, nativeQuery = true)
+				List<ValidationFileProjection> findValidationFiles(
+				        @Param("validationId") Long validationId,
+				        @Param("rfiId") Long rfiId
+				);
+				
+				
+// To view files queries 
+				
+				@Query(value = """
+					    SELECT image_file_name
+					    FROM rfi_validation_site_images
+					    WHERE id = :id
+					    """, nativeQuery = true)
+					String findSiteImageNameById(@Param("id") Long id);
+
+
+					@Query(value = """
+					    SELECT file_name
+					    FROM rfi_validation_file_uploads
+					    WHERE id = :id
+					    """, nativeQuery = true)
+					String findValidationFileNameById(@Param("id") Long id);
+				
+				
 	
 }

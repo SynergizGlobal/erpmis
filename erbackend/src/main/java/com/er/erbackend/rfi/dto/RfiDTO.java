@@ -102,4 +102,5 @@ public interface RfiDTO {
     String getManpowerDeployment();
 
     String getMpDeploymentDetails();
+    String getAuthorityEngineer();
 }

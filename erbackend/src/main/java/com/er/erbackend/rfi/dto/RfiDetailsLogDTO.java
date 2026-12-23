@@ -85,6 +85,24 @@ public class RfiDetailsLogDTO {
 	private String inspectedByName;
     
 	private String verifiedByName;
+	
+	private String engineerAuthority;
+	
+	private String conInspComment;
+	
+	private String enggInspComment;
+	
+	private Boolean isRfiReOpened;
+	
+	private String clearActualsRejectedReason;
+	
+	private String clearActualsRejectedUserName;
+	
+	private String reopenedBy;
+	
+	private String reopenedReason;
+
+
 
 	private String attachmentData;
 
@@ -135,8 +153,14 @@ public class RfiDetailsLogDTO {
 
 			String dyHodUserName,
 
-			String conSupportFilePaths, String enggSupportFilePaths,  String rfiRaisedByName ,String inspectedByName,
-			String verifiedByName, String attachmentData) {
+			String conSupportFilePaths, String enggSupportFilePaths, String rfiRaisedByName, String inspectedByName,
+			String verifiedByName, String engineerAuthority,
+
+			String conInspComment,
+
+			String enggInspComment, Boolean isRfiReOpened,String clearActualsRejectedReason, String clearActualsRejectedUserName,String reopenedBy,
+			
+			String reopenedReason,String attachmentData) {
 
 		this.project = project;
 		this.contract = contract;
@@ -217,7 +241,20 @@ public class RfiDetailsLogDTO {
 
 		this.inspectedByName = inspectedByName;
 		this.verifiedByName = verifiedByName;
+		
+		this.engineerAuthority= engineerAuthority;
 
+		this.conInspComment = conInspComment;
+
+		this.enggInspComment = enggInspComment;
+		
+		this.isRfiReOpened = isRfiReOpened;
+		this.clearActualsRejectedReason = clearActualsRejectedReason;
+		this.clearActualsRejectedUserName =clearActualsRejectedUserName;
+		
+		this.reopenedBy =reopenedBy;
+		this.reopenedReason =reopenedReason;
+		
 		this.attachmentData = attachmentData;
 	}
 }

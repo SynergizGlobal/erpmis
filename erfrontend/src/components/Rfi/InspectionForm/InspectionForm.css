@@ -121,12 +121,23 @@ label{
   cursor: pointer;
   margin: 12px 0 8px;
 }
-.next-btn:disabled {
-  background-color: #ccc;
-
-}
 .next-btn {
-  background-color: #4caf50;
+    background-color: #4caf50;
+    color: white;
+    border: none;
+    padding: 10px 30px;
+    border-radius: 5px;
+    cursor: pointer;
+    display: block;
+    margin: 20px auto;
+    font-size: 16px;
+}
+
+.next-btn:disabled {
+    background-color: #d6d6d6;
+    color: #888888;
+    cursor: not-allowed;
+    opacity: 1;
 }
 
 .back-btn {
@@ -1574,4 +1585,9 @@ label span {
 .confirm-inspection > .d-flex {
     display: block !important;
     width: 100% !important;
+}
+
+.supporting-document-description-input.input-error {
+    border: 1px solid #dc2626 !important;
+    background-color: #fef2f2;
 }

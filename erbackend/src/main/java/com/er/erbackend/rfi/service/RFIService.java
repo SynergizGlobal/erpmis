@@ -6,7 +6,6 @@ import java.util.Optional;
 
 import com.er.erbackend.rfi.constants.RfiCategory;
 import com.er.erbackend.rfi.dto.AssignPersonDTO;
-import com.er.erbackend.rfi.dto.BillItemSelectorDTO;
 import com.er.erbackend.rfi.dto.BulkSubmissionResult;
 import com.er.erbackend.rfi.dto.ContractDropdownDTO;
 import com.er.erbackend.rfi.dto.ContractFilterDto;
@@ -24,6 +23,7 @@ import com.er.erbackend.rfi.dto.QualitySafetyFilterDto;
 import com.er.erbackend.rfi.dto.RFI_DTO;
 import com.er.erbackend.rfi.dto.RfiDescriptionDTO;
 import com.er.erbackend.rfi.dto.RfiFilterRequestDto;
+import com.er.erbackend.rfi.dto.RfiHomeAccessDto;
 import com.er.erbackend.rfi.dto.RfiInspectionDetailsDTO;
 import com.er.erbackend.rfi.dto.RfiListDTO;
 import com.er.erbackend.rfi.dto.RfiListRfiCategoryBased;
@@ -36,6 +36,12 @@ import com.er.erbackend.rfi.entity.RFI;
 public interface RFIService {
 	
 	public RfiMenuAccessDto getRfiMenuAccess(
+	        String userRole,
+	        String userType,
+	        String userId);
+	
+	
+	public RfiHomeAccessDto getRfiHomeAccess(
 	        String userRole,
 	        String userType,
 	        String userId);
@@ -235,6 +241,15 @@ public interface RFIService {
 
 	List<UserDTO> getQualityOrSafetyInspectionRepresentatives(String contractId);
 	
-	List<BillItemSelectorDTO> getBoqItems(String contractId);
+	String reopenRfi(
+	        Long rfiId,
+	        String senderUserId,
+	        String senderUserName,
+	        String reason
+	);
+	
+	boolean hasReopenAccess(String userId);
+	public Object getBoqItems(String contractId);
+
 
 }

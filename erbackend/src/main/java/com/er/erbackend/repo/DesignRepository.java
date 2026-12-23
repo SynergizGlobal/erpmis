@@ -58,7 +58,7 @@ public class DesignRepository implements IDesignRepo {
 		DataSource dataSource;
 		
 		@Value("${design.folder.path}")
-		private String designFolderPath;
+		private String designFolderPath;		
 		
 		@Autowired
 		JdbcTemplate jdbcTemplate ;
@@ -673,7 +673,8 @@ public class DesignRepository implements IDesignRepo {
 		        	        "correspondence, " +
 		        	        "remarks, " +
 		        	        "latest AS \"latest_disp\", " +
-		        	        "upload_file " +
+		        	        "upload_file, " +
+		        	        "upload_file2 " +
 		        	        "FROM design_status " +
 		        	        "WHERE design_id_fk=? " +
 		        	        "ORDER BY id ASC";
@@ -717,6 +718,30 @@ public class DesignRepository implements IDesignRepo {
 		    }
 		}
 		
+		// Saves the "Upload Document" file of each status row into <design.folder.path>/DESIGN_STATUS_DOCUMENTS/
+		private String[] saveStatusDocuments(MultipartFile[] files, String[] oldNames, String designId) {
+		    if (files == null) return oldNames;
+		    final String dir = designFolderPath + "/DESIGN_STATUS_DOCUMENTS/";
+		    ensureDirectoryExists(dir);
+		    String[] saved = new String[files.length];
+		    for (int i = 0; i < files.length; i++) {
+		        MultipartFile file = files[i];
+		        String oldName = (oldNames != null && oldNames.length > i && !StringUtils.isEmpty(oldNames[i])) ? oldNames[i] : null;
+		        if (file != null && !file.isEmpty()) {
+		            String newName = designId + "_" + file.getOriginalFilename();
+		            try {
+		                FileUploads.singleFileSaving(file, dir, newName);
+		                saved[i] = newName;
+		            } catch (Exception e) {
+		                e.printStackTrace();
+		                saved[i] = oldName;
+		            }
+		        } else {
+		            saved[i] = oldName;
+		        }
+		    }
+		    return saved;
+		}
 		
 		@Override
 		public String addDesign(Design obj) throws Exception {
@@ -793,6 +818,7 @@ public class DesignRepository implements IDesignRepo {
 		                }
 		                obj.setUpload_files(uploadFiles);
 		            }
+		            obj.setUpload_files2(saveStatusDocuments(obj.getStatusFiles2(), obj.getUpload_files2(), designId));
 		            insertDesignStatus(obj, designId);
 
 		            // ✅ Insert messages for executives, HOD, and Dy HOD
@@ -861,8 +887,9 @@ public class DesignRepository implements IDesignRepo {
 		            "remarks," +
 		            "submitted_date," +
 		            "latest," +
-		            "upload_file" +
-		            ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+		            "upload_file," +
+		            "upload_file2" +
+		            ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
 
 		    if (obj.getSub_drawing_nos() == null) {
 		        return;
@@ -871,6 +898,7 @@ public class DesignRepository implements IDesignRepo {
 		    for (int i = 0; i < obj.getSub_drawing_nos().length; i++) {
 
 		        String uploadFile = (obj.getUpload_files() != null && obj.getUpload_files().length > i) ? obj.getUpload_files()[i] : null;
+		        String uploadFile2 = (obj.getUpload_files2() != null && obj.getUpload_files2().length > i) ? obj.getUpload_files2()[i] : null;
 		        String correspondence = (obj.getCorrespondences() != null && obj.getCorrespondences().length > i) ? obj.getCorrespondences()[i] : null;
 
 		        java.sql.Date submittedDate = null;
@@ -907,7 +935,8 @@ public class DesignRepository implements IDesignRepo {
 		            remarksVal,
 		            submittedDate,
 		            latestVal,
-		            uploadFile
+		            uploadFile,
+		            uploadFile2
 		        );
 		    }
 		}
@@ -1265,14 +1294,14 @@ public class DesignRepository implements IDesignRepo {
 						    }
 						    obj.setUpload_files(uploadFiles);
 						}
-						
+						obj.setUpload_files2(saveStatusDocuments(obj.getStatusFiles2(), obj.getUpload_files2(), obj.getDesign_id()));
 						String qryDesignStatus =
 						          "INSERT INTO design_status " +
 						                    "(design_id_fk, drawing_no, stage_fk, " +
 						                    "submitted_by_authority, submitted_by_department, submitted_by_official, " +
 						                    "submitted_to_authority, submitted_to_department, submitted_to_official, " +
-						                    "submssion_purpose, correspondence, submitted_date, remarks, latest, upload_file) " +   
-						                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";  
+						                    "submssion_purpose, correspondence, submitted_date, remarks, latest, upload_file, upload_file2) " +
+						                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";  
 
 						for(int si = 0; si < obj.getStage_fks().length; si++) {
 							System.out.println("🔍 correspondences array: " + java.util.Arrays.toString(obj.getCorrespondences()));
@@ -1314,6 +1343,7 @@ public class DesignRepository implements IDesignRepo {
 						            ps.setString(k++, (obj.getStatus_remarks_arr() != null && obj.getStatus_remarks_arr().length > idx) ? obj.getStatus_remarks_arr()[idx] : null);
 						            ps.setString(k++, (obj.getLatest() != null && obj.getLatest().length > idx && obj.getLatest()[idx] != null && !obj.getLatest()[idx].trim().isEmpty()) ? obj.getLatest()[idx] : "No");
 						            ps.setString(k++, (obj.getUpload_files() != null && obj.getUpload_files().length > idx) ? obj.getUpload_files()[idx] : null);
+						            ps.setString(k++, (obj.getUpload_files2() != null && obj.getUpload_files2().length > idx) ? obj.getUpload_files2()[idx] : null);
 
 						            return ps;
 						        }

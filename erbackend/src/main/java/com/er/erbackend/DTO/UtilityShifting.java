@@ -37,6 +37,8 @@ public class UtilityShifting {
 	private String custodian,executed_by,impacted_element,affected_structures,target_date,contract_id_code,reporting_to_id_srfk,
 	latest_progress_date,latest_progress_update,chainage;
 	
+	private boolean full_access;
+	
 	public boolean checkNullOrEmpty() throws IllegalAccessException {
 		boolean flag = true;
 		try {

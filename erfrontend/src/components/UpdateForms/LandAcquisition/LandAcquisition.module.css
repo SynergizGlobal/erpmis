@@ -122,3 +122,9 @@
   outline: none;
   border-bottom-color: #a93226;
 }
+
+.projectTable th,
+.projectTable td {
+  text-align: center;
+  vertical-align: middle;
+}

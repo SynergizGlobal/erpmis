@@ -54,7 +54,7 @@ const fmtDate = (val) =>
     ? new Date(val).toLocaleDateString("en-GB").replace(/\//g, "-")
     : "—";
 
-// FIX: local date (toISOString() gives the UTC date, which is "yesterday" before 5:30 AM IST)
+// local date (toISOString() gives the UTC date, which is "yesterday" before 5:30 AM IST)
 const todayLocal = () => {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
@@ -62,7 +62,7 @@ const todayLocal = () => {
     .split("T")[0];
 };
 
-// FIX: export helpers — groups are { activity, sections: { [name]: { section, rows } } }
+// groups are { activity, sections: { [name]: { section, rows } } }
 const getAllRows = (group) =>
   Object.values(group.sections || {}).flatMap((s) => s.rows || []);
 
@@ -76,20 +76,33 @@ const latestTdc = (rows) =>
       const d = new Date(r.tdc);
       return !max || d > max ? d : max;
     }, null);
+	
+	const calcAskingRate = (balance, tdc) => {
+	  if (balance <= 0 || !tdc) return 0;
 
-const getTotals = (rows) => {
-  const scope = sumBy(rows, "scope");
-  const actualTD = sumBy(rows, "actual_till_date");
-  return {
-    scope,
-    actualTD,
-    balance: scope - actualTD,
-    askingRate: sumBy(rows, "asking_rate_per_day"),
-    actualDay: sumBy(rows, "actual_for_day"),
-    tdc: latestTdc(rows),
-    unit: rows[0]?.unit || "",
-  };
-};
+	  const utcDay = (d) =>
+	    Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+	  const days = Math.round((utcDay(tdc) - utcDay(new Date())) / 86400000);
+
+	  return days > 0 ? balance / days : balance;
+	};
+
+	const getTotals = (rows) => {
+	  const scope = sumBy(rows, "scope");
+	  const actualTD = sumBy(rows, "actual_till_date");
+	  const balance = scope - actualTD;
+	  const tdc = latestTdc(rows);
+
+	  return {
+	    scope,
+	    actualTD,
+	    balance,
+	    askingRate: calcAskingRate(balance, tdc),
+	    actualDay: sumBy(rows, "actual_for_day"),
+	    tdc,
+	    unit: rows[0]?.unit || "",
+	  };
+	};
 
 const Dash = () => <span style={{ color: T.gray400 }}>—</span>;
 
@@ -152,9 +165,10 @@ const NUMBER_KEYS = new Set([
   "actual_till_date",
   "asking_rate_per_day",
   "actual_for_day",
-  "cumulative_actual",
 ]);
 
+// "Actual Till Date" is now cumulative up to the end of the selected period,
+// so the separate "Cum. Actual" column (identical value) was removed.
 const INNER_COLS = [
   { key: "structure", label: "Structure", align: "left" },
   { key: "unit", label: "Unit", align: "center" },
@@ -163,7 +177,8 @@ const INNER_COLS = [
   { key: "actual_till_date", label: "Actual Till Date", align: "right" },
   { key: "asking_rate_per_day", label: "Asking Rate / Day", align: "right" },
   { key: "actual_for_day", label: "Actual For Day", periodLabel: "Actual In Period", align: "right" },
-  { key: "cumulative_actual", label: "Cum. Actual", align: "right" },
+  { key: "mp_deployment", label: "M&P", align: "left" },
+  { key: "manpower_deployment", label: "Manpower", align: "left" },
   { key: "tdc", label: "TDC", align: "center" },
 ];
 
@@ -248,46 +263,49 @@ export default function DailyProgressByProjectLevel() {
     );
   }, [location.pathname, saveRouteTitle]);
 
-  // ─── Fetch ────────────────────────────────────────────────────────────────
-  const fetchData = async (from, to, projectId) => {
-    try {
-      setLoading(true);
-      setData([]);
-
-      const response = await axios.get(
-        `${API_BASE_URL}/execution/daily-progress`,
-        {
-          params: {
-            fromDate: from,
-            toDate: to,
-            date: to, // kept for backward compatibility with the old API
-            projectId,
-          },
-        }
-      );
-
-      setData(response.data || []);
-    } catch (err) {
-      console.error("Error fetching data:", err);
-      setData([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // ─── Fetch (ignores stale responses when dates change quickly) ────────────
   useEffect(() => {
-    // FIX: one source of truth — URL first, sessionStorage as fallback
     const projectId =
       getProjectIdFromUrl() || sessionStorage.getItem("projectId");
 
     if (!fromDate || !toDate || fromDate > toDate) return;
 
-    if (projectId) {
-      fetchData(fromDate, toDate, projectId);
-    } else {
+    if (!projectId) {
       console.error("projectId not found in URL or sessionStorage");
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        setLoading(true);
+        setData([]);
+
+        const response = await axios.get(
+          `${API_BASE_URL}/execution/daily-progress`,
+          {
+            params: {
+              fromDate,
+              toDate,
+              date: toDate, // kept for backward compatibility with the old API
+              projectId,
+            },
+          }
+        );
+
+        if (!cancelled) setData(response.data || []);
+      } catch (err) {
+        console.error("Error fetching data:", err);
+        if (!cancelled) setData([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [fromDate, toDate, location.pathname]);
 
   // ─── Grouped Rows ─────────────────────────────────────────────────────────
@@ -354,7 +372,7 @@ export default function DailyProgressByProjectLevel() {
     wsData.push([]);
 
     groupedRows.forEach((group) => {
-      const allRows = getAllRows(group); // FIX: was group.rows (undefined)
+      const allRows = getAllRows(group);
       const t = getTotals(allRows);
 
       wsData.push([
@@ -378,8 +396,9 @@ export default function DailyProgressByProjectLevel() {
 
       wsData.push([
         "Section", "Structure", "Unit", "Scope", "Planned Till Date",
-        "Actual Till Date", "Asking Rate / Day", isSingleDay ? "Actual For Day" : "Actual In Period",
-        "Cum. Actual", "M&P", "Manpower", "TDC",
+        "Actual Till Date", "Asking Rate / Day",
+        isSingleDay ? "Actual For Day" : "Actual In Period",
+        "M&P", "Manpower", "TDC",
       ]);
 
       Object.values(group.sections || {}).forEach((sec) => {
@@ -393,7 +412,8 @@ export default function DailyProgressByProjectLevel() {
             fmt(row.actual_till_date),
             fmt(row.asking_rate_per_day),
             fmt(row.actual_for_day),
-            fmt(row.cumulative_actual),
+            row.mp_deployment || "",
+            row.manpower_deployment || "",
             fmtDate(row.tdc),
           ]);
         });
@@ -409,8 +429,29 @@ export default function DailyProgressByProjectLevel() {
   };
 
   // ─── Export PDF ───────────────────────────────────────────────────────────
+  // Only structures where work happened in the selected date/period
+  // (actual_for_day > 0) are exported; activities with no such structures are skipped.
+  const hasWorkDone = (row) => Number(row.actual_for_day || 0) > 0;
+
+  const buildWorkedGroups = () =>
+    groupedRows
+      .map((group) => {
+        const sections = {};
+        Object.values(group.sections || {}).forEach((sec) => {
+          const workedRows = (sec.rows || []).filter(hasWorkDone);
+          if (workedRows.length) {
+            sections[sec.section] = { section: sec.section, rows: workedRows };
+          }
+        });
+        return { activity: group.activity, sections };
+      })
+      .filter((group) => Object.keys(group.sections).length > 0);
+
   const exportPDF = () => {
-    if (!groupedRows.length) return alert("No data to export");
+    const workedGroups = buildWorkedGroups();
+    if (!workedGroups.length) {
+      return alert("No work was done in the selected period, nothing to export");
+    }
 
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
@@ -430,9 +471,9 @@ export default function DailyProgressByProjectLevel() {
 
     const headStyles = { fillColor: [15, 90, 166], textColor: 255, fontSize: 7 };
 
-    groupedRows.forEach((group) => {
-      const allRows = getAllRows(group); // FIX: was group.rows (undefined)
-      const t = getTotals(allRows);
+    workedGroups.forEach((group) => {
+      const allRows = getAllRows(group);
+      const t = getTotals(getAllRows(groupedRows.find((g) => g.activity === group.activity)));
 
       autoTable(doc, {
         startY,
@@ -445,7 +486,7 @@ export default function DailyProgressByProjectLevel() {
         ]],
         body: [[
           group.activity,
-          Object.keys(group.sections || {}).join(", "),
+          Object.keys(group.sections).join(", "),
           t.unit,
           allRows.length,
           fmt(t.scope),
@@ -466,10 +507,10 @@ export default function DailyProgressByProjectLevel() {
         headStyles,
         head: [[
           "Section", "Structure", "Unit", "Scope", "Planned", "Actual",
-          "Rate", isSingleDay ? "Day" : "Period", "Cum", "M&P", "Manpower", "TDC",
+          "Rate", isSingleDay ? "Day" : "Period", "M&P", "Manpower", "TDC",
         ]],
-        body: Object.values(group.sections || {}).flatMap((sec) =>
-          (sec.rows || []).map((row) => [
+        body: Object.values(group.sections).flatMap((sec) =>
+          sec.rows.map((row) => [
             sec.section,
             row.structure || "",
             row.unit || "",
@@ -478,7 +519,8 @@ export default function DailyProgressByProjectLevel() {
             fmt(row.actual_till_date),
             fmt(row.asking_rate_per_day),
             fmt(row.actual_for_day),
-            fmt(row.cumulative_actual),
+            row.mp_deployment || "",
+            row.manpower_deployment || "",
             fmtDate(row.tdc),
           ])
         ),
@@ -546,7 +588,7 @@ export default function DailyProgressByProjectLevel() {
         >
           <div>
             <h2 style={{ fontSize: 20, fontWeight: 700, color: T.gray800, margin: 0 }}>
-              Daily Progress Report
+              Progress Report
             </h2>
             <div style={{ marginTop: 4, fontSize: 13, color: T.gray600 }}>
               {isSingleDay ? "Report date" : "Report period"}:&nbsp;
@@ -779,7 +821,7 @@ export default function DailyProgressByProjectLevel() {
                                           border: "1px solid #D4E6FB",
                                           borderRadius: "18px",
                                           background: "#FFF",
-                                          overflow: "hidden",
+                                          overflow: "auto",
                                           boxShadow: "0 10px 25px rgba(15,90,166,.10)",
                                         }}
                                       >
@@ -787,7 +829,9 @@ export default function DailyProgressByProjectLevel() {
                                           <thead>
                                             <tr>
                                               {INNER_COLS.map((col) => (
-                                                <th key={col.key} style={innerTh(col.align)}>{!isSingleDay && col.periodLabel ? col.periodLabel : col.label}</th>
+                                                <th key={col.key} style={innerTh(col.align)}>
+                                                  {!isSingleDay && col.periodLabel ? col.periodLabel : col.label}
+                                                </th>
                                               ))}
                                             </tr>
                                           </thead>

@@ -383,6 +383,7 @@ export default function EngineerTestReviewModal({ obligationId, onClose, onRevie
             ["Test Name", detail.testName],
             ["Test Method / Standard", detail.testMethodStandard || "—"],
             ["Acceptance Criteria", detail.acceptanceCriteria || "—"],
+            ["Obligation Basis / Coverage", detail.obligationBasisCoverage || "—"],
           ].map(([label, value]) => (
             <div className={styles.testDetailItem} key={label}>
               <span>{label}</span>
