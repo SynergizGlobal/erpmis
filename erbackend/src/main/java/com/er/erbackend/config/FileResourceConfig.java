@@ -65,4 +65,3 @@ public class FileResourceConfig implements WebMvcConfigurer {
     }
 
 }
-

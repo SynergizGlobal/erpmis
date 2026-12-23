@@ -28,3 +28,13 @@
 .small-date-input {
     width: 100px !important; /* or 80px for even smaller */
 }
+
+.status-table-wrapper {
+  overflow-x: auto !important;
+}
+
+.status-table {
+  width: 2300px !important;
+  min-width: 2300px !important;
+  max-width: none !important;
+}

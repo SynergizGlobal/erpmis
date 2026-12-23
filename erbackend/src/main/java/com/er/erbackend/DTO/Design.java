@@ -73,8 +73,7 @@ public class Design {
 	    
 	    private MultipartFile[] statusFiles2;
 	    private String[] upload_files2;
-	    private String upload_file2;
-	    
+	    private String upload_file2;	    
 	
 	public boolean checkNullOrEmpty() throws IllegalAccessException {
 		boolean flag = true;

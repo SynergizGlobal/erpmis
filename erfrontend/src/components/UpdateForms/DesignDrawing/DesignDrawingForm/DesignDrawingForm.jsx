@@ -1549,8 +1549,8 @@ export default function DesignDrawingForm() {
 						    </label>
 						</div>
 
-							<div className="table-responsive dataTable">
-								<table className="table table-bordered align-middle">
+						<div className={`table-responsive dataTable ${styles["status-table-wrapper"]}`}>
+							<table className={`table table-bordered align-middle ${styles["status-table"]}`}>
 									<thead className="table-light">
 										<tr>
 											<th rowSpan={2} style={{ width: "150px" }}>Bridge No <span className="red">*</span></th>
