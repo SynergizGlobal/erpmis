@@ -1,6 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
+    <script>
+  (function () {
+    function fromMappls(message, stack) {
+      return /is not defined/.test(message || '') && String(stack || '').indexOf('apis.mappls.com') !== -1;
+    }
+    window.addEventListener('error', function (e) {
+      if (fromMappls(e.message, (e.filename || '') + ' ' + (e.error && e.error.stack || ''))) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      if (fromMappls(e.reason && e.reason.message, e.reason && e.reason.stack)) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    }, true);
+  })();
+</script>
     <meta charset="utf-8" />
     <link rel="icon" type="image/png" href="%PUBLIC_URL%/er-logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

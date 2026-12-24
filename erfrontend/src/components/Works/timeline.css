@@ -1,0 +1,151 @@
+/* Timeline Schedule - content area only (no host header / sidebar).
+   Class prefix tl- keeps it separate from the other pages (er-, eo-). */
+
+.tl-page {
+  --tl-navy: #0f2d5e;
+  --tl-red: #c8102e;
+  --tl-blue: #2f55b4;
+  --tl-green: #3aa655;
+  --tl-line: #dbe2ee;
+  --tl-name: 300px; /* width of the name column */
+  --tl-row: 64px;   /* height of one lane */
+  box-sizing: border-box;
+  max-width: 1840px;
+  margin: 0 auto;
+  padding: 16px 20px 28px;
+  display: grid;
+  gap: 14px;
+  color: var(--tl-navy);
+  font-family: Inter, Arial, sans-serif;
+}
+
+.tl-note { font-size: 12px; color: #62718a; }
+.tl-note--pad { padding: 16px; text-align: center; margin: 0; }
+.tl-error { color: #d7303b; padding: 40px 0; }
+.tl-error--inline { padding: 0; font-size: 12px; margin: 0; }
+
+/* ---------- Title ---------- */
+/* banner: centred white title on a navy bar, Back pill at the right edge */
+.tl-head {
+  position: relative; display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 8px 16px;
+  background: linear-gradient(90deg, #3b4aa3, #2a2f7d); border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .25);
+}
+.tl-head h1 { margin: 0; padding: 0 96px; text-align: center; color: #fff; font-size: clamp(15px, 1.5vw, 19px); font-weight: 700; text-wrap: balance; }
+.tl-head .tl-up { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+.tl-up {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 16px;
+  background: #fff; color: var(--tl-navy); border: 0; border-radius: 999px;
+  font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.tl-up:hover { background: #e8ecf8; }
+.tl-up:focus-visible, .tl-step:focus-visible, .tl-hit:focus-visible, .tl-name:focus-visible { outline: 2px solid #3b46a8; outline-offset: 2px; }
+
+/* ---------- Level chips ---------- */
+.tl-steps { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl-step {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
+  border-radius: 999px; font-size: 13px; font-weight: 600; cursor: default;
+  border: 1px solid #cbd5e1; background: #fff; color: #64748b;
+}
+.tl-step__n {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  font-size: 12px; font-weight: 700; background: #e2e8f0; color: #475569;
+}
+.tl-step__v { font-weight: 500; opacity: .85; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-step.is-done { background: var(--tl-navy); border-color: var(--tl-navy); color: #fff; cursor: pointer; }
+.tl-step.is-done:hover { background: #163b78; }
+.tl-step.is-cur { background: var(--tl-red); border-color: var(--tl-red); color: #fff; }
+.tl-step.is-done .tl-step__n, .tl-step.is-cur .tl-step__n { background: rgba(255, 255, 255, .22); color: #fff; }
+
+/* ---------- Summary cards ---------- */
+.tl-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tl-stat { background: #fff; border: 1px solid var(--tl-line); border-radius: 10px; padding: 10px 16px; display: grid; gap: 3px; }
+.tl-stat span { font-size: 11.5px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: .04em; }
+.tl-stat b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ---------- Timeline card ---------- */
+.tl-card { background: #fff; border: 1px solid var(--tl-line); border-radius: 12px; box-shadow: 0 1px 3px rgba(15, 23, 42, .08); padding: 14px 16px 14px; }
+.tl-scroll { overflow-x: auto; padding-bottom: 6px; }
+.tl-grid { min-width: 760px; }
+
+.tl-axis { display: grid; grid-template-columns: var(--tl-name) minmax(0, 1fr); gap: 12px; }
+.tl-axis__bar { position: relative; height: 30px; border-radius: 8px; overflow: hidden; background: #f1f5f9; }
+.tl-axis__tick {
+  position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 6px;
+  font-size: 11px; font-weight: 600; color: #475569; white-space: nowrap; border-left: 1px solid var(--tl-line);
+}
+
+.tl-lanes { position: relative; margin-top: 8px; }
+/* bands and the current date line sit behind the lanes, over the track area only */
+.tl-under { position: absolute; top: 0; bottom: 0; left: calc(var(--tl-name) + 12px); right: 0; pointer-events: none; }
+.tl-under i { position: absolute; top: 0; bottom: 0; }
+.tl-under i.is-shaded { background: rgba(241, 245, 249, .7); }
+.tl-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--tl-red); z-index: 3; }
+.tl-today em {
+  position: absolute; top: -2px; left: 50%; transform: translateX(-50%); padding: 2px 8px;
+  background: var(--tl-red); color: #fff; font: 700 10.5px Inter, Arial, sans-serif; font-style: normal;
+  border-radius: 999px; white-space: nowrap;
+}
+
+.tl-lane {
+  position: relative; display: grid; grid-template-columns: var(--tl-name) minmax(0, 1fr); gap: 12px;
+  height: var(--tl-row); margin-bottom: 6px; border-radius: 10px;
+  transition: background .15s, box-shadow .15s;
+}
+.tl-lane.is-hover { background: #eef2ff; box-shadow: inset 0 0 0 1px #c7d2fe; z-index: 4; }
+.tl-lane.is-sel { background: #fff7e0; box-shadow: inset 0 0 0 2px #f59e0b; }
+
+.tl-name {
+  box-sizing: border-box; padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  border-radius: 10px; min-width: 0; transition: opacity .15s;
+}
+.tl-name span { font-size: 13px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tl-name small { font-size: 11.5px; color: #64748b; }
+
+.tl-track { position: relative; min-width: 0; }
+.tl-hit { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer; }
+
+.tl-bar {
+  position: absolute; top: 50%; height: 32px; border-radius: 16px; overflow: hidden; background: var(--tl-blue);
+  transition: transform .15s, opacity .15s, box-shadow .15s;
+  animation: tl-grow 1s ease-out;
+}
+.tl-lane.is-hover .tl-bar { box-shadow: 0 3px 8px rgba(15, 45, 94, .35); }
+.tl-bar__done { position: absolute; left: 0; top: 0; bottom: 0; background: var(--tl-green); }
+.tl-bar__pct {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+.tl-none { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: #64748b; font-style: italic; }
+@keyframes tl-grow { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* hover details */
+.tl-tip {
+  position: fixed; z-index: 1000; pointer-events: none; white-space: nowrap;
+  background: var(--tl-navy); color: #fff; border-radius: 8px; padding: 11px 14px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, .35);
+}
+.tl-tip strong { display: block; max-width: 260px; white-space: normal; font-size: 12px; line-height: 1.3; margin-bottom: 6px; }
+.tl-tip dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 3px 14px; font-size: 12.5px; }
+.tl-tip dt { opacity: .7; }
+.tl-tip dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tl-tip p { margin: 8px 0 0; padding-top: 7px; border-top: 1px solid rgba(255, 255, 255, .25); font-size: 11.5px; font-weight: 600; color: #fbbf24; }
+
+/* ---------- Legend ---------- */
+.tl-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 22px; margin-top: 10px; font-size: 12px; font-weight: 600; }
+.tl-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.tl-legend i { display: inline-block; }
+.tl-legend__done, .tl-legend__rem { width: 22px; height: 12px; border-radius: 6px; }
+.tl-legend__done { background: var(--tl-green); }
+.tl-legend__rem { background: var(--tl-blue); }
+.tl-legend__today { width: 2px; height: 16px; background: var(--tl-red); }
+
+@media (max-width: 900px) {
+  .tl-page { --tl-name: 200px; padding: 12px 12px 24px; }
+  .tl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-bar { animation: none; }
+}

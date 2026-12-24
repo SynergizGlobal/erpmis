@@ -40,6 +40,8 @@ public class Issue {
 	// Attachment rows as JSON, in issueFiles order: [{"issue_file_type":"..","issue_file_id":"..","file_name":".."}].
 	// Separate String[] fields are split by Spring at commas when only one value is sent.
 	private String files_json;
+	// Issue history of one issue as JSON text (Pending Issues details): [{"createdDate":"..","status":"..","comment":"..","updatedBy":".."}].
+	private String history_json;
 	private String[] structure_ids,structure_types;
 	private List<Issue> issueStructureTypesList,issueStructuresList,issueComponentsList;
 

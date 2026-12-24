@@ -68,4 +68,10 @@ public interface IIssueService {
 	boolean readIssueMessage(String message_id) throws Exception;
 
 
+	List<Issue> getIssuesOverviewList(Issue obj) throws Exception;
+
+	List<Issue> getPendingIssuesList(Issue obj) throws Exception;
+
+	Issue getPendingIssueDetails(Issue obj) throws Exception;
+
 }

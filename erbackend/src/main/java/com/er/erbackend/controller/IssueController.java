@@ -838,4 +838,41 @@ public class IssueController {
         return style;
 	}
 	
+	@PostMapping(value = "/ajax/getIssuesOverview")
+	public Map<String, List<Issue>> getIssuesOverview(@RequestBody Issue obj) {
+		Map<String, List<Issue>> model = new LinkedHashMap<>();
+		try {
+			List<Issue> issues = issueService.getIssuesOverviewList(obj);
+			model.put("issues", issues);
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("getIssuesOverview : " + e.getMessage());
+		}
+		return model;
+	}
+
+	@PostMapping(value = "/ajax/getPendingIssues")
+	public List<Issue> getPendingIssues(@RequestBody Issue obj) {
+		List<Issue> issues = null;
+		try {
+			issues = issueService.getPendingIssuesList(obj);
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("getPendingIssues : " + e.getMessage());
+		}
+		return issues;
+	}
+
+	@PostMapping(value = "/ajax/getPendingIssueDetails")
+	public Issue getPendingIssueDetails(@RequestBody Issue obj) {
+		Issue issue = null;
+		try {
+			issue = issueService.getPendingIssueDetails(obj);
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("getPendingIssueDetails : " + e.getMessage());
+		}
+		return issue;
+	}
+
 }

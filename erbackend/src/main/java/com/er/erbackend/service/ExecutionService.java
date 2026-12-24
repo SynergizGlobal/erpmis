@@ -7,6 +7,9 @@ import org.springframework.stereotype.Service;
 
 import com.er.erbackend.DTO.ExecutionProgress;
 import com.er.erbackend.DTO.StripChart;
+import com.er.erbackend.DTO.ExtractionDtos.AlignmentView;
+import com.er.erbackend.DTO.ExtractionDtos.KpiCard;
+import com.er.erbackend.DTO.ExtractionDtos.ScurveView;
 import com.er.erbackend.repo.IExecutionRepository;
 
 @Service
@@ -45,4 +48,20 @@ public class ExecutionService implements IExecutionService {
 		return executionRepository.getSitePhotosDisplay(projectId);
 	}
 
+    /* ---------- Execution Overview page ---------- */
+
+    @Override
+    public List<KpiCard> getExecutionKpi(String projectId) {
+        return executionRepository.getExecutionKpi(projectId);
+    }
+
+    @Override
+    public ScurveView getExecutionScurve(String projectId) {
+        return executionRepository.getExecutionScurve(projectId);
+    }
+
+    @Override
+    public AlignmentView getExecutionAlignment(String projectId) {
+        return executionRepository.getExecutionAlignment(projectId);
+    }
 }

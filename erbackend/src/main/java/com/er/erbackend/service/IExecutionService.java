@@ -2,6 +2,9 @@ package com.er.erbackend.service;
 
 import java.util.List;
 
+import com.er.erbackend.DTO.ExtractionDtos.AlignmentView;
+import com.er.erbackend.DTO.ExtractionDtos.KpiCard;
+import com.er.erbackend.DTO.ExtractionDtos.ScurveView;
 import com.er.erbackend.DTO.ExecutionProgress;
 import com.er.erbackend.DTO.StripChart;
 
@@ -18,4 +21,12 @@ public interface IExecutionService {
 	String getContractorName(String contractId);
 
 	List<StripChart> getSitePhotosDisplay(String projectId);
+
+	/* ---------- Execution Overview page ---------- */
+
+	List<KpiCard> getExecutionKpi(String projectId);
+
+	ScurveView getExecutionScurve(String projectId);
+
+	AlignmentView getExecutionAlignment(String projectId);
 }

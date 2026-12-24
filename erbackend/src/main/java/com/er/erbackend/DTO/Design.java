@@ -55,6 +55,9 @@ public class Design {
    private String correspondence;              
    private String[] correspondences;   	
 	
+	private Integer total;
+	private String current_status, overall_status;
+	
 	private List<Design> designRevisions;
 	private List<Design> designStatusList;
 	private List<MultipartFile> designFiles;

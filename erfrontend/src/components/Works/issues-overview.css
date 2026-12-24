@@ -1,0 +1,83 @@
+/* Issues Overview - content area only (no host header / sidebar).
+   Class prefix ui- keeps it separate from the other pages (us-, ud-, er-, eo-). Same colours and look as utility-shifting.css. */
+
+.ui-page {
+  box-sizing: border-box; max-width: 1840px; margin: 0 auto; padding: 16px 20px 28px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px;
+  color: #0f2d5e; font-family: Inter, Arial, sans-serif;
+}
+.ui-page button { font-family: inherit; }
+.ui-note { font-size: 12px; color: #62718a; }
+.ui-error { color: #d7303b; padding: 40px 0; margin: 0; }
+
+/* ---------- Title banner ---------- */
+.ui-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 16px;
+  padding: 14px 20px; border-radius: 12px; color: #fff;
+  background: linear-gradient(90deg, #3b4fa3, #2c2b7c); box-shadow: 0 2px 8px rgba(44, 43, 124, .3);
+}
+.ui-head h1 { margin: 0; text-align: center; font-size: clamp(16px, 1.8vw, 21px); line-height: 1.3; font-weight: 700; text-wrap: balance; }
+.ui-up {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  background: #fff; color: #0f2d5e; border: 0; border-radius: 999px; font-size: 13px; font-weight: 700;
+  cursor: pointer; box-shadow: 0 1px 3px rgba(15, 23, 42, .25); white-space: nowrap;
+}
+.ui-up:hover { background: #eef2ff; }
+.ui-up:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ---------- KPI cards ---------- */
+.ui-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.ui-kpi {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 16px; background: #fff;
+  border: 1px solid #d6e0ef; border-top: 4px solid var(--k); border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 6px 18px rgba(15, 45, 94, .08);
+}
+.ui-kpi__l { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #52627d; }
+.ui-kpi__l i { width: 9px; height: 9px; border-radius: 50%; background: var(--k); flex: none; }
+.ui-kpi b { font-size: clamp(24px, 2.2vw, 32px); line-height: 1.05; font-weight: 700; color: var(--k); font-variant-numeric: tabular-nums; }
+
+/* ---------- Cards ---------- */
+.ui-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: stretch; }
+.ui-card { min-width: 0; overflow: hidden; background: #fff; border: 1px solid #d6e0ef; border-radius: 14px; box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 10px 28px rgba(15, 45, 94, .10); }
+.ui-card--status { flex: 1 1 440px; display: flex; flex-direction: column; }
+.ui-card--cats { flex: 1.3 1 520px; }
+.ui-hd { display: flex; align-items: center; padding: 12px 20px; color: #fff; background: linear-gradient(90deg, #0c2754, #16408c); }
+.ui-hd__t { font-size: 15.5px; font-weight: 700; letter-spacing: .01em; }
+
+/* ---------- Issue Status (donut: Recharts PieChart) ---------- */
+.ui-status { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px 40px; padding: 20px 22px; }
+.ui-ring { position: relative; width: 200px; height: 200px; }
+.ui-ring__t { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; pointer-events: none; }
+.ui-ring__t b { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ui-ring__t span { margin-top: 4px; font-size: 12px; font-weight: 600; color: #52627d; }
+.ui-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; min-width: 190px; }
+.ui-legend li { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; }
+.ui-legend i { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+.ui-legend span { flex: 1; }
+.ui-legend b { font-variant-numeric: tabular-nums; }
+
+/* ---------- Category table ---------- */
+.ui-tablebox { margin: 14px 16px; border: 1px solid #e3eaf6; border-radius: 8px; overflow: hidden; }
+.ui-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ui-table th {
+  padding: 12px 16px; text-align: left; background: #e3ecf9; color: #0f2d5e; font-size: 11px; font-weight: 700;
+  letter-spacing: .07em; text-transform: uppercase; border-bottom: 1px solid #cfdcf0;
+}
+.ui-table td { padding: 14px 16px; border-bottom: 1px solid #edf1f8; }
+.ui-table tbody tr:hover td { background: #f4f8ff; }
+.ui-r { text-align: right !important; }
+.ui-b { font-weight: 700; }
+.ui-total td { background: #f7f9fd; border-bottom: 0; }
+.ui-num { display: inline-block; min-width: 28px; padding: 3px 10px; border-radius: 999px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ui-num.is-pend { background: #fff1d6; color: #8a5200; }
+.ui-num.is-done { background: #e2f4e8; color: #1f8a45; }
+
+/* ---------- Pending issues with organizations (Recharts BarChart) ---------- */
+.ui-bars { height: 300px; padding: 8px 8px 6px; }
+.ui-bars .recharts-surface { display: block; }
+.ui-bars .recharts-text { font-family: Inter, Arial, sans-serif; }
+
+@media (max-width: 760px) {
+  .ui-head { grid-template-columns: 1fr; justify-items: center; }
+  .ui-page { padding: 12px 12px 24px; }
+}

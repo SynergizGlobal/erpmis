@@ -3292,4 +3292,146 @@ public class IssueRepository implements IIssueRepo {
 		}
 		return flag;
 	}
+
+	/**
+	 * Issues Overview page: one row per issue of the project (rejected issues left out),
+	 * with the fields the page counts by status, category and organization.
+	 */
+	@Override
+	public List<Issue> getIssuesOverviewList(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getIssuesOverviewList()");
+		List<Issue> objsList = null;
+		try {
+			if (StringUtils.isEmpty(obj) || StringUtils.isEmpty(obj.getProject_id_fk())) {
+				return new java.util.ArrayList<Issue>();
+			}
+			String qry = "SELECT DISTINCT ON (issue_id) issue_id, category_fk, status_fk, other_organization "
+					+ "FROM dbo.vw_issue_details "
+					+ "WHERE contract_id_fk IN (SELECT contract_id FROM dbo.contract WHERE project_id_fk = ?) "
+					+ "AND LOWER(COALESCE(status_fk, '')) <> 'rejected' " + "ORDER BY issue_id";
+			Object[] pValues = new Object[] { obj.getProject_id_fk() };
+			objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Issue>(Issue.class));
+		} catch (Exception e) {
+			throw new Exception(e);
+		}
+		return objsList;
+	}
+
+	/**
+	 * Pending Issues page: open issues of the project (closed, resolved and rejected left out).
+	 * An issue with several structures comes back as several rows; the page merges them into one row.
+	 */
+	@Override
+	public List<Issue> getPendingIssuesList(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getPendingIssuesList()");
+		List<Issue> objsList = null;
+		try {
+			if (StringUtils.isEmpty(obj) || StringUtils.isEmpty(obj.getProject_id_fk())) {
+				return new java.util.ArrayList<Issue>();
+			}
+			String qry = """
+					SELECT p.issue_id,
+					       p.category_fk,
+					       p.title,
+					       p.description,
+					       p.created_date,
+					       p.location,
+					       p.status_fk,
+					       COALESCE(ls.structure_type_fk, b.structure_type) AS structure_type,
+					       COALESCE(ls.structure, NULLIF(b.structure, ''), n.structure) AS structure
+					  FROM (
+					        SELECT DISTINCT ON (issue_id)
+					               issue_id,
+					               category_fk,
+					               title,
+					               description,
+					               to_char(CAST(created_date AS timestamp), 'DD-MM-YY') AS created_date,
+					               location,
+					               status_fk
+					          FROM dbo.vw_issue_details
+					         WHERE contract_id_fk IN (SELECT contract_id FROM dbo.contract WHERE project_id_fk = ?)
+					           AND LOWER(COALESCE(status_fk, '')) NOT IN ('closed', 'resolved', 'rejected')
+					         ORDER BY issue_id
+					       ) p
+					  JOIN dbo.issue b ON b.issue_id = p.issue_id
+					  LEFT JOIN dbo.issue_structure ist ON ist.issue_id_fk = p.issue_id
+					  LEFT JOIN dbo.structure ls ON CAST(ls.structure_id AS text) = CAST(ist.structure_id_fk AS text)
+					  LEFT JOIN LATERAL (
+					        SELECT s.structure
+					          FROM dbo.structure s
+					         WHERE ist.issue_id_fk IS NULL
+					           AND s.contract_id_fk = b.contract_id_fk
+					           AND s.structure_type_fk = b.structure_type
+					           AND s.from_chainage IS NOT NULL
+					           AND b.impacted_chainage_from IS NOT NULL
+					         ORDER BY GREATEST(s.from_chainage - COALESCE(b.impacted_chainage_to, b.impacted_chainage_from),
+					                           b.impacted_chainage_from - COALESCE(s.to_chainage, s.from_chainage),
+					                           0),
+					                  LEAST(COALESCE(s.to_chainage, s.from_chainage), COALESCE(b.impacted_chainage_to, b.impacted_chainage_from))
+					                      - GREATEST(s.from_chainage, b.impacted_chainage_from) DESC,
+					                  s.from_chainage
+					         LIMIT 1
+					       ) n ON TRUE
+					 ORDER BY p.category_fk, p.title, p.description, 9
+					""";
+			Object[] pValues = new Object[] { obj.getProject_id_fk() };
+			objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Issue>(Issue.class));
+		} catch (Exception e) {
+			throw new Exception(e);
+		}
+		return objsList;
+	}
+
+	/** Pending Issues page: details of one issue of the project (null when it is not found). */
+	@Override
+	public Issue getPendingIssueDetails(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getPendingIssueDetails()");
+		try {
+			if (StringUtils.isEmpty(obj) || StringUtils.isEmpty(obj.getProject_id_fk())
+					|| StringUtils.isEmpty(obj.getIssue_id())) {
+				return null;
+			}
+			String qry = """
+					SELECT i.title,
+					       COALESCE(NULLIF(c.contract_short_name, ''), c.contract_name) AS contract_short_name,
+					       (SELECT h.designation FROM dbo.vw_hod h
+					         WHERE h.hod_user_id_fk = c.hod_user_id_fk LIMIT 1) AS hod_designation,
+					       (SELECT d.designation FROM dbo.vw_dyhod d
+					         WHERE d.dy_hod_user_id_fk = c.dy_hod_user_id_fk LIMIT 1) AS dyhod_designation,
+					       i.category_fk,
+					       i.priority_fk,
+					       i.reported_by,
+					       i.other_organization,
+					       i.responsible_person,
+					       i.location,
+					       to_char(CAST(i."date" AS date), 'DD-MM-YYYY') AS "date",
+					       b.corrective_measure,
+					       COALESCE((SELECT u.user_name FROM dbo."user" u WHERE u.user_id = b.escalated_to LIMIT 1),
+					                b.escalated_to) AS escalated_to,
+					       to_char(b.escalation_date, 'DD-MM-YYYY') AS escalation_date,
+					       (SELECT STRING_AGG(f.file_name, ',' ORDER BY f.id) FROM dbo.issue_files f
+					         WHERE CAST(f.issue_id_fk AS text) = CAST(i.issue_id AS text)) AS attachments,
+					       (SELECT CAST(json_agg(json_build_object(
+					                   'createdDate', to_char(h.created_date, 'DD-MM-YYYY'),
+					                   'status',      h.issue_status_fk,
+					                   'comment',     h.comment,
+					                   'updatedBy',   COALESCE(u.user_name, h.created_by)
+					               ) ORDER BY h.created_date, h.id) AS text)
+					          FROM dbo.issue_history h
+					          LEFT JOIN dbo."user" u ON u.user_id = h.created_by
+					         WHERE CAST(h.issue_id_fk AS text) = CAST(i.issue_id AS text)) AS history_json
+					  FROM dbo.vw_issue_details i
+					  JOIN dbo.contract c ON c.contract_id = i.contract_id_fk
+					  JOIN dbo.issue b ON b.issue_id = i.issue_id
+					 WHERE c.project_id_fk = ?
+					   AND CAST(i.issue_id AS text) = ?
+					 LIMIT 1
+					""";
+			Object[] pValues = new Object[] { obj.getProject_id_fk().trim(), obj.getIssue_id().trim() };
+			List<Issue> found = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Issue>(Issue.class));
+			return found.isEmpty() ? null : found.get(0);
+		} catch (Exception e) {
+			throw new Exception(e);
+		}
+	}
 }

@@ -195,4 +195,19 @@ public class IssueService implements IIssueService {
 		return issueRepo.readIssueMessage(message_id);
 	}
 
+	@Override
+	public List<Issue> getIssuesOverviewList(Issue obj) throws Exception {
+		return issueRepo.getIssuesOverviewList(obj);
+	}
+
+	@Override
+	public List<Issue> getPendingIssuesList(Issue obj) throws Exception {
+		return issueRepo.getPendingIssuesList(obj);
+	}
+
+	@Override
+	public Issue getPendingIssueDetails(Issue obj) throws Exception {
+		return issueRepo.getPendingIssueDetails(obj);
+	}
+
 }

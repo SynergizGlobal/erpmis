@@ -307,4 +307,14 @@ public class DesignService implements IDesignService {
 	public String getSubmitterEmail(String designId) throws Exception {
 		 return designDao.getSubmitterEmail(designId);
 	}	
+
+	@Override
+	public List<Design> getDesignOverviewStructurewise(Design obj) throws Exception {
+		return designDao.getDesignOverviewStructurewise(obj);
+	}
+
+	@Override
+	public List<Design> getDesignOverviewDetails(Design obj) throws Exception {
+		return designDao.getDesignOverviewDetails(obj);
+	}
 }

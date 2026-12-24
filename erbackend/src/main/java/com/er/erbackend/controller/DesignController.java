@@ -3306,4 +3306,21 @@ public class DesignController {
 	    }
 	}
 
+
+	@PostMapping(value = "/ajax/getDesignOverview")
+	public Map<String, List<Design>> getDesignOverview(@RequestBody Design obj) {
+		Map<String, List<Design>> model = new LinkedHashMap<>();
+		try {
+			List<Design> structurewise = designService.getDesignOverviewStructurewise(obj);
+			model.put("structurewise", structurewise);
+
+			List<Design> details = designService.getDesignOverviewDetails(obj);
+			model.put("details", details);
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("getDesignOverview : " + e.getMessage());
+		}
+		return model;
+	}
+
 }

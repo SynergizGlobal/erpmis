@@ -127,4 +127,8 @@ public interface IDesignService {
 	Map<String, Integer> uploadDesignsFromExcel(MultipartFile file, String userId) throws Exception;
 
 	public String getSubmitterEmail(String designId) throws Exception;
+
+	List<Design> getDesignOverviewStructurewise(Design obj) throws Exception;
+
+	List<Design> getDesignOverviewDetails(Design obj) throws Exception;
 }

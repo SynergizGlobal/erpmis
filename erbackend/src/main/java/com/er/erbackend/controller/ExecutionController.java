@@ -7,6 +7,9 @@ import com.er.erbackend.DTO.Project;
 import com.er.erbackend.service.IDashboardService;
 import com.er.erbackend.service.IExecutionService;
 import com.er.erbackend.DTO.StripChart;
+import com.er.erbackend.DTO.ExtractionDtos.AlignmentView;
+import com.er.erbackend.DTO.ExtractionDtos.KpiCard;
+import com.er.erbackend.DTO.ExtractionDtos.ScurveView;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -153,6 +156,41 @@ public class ExecutionController {
         }
     }
     
+    /* ---------- Execution Overview page: KPI cards, Construction Progress chart, Locationwise Progress map ---------- */
+
+    @GetMapping("/kpi")
+    public ResponseEntity<?> getExecutionKpi(@RequestParam String projectId) {
+        try {
+            List<KpiCard> cards = executionService.getExecutionKpi(projectId);
+            return ResponseEntity.ok(cards);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.internalServerError().body(Map.of("error", String.valueOf(e.getMessage())));
+        }
+    }
+
+    @GetMapping("/scurve")
+    public ResponseEntity<?> getExecutionScurve(@RequestParam String projectId) {
+        try {
+            ScurveView scurve = executionService.getExecutionScurve(projectId);
+            return ResponseEntity.ok(scurve);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.internalServerError().body(Map.of("error", String.valueOf(e.getMessage())));
+        }
+    }
+
+    @GetMapping("/alignment")
+    public ResponseEntity<?> getExecutionAlignment(@RequestParam String projectId) {
+        try {
+            AlignmentView alignment = executionService.getExecutionAlignment(projectId);
+            return ResponseEntity.ok(alignment);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.internalServerError().body(Map.of("error", String.valueOf(e.getMessage())));
+        }
+    }
+
     @GetMapping("/link")
     public ResponseEntity<List<DashboardMenuDTO>> getDashboardLink(
             @RequestParam(value = "level_type", required = false) String levelType,

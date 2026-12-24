@@ -125,4 +125,8 @@ public List<Design> structureList() throws Exception;
 	
 	Map<String, Integer> uploadDesignsFromExcel(MultipartFile file, String userId) throws Exception;
 
+	List<Design> getDesignOverviewStructurewise(Design obj) throws Exception;
+
+	List<Design> getDesignOverviewDetails(Design obj) throws Exception;
+
 }

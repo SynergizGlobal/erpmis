@@ -3964,4 +3964,55 @@ public class DesignRepository implements IDesignRepo {
 		    );
 		}
 		
+
+		// ---------------- Design overview page ----------------
+		private static final String DESIGN_OVERVIEW_OTHER = "Other MIsc. Works";
+
+		@Override
+		public List<Design> getDesignOverviewStructurewise(Design obj) throws Exception {
+			List<Design> objsList = null;
+			try {
+				if (StringUtils.isEmpty(obj) || StringUtils.isEmpty(obj.getProject_id_fk())) {
+					return new ArrayList<Design>();
+				}
+				String qry = "SELECT d.structure_type_fk, d.drawing_type_fk, "
+						+ "COALESCE(s.overall_status, 'Under Review') AS overall_status, COUNT(*) AS total "
+						+ "FROM dbo.design_view_new d "
+						+ "LEFT JOIN (SELECT DISTINCT design_id, overall_status FROM dbo.vw_design_stage_status WHERE project_id = ?) s "
+						+ "ON s.design_id = d.design_id "
+						+ "WHERE d.project_id = ? AND LOWER(COALESCE(d.structure_type_fk, '')) <> LOWER(?) "
+						+ "GROUP BY d.structure_type_fk, d.drawing_type_fk, COALESCE(s.overall_status, 'Under Review') "
+						+ "ORDER BY d.structure_type_fk, d.drawing_type_fk, 3";
+
+				Object[] pValues = new Object[] { obj.getProject_id_fk(), obj.getProject_id_fk(), DESIGN_OVERVIEW_OTHER };
+				objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Design>(Design.class));
+			} catch (Exception e) {
+				throw new Exception(e);
+			}
+			return objsList;
+		}
+
+		@Override
+		public List<Design> getDesignOverviewDetails(Design obj) throws Exception {
+			List<Design> objsList = null;
+			try {
+				if (StringUtils.isEmpty(obj) || StringUtils.isEmpty(obj.getProject_id_fk())) {
+					return new ArrayList<Design>();
+				}
+				String qry = "SELECT cd.contract_short_name, w.structure_type AS structure_type_fk, w.structure AS structure_name, "
+						+ "w.component, w.drawing_name AS drawing_title, "
+						+ "COALESCE(NULLIF(TRIM(w.current_status), ''), 'Not updated') AS current_status, "
+						+ "CASE WHEN w.overall_status = 'Approved' THEN 'Approved' ELSE 'Under Review' END AS overall_status "
+						+ "FROM (SELECT DISTINCT design_id, contract_id, structure_type, structure, component, drawing_name, current_status, overall_status "
+						+ "FROM dbo.vw_design_stage_status WHERE project_id = ? AND LOWER(COALESCE(structure_type, '')) <> LOWER(?)) w "
+						+ "LEFT JOIN dbo.contract_details cd ON cd.contract_id = w.contract_id "
+						+ "ORDER BY w.structure_type, w.structure, w.drawing_name";
+
+				Object[] pValues = new Object[] { obj.getProject_id_fk(), DESIGN_OVERVIEW_OTHER };
+				objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Design>(Design.class));
+			} catch (Exception e) {
+				throw new Exception(e);
+			}
+			return objsList;
+		}
 }
