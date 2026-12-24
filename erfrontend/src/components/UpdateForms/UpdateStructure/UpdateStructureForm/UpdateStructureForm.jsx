@@ -272,7 +272,7 @@ export default function UpdateStructureForm() {
           responsiblePeopleList: data.responsiblePeopleList || [],
           workStatusList: data.workStatusList || [],
           executionStatusList:
-            data.executionStatusList || [
+             [
               "Not Started",
               "In Progress",
               "On Hold",
