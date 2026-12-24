@@ -898,15 +898,11 @@ export default function UpdateStructureForm() {
       addField("remarks", data.remarks);
       addField("latitude", data.latitude);
       addField("longitude", data.longitude);
-      addField("target_date", formatDateForBackend(data.target_date));
+      addField("target_date", "");
       addField(
-        "construction_start_date",
-        formatDateForBackend(data.construction_start_date)
-      );
+        "construction_start_date", "");
       addField(
-        "revised_completion",
-        formatDateForBackend(data.revised_completion)
-      );
+        "revised_completion", "");
       if (structureId) addField("structure_id", structureId);
 
       addArrayField("contracts_id_fk", contracts_id_fk_arr);
