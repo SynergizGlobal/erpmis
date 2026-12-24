@@ -2,7 +2,7 @@ import React from 'react';
 
 /**
  * Shared status pill used across the register grid, obligations list and
- * NCR page. Colors mirror the "Status Key" legend on the ER PMIS screen.
+ * NCR page. Colors mirror the "Status Key" legend on the SWR PMIS screen.
  */
 const STATUS_COLORS = {
   // Contractor status

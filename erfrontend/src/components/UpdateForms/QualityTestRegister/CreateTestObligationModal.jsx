@@ -1,12 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Trash2, X } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import styles from './QualityTestRegister.module.css';
 import {
   getTestMastersByMaterial,
   getTestMastersByGroup,
   createManualTestObligation,
 } from '../../../api/qualityTestApi';
+import QualityTestFormModal from './QualityTestFormModal';
 import api from '../../../api/axiosInstance';
 import { API_BASE_URL } from '../../../config';
 import {
@@ -40,6 +41,10 @@ const REASON_OPTIONS = [
   'Re-test Required',
   'Other',
 ];
+
+// Scopes that have an equivalent Applicable Level in Quality Test Master,
+// used to pre-fill the "Add Test" popup.
+const ADD_TEST_LEVEL = { MATERIAL: 'Material', WORK_ACTIVITY: 'Activity', STRUCTURE: 'Structure' };
 
 const STEP_LABELS = ['Test Scope & Location', 'Test Details', 'Remarks & Attachments', 'Review & Submit'];
 
@@ -91,6 +96,7 @@ export default function CreateTestObligationModal({ createdBy, onClose, onCreate
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [showAddTest, setShowAddTest] = useState(false);
 
   // ---- Dropdown data ----
   const [projectOptions, setProjectOptions] = useState([]);
@@ -128,11 +134,12 @@ export default function CreateTestObligationModal({ createdBy, onClose, onCreate
 
   useEffect(() => {
     const handleEscape = (event) => {
-      if (event.key === 'Escape') onClose();
+      // The Add Test popup handles its own Escape.
+      if (event.key === 'Escape' && !showAddTest) onClose();
     };
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
-  }, [onClose]);
+  }, [onClose, showAddTest]);
 
   const handleBackdropClick = (event) => {
     if (event.target === event.currentTarget) onClose();
@@ -179,18 +186,48 @@ export default function CreateTestObligationModal({ createdBy, onClose, onCreate
   // Master lookup; other scopes fall back to Quality Test Master's
   // materialGroup field, reused here as a general grouping key since no
   // dedicated Work Activity / Structure master exists yet.
-  useEffect(() => {
-    setQualityTestMasterId('');
-    if (testScope === 'MATERIAL') {
-      if (!materialCode) {
-        setTestMasters([]);
-        return;
+  const loadTestMasters = useCallback(async () => {
+    try {
+      let list = [];
+      if (testScope === 'MATERIAL') {
+        if (materialCode) list = (await getTestMastersByMaterial(materialCode)) ?? [];
+      } else {
+        list = (await getTestMastersByGroup(testScope)) ?? [];
       }
-      getTestMastersByMaterial(materialCode).then(setTestMasters);
-    } else {
-      getTestMastersByGroup(testScope).then(setTestMasters);
+      setTestMasters(list);
+      return list;
+    } catch (err) {
+      console.error('Error loading tests:', err);
+      return [];
     }
   }, [testScope, materialCode]);
+
+  useEffect(() => {
+    setQualityTestMasterId('');
+    loadTestMasters();
+  }, [loadTestMasters]);
+
+  // Pre-fill for the "Add Test" popup, from the scope chosen in Step 1.
+  const addTestInitialValues = {
+    applicableLevel: ADD_TEST_LEVEL[testScope] || 'Material',
+    materialCode: testScope === 'MATERIAL' ? materialCode : '',
+    // Same key the Test dropdown looks up for non-Material scopes, so the new
+    // test shows up in it straight after saving.
+    materialGroup: testScope === 'MATERIAL' ? '' : testScope,
+  };
+
+  const handleTestAdded = async (saved, payload) => {
+    setShowAddTest(false);
+    const list = await loadTestMasters();
+    const created = list.find(
+      (m) =>
+        (saved?.id != null && String(m.id) === String(saved.id)) ||
+        (payload?.testCode && m.testCode === payload.testCode)
+    );
+    if (created) setQualityTestMasterId(String(created.id));
+  };
+
+  const canAddTest = testScope in ADD_TEST_LEVEL && (testScope !== 'MATERIAL' || Boolean(materialCode));
 
   const handleProjectChange = (e) => {
     setProjectId(e.target.value);
@@ -342,7 +379,9 @@ export default function CreateTestObligationModal({ createdBy, onClose, onCreate
   const selectedSectionName = sectionOptions.find((s) => (s.section_id ?? s.id) === sectionId)?.section_name;
   const selectedContractName = contractOptions.find((c) => c.id === contractId)?.name;
 
-  return createPortal(
+  return (
+    <>
+    {createPortal(
     <div className={styles.modalOverlay} onMouseDown={handleBackdropClick}>
       <section
         className={`${styles.modalContent} ${styles.editModalContent}`}
@@ -378,7 +417,7 @@ export default function CreateTestObligationModal({ createdBy, onClose, onCreate
                   </label>
                   <select value={projectId} onChange={handleProjectChange}>
                     <option value="">Select Project</option>
-                    {projectOptions.map((p) => (
+                    {projectOptions.filter(el => el.projectIdFk && el.projectName).map((p) => (
                       <option key={p.projectIdFk ?? p.id} value={p.projectIdFk ?? p.id}>
                         {p.projectName ?? p.name}
                       </option>
@@ -491,8 +530,22 @@ export default function CreateTestObligationModal({ createdBy, onClose, onCreate
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div className={styles.formGroup}>
-                  <label>
-                    Test Name <span className={styles.requiredMark}>*</span>
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span>
+                      Test Name <span className={styles.requiredMark}>*</span>
+                    </span>
+                    {testScope in ADD_TEST_LEVEL && (
+                      <button
+                        type="button"
+                        className="btn btn-white"
+                        style={{ padding: '2px 8px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                        onClick={() => setShowAddTest(true)}
+                        disabled={!canAddTest}
+                        title={canAddTest ? 'Add a new test to the Quality Test Master' : 'Select a material in Step 1 first'}
+                      >
+                        <Plus size={12} aria-hidden="true" /> Add Test
+                      </button>
+                    )}
                   </label>
                   <select value={qualityTestMasterId} onChange={(e) => setQualityTestMasterId(e.target.value)}>
                     <option value="">Select Test</option>
@@ -681,5 +734,15 @@ export default function CreateTestObligationModal({ createdBy, onClose, onCreate
       </section>
     </div>,
     document.body
+    )}
+    {showAddTest && (
+      <QualityTestFormModal
+        initialValues={addTestInitialValues}
+        materials={materials}
+        onClose={() => setShowAddTest(false)}
+        onSaved={handleTestAdded}
+      />
+    )}
+    </>
   );
 }

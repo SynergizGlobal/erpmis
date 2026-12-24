@@ -170,7 +170,7 @@ export default function QualityTestSummaryReport() {
       doc.setTextColor(0);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(22);
-      doc.text("Godda-Mahagama Eastern Railway", centerX, 19, { align: "center" });
+      doc.text("Eastern Railway", centerX, 19, { align: "center" });
       doc.setFont("helvetica", "normal");
       doc.setFontSize(11);
       doc.text("(Ministry of Railways, Government of India)", centerX, 26, { align: "center" });

@@ -47,7 +47,7 @@ export default function TestGenerationEngineSimulatorPage() {
           <label>Project</label>
           <select value={projectId} onChange={(e) => { setProjectId(e.target.value); setSectionId(''); setContractId(''); }}>
             <option value="">Select Project</option>
-            {projectOptions.map((p) => (
+            {projectOptions.filter(el => el.projectName && el.projectIdFk).map((p) => (
               <option key={p.projectIdFk ?? p.id} value={p.projectIdFk ?? p.id}>
                 {p.projectName ?? p.name}
               </option>

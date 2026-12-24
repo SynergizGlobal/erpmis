@@ -15,6 +15,7 @@ import EngineerTestReviewModal from "./EngineerTestReviewModal";
 import { searchTestObligations } from "../../../api/qualityTestApi";
 import api from "../../../api/axiosInstance";
 import { API_BASE_URL } from "../../../config";
+import AssignUsersModal from "./AssignUsersModal";
 
 const TEST_STATUS_OPTIONS = [
   { value: "ALL", label: "All" },
@@ -25,10 +26,7 @@ const TEST_STATUS_OPTIONS = [
   { value: "NCR_RAISED", label: "NCR Raised" },
 ];
 
-// Handles a date coming back as [yyyy, m, d] (Jackson LocalDate serialized
-// as an array — JavaTimeModule not registered on the backend) OR as a
-// proper "yyyy-MM-dd" string once that's fixed. Same pattern already used
-// for delivery_date in MaterialReceipts.jsx.
+
 function formatDate(value) {
   if (!value) return "—";
   if (Array.isArray(value)) {
@@ -38,9 +36,7 @@ function formatDate(value) {
   return value;
 }
 
-/* =========================================================
-   COMPONENT
-========================================================= */
+
 
 export default function QualityTestRegister() {
   const location = useLocation();
@@ -54,9 +50,7 @@ export default function QualityTestRegister() {
     (localStorage.getItem("userRoleNameFk") || "").trim().toLowerCase()
   );
 
-  /* =======================================================
-       DATA
-    ======================================================= */
+
 
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -71,20 +65,16 @@ export default function QualityTestRegister() {
   const [traceabilityObligationId, setTraceabilityObligationId] = useState(null);
   const [viewObligationId, setViewObligationId] = useState(null);
   const [openActionRow, setOpenActionRow] = useState(null);
+  const [assignTarget, setAssignTarget] = useState(null); // { id, type }
 
-  /* =======================================================
-       FILTER OPTIONS (dropdown data — same real endpoints
-       already used by Material Receipts)
-    ======================================================= */
+
 
   const [projectOptions, setProjectOptions] = useState([]);
   const [sectionOptions, setSectionOptions] = useState([]);
   const [contractOptions, setContractOptions] = useState([]);
   const [materialOptions, setMaterialOptions] = useState([]);
 
-  /* =======================================================
-       FILTERS
-    ======================================================= */
+
 
   const [projectFilter, setProjectFilter] = useState("");
   const [sectionFilter, setSectionFilter] = useState("");
@@ -93,9 +83,7 @@ export default function QualityTestRegister() {
   const [testStatusFilter, setTestStatusFilter] = useState("ALL");
   const [dateFilter, setDateFilter] = useState("");
 
-  /* =======================================================
-       SEARCH (debounced)
-    ======================================================= */
+
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -108,10 +96,7 @@ export default function QualityTestRegister() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  /* =======================================================
-       PAGINATION (server-driven — page is 0-indexed for the
-       /api/quality/test-obligations endpoint)
-    ======================================================= */
+
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -120,11 +105,7 @@ export default function QualityTestRegister() {
     "/materialreceiptsform"
   );
 
-  /* =======================================================
-       FETCH DROPDOWN OPTIONS — projects & materials once;
-       sections & contracts re-fetch when project changes.
-       Reuses the same real endpoints Material Receipts uses.
-    ======================================================= */
+
 
   useEffect(() => {
     api
@@ -172,9 +153,7 @@ export default function QualityTestRegister() {
       .catch((err) => console.error("Error loading contracts:", err));
   }, [projectFilter]);
 
-  /* =======================================================
-       FETCH REGISTER ROWS
-    ======================================================= */
+
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
@@ -223,9 +202,7 @@ export default function QualityTestRegister() {
     }
   }, [isMaterialReceiptForm, fetchRows]);
 
-  /* =======================================================
-       FILTER CHANGE
-    ======================================================= */
+
 
   const handleFilterChange = (setter) => (e) => {
     setter(e.target.value);
@@ -251,9 +228,7 @@ export default function QualityTestRegister() {
     setCurrentPage(1);
   };
 
-  /* =======================================================
-       EDIT / CREATE
-    ======================================================= */
+
 
   const handleEdit = (obligationId) => {
     setActiveObligationId(obligationId);
@@ -291,7 +266,7 @@ export default function QualityTestRegister() {
               <label>Project</label>
               <select value={projectFilter} onChange={handleProjectChange}>
                 <option value="">Select Project</option>
-                {projectOptions.map((proj) => (
+                {projectOptions.filter(el => el.projectName && el.projectIdFk).map((proj) => (
                   <option key={proj.projectIdFk ?? proj.id} value={proj.projectIdFk ?? proj.id}>
                     {proj.projectName ?? proj.name}
                   </option>
@@ -467,19 +442,21 @@ export default function QualityTestRegister() {
                   <th>Required By Date</th>
                   <th>Contract Status</th>
                   <th>Engineer Status</th>
+				  <th>Assigned Contractors</th>
+				  <th>Assigned Engineers</th>				  
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan="14" className={styles.noRecords}>
+                    <td colSpan="16" className={styles.noRecords}>
                       Loading...
                     </td>
                   </tr>
                 ) : loadError ? (
                   <tr>
-                    <td colSpan="14" className={styles.noRecords}>
+                    <td colSpan="16" className={styles.noRecords}>
                       {loadError}
                     </td>
                   </tr>
@@ -533,6 +510,8 @@ export default function QualityTestRegister() {
                           {row.engineerStatus?.replace(/_/g, " ") || "—"}
                         </span>
                       </td>
+					  <td>{(row.assignedContractors || []).join(", ") || "—"}</td>
+					  <td>{(row.assignedEngineers || []).join(", ") || "—"}</td>					  
                       <td className="action-cell" style={{ position: "relative", textAlign: "center" }}>
                         <button
                           type="button"
@@ -561,7 +540,7 @@ export default function QualityTestRegister() {
                             boxShadow: "0 6px 16px rgba(16,24,40,0.12)", minWidth: 160,
                             display: "flex", flexDirection: "column", overflow: "hidden",
                           }}>
-                            {isContractor && row.contractorStatus !== "SUBMITTED" && (
+                            {isContractor && row.contractorStatus !== "SUBMITTED" && row.canEdit !== false && (
                               <button
                                 type="button"
                                 style={{ background: "none", border: "none", textAlign: "left", padding: "10px 14px", cursor: "pointer" }}
@@ -573,7 +552,7 @@ export default function QualityTestRegister() {
                                 View / Update
                               </button>
                             )}
-                            {!isContractor && row.contractorStatus === "SUBMITTED" && (
+                            {!isContractor && row.contractorStatus === "SUBMITTED" && row.canEdit !== false && (
                               <button
                                 type="button"
                                 style={{ background: "none", border: "none", textAlign: "left", padding: "10px 14px", cursor: "pointer" }}
@@ -585,6 +564,24 @@ export default function QualityTestRegister() {
                                 Review
                               </button>
                             )}
+							{row.canAssignContractor && (
+							  <button
+							    type="button"
+							    style={{ background: "none", border: "none", textAlign: "left", padding: "10px 14px", cursor: "pointer" }}
+							    onClick={() => { setOpenActionRow(null); setAssignTarget({ id: row.id, type: "CONTRACTOR" }); }}
+							  >
+							    Assign Contractor
+							  </button>
+							)}
+							{row.canAssignEngineer && (
+							  <button
+							    type="button"
+							    style={{ background: "none", border: "none", textAlign: "left", padding: "10px 14px", cursor: "pointer" }}
+							    onClick={() => { setOpenActionRow(null); setAssignTarget({ id: row.id, type: "ENGINEER" }); }}
+							  >
+							    Assign Engineer
+							  </button>
+							)}							
                             <button
                               type="button"
                               style={{ background: "none", border: "none", textAlign: "left", padding: "10px 14px", cursor: "pointer", borderTop: "1px solid #edf0f6" }}
@@ -613,7 +610,7 @@ export default function QualityTestRegister() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="14" className={styles.noRecords}>
+                    <td colSpan="16" className={styles.noRecords}>
                       No records found
                     </td>
                   </tr>
@@ -695,6 +692,14 @@ export default function QualityTestRegister() {
                 >
                   ›
                 </button>
+				{assignTarget && (
+				  <AssignUsersModal
+				    obligationId={assignTarget.id}
+				    type={assignTarget.type}
+				    onClose={() => setAssignTarget(null)}
+				    onSaved={() => { setAssignTarget(null); fetchRows(); }}
+				  />
+				)}				
               </>
             </div>
           </div>
@@ -779,7 +784,6 @@ export default function QualityTestRegister() {
 }
 
 
-/** Cube Compressive Strength records (1/7/28 day) get the stage-entry modal; every other test keeps the normal one. */
 function ContractorEntryRouter({ obligationId, onClose, onSubmitted }) {
   const [hasStages, setHasStages] = useState(null);
   useEffect(() => {

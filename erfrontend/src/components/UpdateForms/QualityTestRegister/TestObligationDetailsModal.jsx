@@ -17,13 +17,6 @@ function formatDisplayDate(value) {
   return value;
 }
 
-/**
- * Pure read-only view of a Test Obligation — the "View / Details" (eye icon)
- * action on the register grid, distinct from the editable Contractor/
- * Engineer modals. Shows the same Test Details / Contractor Submitted
- * Details / Submitted Attachments sections those modals have, with no
- * form controls or submit actions.
- */
 export default function TestObligationDetailsModal({ obligationId, onClose, onEdit }) {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -100,6 +93,20 @@ export default function TestObligationDetailsModal({ obligationId, onClose, onEd
                 ))}
               </div>
             </section>
+			<section className={styles.editSection}>
+			  <h3>Assigned Users</h3>
+			  <div className={styles.testDetailsGrid}>
+			    {[
+			      ['Assigned Contractors', (detail.assignedContractors || []).join(', ') || '—'],
+			      ['Assigned Engineers', (detail.assignedEngineers || []).join(', ') || '—'],
+			    ].map(([label, value]) => (
+			      <div className={styles.testDetailItem} key={label}>
+			        <span>{label}</span>
+			        <strong>{value}</strong>
+			      </div>
+			    ))}
+			  </div>
+			</section>			
 
             {detail.rfiId && (
               <section className={styles.editSection}>
@@ -250,7 +257,7 @@ export default function TestObligationDetailsModal({ obligationId, onClose, onEd
           </button>
           {!loading && !loadError && detail
             && (detail.engineerStatus === "PENDING" || detail.engineerStatus === "RETURNED")
-            && onEdit && (
+            && onEdit && detail.canEdit !== false && (
             <button type="button" className="btn btn-primary" onClick={() => onEdit(obligationId)}>
               Edit
             </button>

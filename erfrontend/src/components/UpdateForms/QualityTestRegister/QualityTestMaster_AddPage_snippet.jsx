@@ -1,4 +1,4 @@
-// ---- In the Quality Test Master page (/erpmis/updateforms/quality-test-master) ----
+// ---- In the Quality Test Master page (/swrpmis/updateforms/quality-test-master) ----
 // Names below (setShowAddModal, fetchTests, form setters) are placeholders:
 // use whatever your page already calls them.
 import { useEffect } from 'react';

@@ -103,7 +103,7 @@ export default function QualityObligationsPage() {
                   }}
                 >
                   <option value="">Select Project</option>
-                  {projectOptions.map((p) => (
+                  {projectOptions.filter(el => el.projectIdFk && el.projectName).map((p) => (
                     <option key={p.projectIdFk ?? p.id} value={p.projectIdFk ?? p.id}>
                       {p.projectName ?? p.name}
                     </option>

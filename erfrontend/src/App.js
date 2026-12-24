@@ -252,7 +252,8 @@ import DroneUploadPage from "./components/DroneMonitoring/DroneUploadPage";
 import DroneSurveyPage from "./components/DroneMonitoring/DroneSurveyPage";
 
 import ProgressTablePage from "./components/Works/ProgressTablePage";
-
+import AddNewContractDocMain from "./components/UpdateForms/UploadBOQ/AddNewContractDoc/AddNewContractDocMain";
+import UploadBOQ from "./components/UpdateForms/UploadBOQ/UploadBOQ";
 
 
 
@@ -471,6 +472,10 @@ function App() {
 								<Route index element={<NcrObservations />} />
 								<Route path=":id" element={<NcrObservationDetails />} />
 							</Route>
+							<Route path="upload-boq">
+								<Route index element={<UploadBOQ />} />
+								<Route path="add" element={<AddNewContractDocMain />} />
+							</Route>							
 							<Route
 								path="epc-bill-bank"
 								element={<EpcBillBank />}

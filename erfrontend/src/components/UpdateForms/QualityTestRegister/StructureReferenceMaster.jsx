@@ -122,7 +122,7 @@ export default function StructureReferenceMaster() {
                   </label>
                   <select value={projectId} onChange={(e) => { setProjectId(e.target.value); setContractId(''); }}>
                     <option value="">Select Project</option>
-                    {projectOptions.map((p) => (
+                    {projectOptions.filter(el => el.projectIdFk && el.projectName).map((p) => (
                       <option key={p.projectIdFk ?? p.id} value={p.projectIdFk ?? p.id}>
                         {p.projectName ?? p.name}
                       </option>

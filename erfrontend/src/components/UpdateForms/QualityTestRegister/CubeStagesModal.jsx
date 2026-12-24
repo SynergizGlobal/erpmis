@@ -101,7 +101,8 @@ export default function CubeStagesModal({ obligationId, onClose, onSubmitted }) 
 
   const stages = detail?.stages || [];
   const doneCount = stages.filter((s) => s.status === "SUBMITTED").length;
-  const locked = detail && ["APPROVED", "NCR_RAISED"].includes(detail.engineerStatus);
+  const locked =
+    detail && (["APPROVED", "NCR_RAISED"].includes(detail.engineerStatus) || detail.canEdit === false);
 
   return (
     <div className={styles.modalOverlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -130,7 +131,7 @@ export default function CubeStagesModal({ obligationId, onClose, onSubmitted }) 
                     ["Activity", detail.rfiActivity || "—"],
                     ["Engineer", detail.rfiEngineer || "—"],
                     ["Contractor", detail.rfiContractor || "—"],
-                    ["Structure Type / Structure / Component / Element / Chainage / Layer", detail.rfiLocationDetails || "—"],
+                    ["Structure Type / Structure / Component / Element / Chainage From / Chainage To / Layer / RFI Description", detail.rfiLocationDetails || "—"],
                     ["RFI Description", detail.rfiDescription || "—"],
                   ].map(([label, value]) => (
                     <div className={styles.testDetailItem} key={label}>
@@ -150,6 +151,7 @@ export default function CubeStagesModal({ obligationId, onClose, onSubmitted }) 
                   ["Test Name", detail.testName],
                   ["Test Method / Standard", detail.testMethodStandard || "—"],
                   ["Acceptance Criteria", detail.acceptanceCriteria || "—"],
+                  ["Obligation Basis / Coverage", detail.obligationBasisCoverage || "—"],
                 ].map(([label, value]) => (
                   <div className={styles.testDetailItem} key={label}>
                     <span>{label}</span>

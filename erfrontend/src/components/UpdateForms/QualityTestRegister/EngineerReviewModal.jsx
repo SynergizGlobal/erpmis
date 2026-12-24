@@ -4,7 +4,7 @@ import { getTestObligationDetail, reviewTestResult } from '../../../api/qualityT
 const SEVERITY_OPTIONS = ['CRITICAL', 'MAJOR', 'MODERATE', 'MINOR'];
 
 /**
- * "Engineer Review & Approval – Test Result" modal, matching the ER PMIS
+ * "Engineer Review & Approval – Test Result" modal, matching the SWR PMIS
  * screen: Test Details, Contractor Submitted Details, Submitted Attachments,
  * and the Engineer Review decision block (Approve / Return for Correction /
  * Raise NCR or Observation). Per spec: review comments are mandatory for
