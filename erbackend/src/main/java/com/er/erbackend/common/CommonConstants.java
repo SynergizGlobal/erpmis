@@ -1,5 +1,6 @@
 package com.er.erbackend.common;
 
+import java.util.List;
 
 public class CommonConstants {
 
@@ -12,6 +13,11 @@ public class CommonConstants {
 //	public final static String BASE_URL_SYNTRACK = "https://{0}/trusted/{1}/";  //{0} is the placeholder for IP Address And {1} is the placeholder for tableau trusted token
 //	public final static String BASE_URL_MRVC = "http://{0}:8000/trusted/{1}/";  //{0} is the placeholder for IP Address And {1} is the placeholder for tableau trusted token
 //
+
+    public final static String  ISSUE_STATUS_TO_BE_VERIFIED = "To Be Verified";
+    public final static String  ISSUE_STATUS_REJECTED = "Rejected";
+    public final static List<String> ISSUE_VERIFICATION_REQUIRED_FOR = List.of("Construction", "Contractor", "PMS/PSSA/PMC");
+    public final static String  ISSUE_VERIFIER_SPECIALIZATION = "Construction Site Office";
 
 
 	public final static String TABLEAU_PARAMS = "&:tabs=no&:toolbar=no";
@@ -97,6 +103,17 @@ public class CommonConstants {
 	public final static String WORK_CHAINAGES_UPLOADED_FILE_SAVING_PATH = base_path+"/PROJECTS/UPLOADS/";
 
 	public final static String UTILITY_UPLOADED_FILE_SAVING_PATH = "C:/Development/nginx-1.9.9/html/erpmis"+"/UTILITY_UPLOADED_FILES/";
+
+	public final static String  ISSUE_STATUS_ASSIGNED = "Assigned";
+    public final static String  ISSUE_STATUS_ESCALATED = "Escalated";
+    public final static String  ISSUE_STATUS_CLOSED = "Closed";
+    // issues raised by these organisations are approved by the contract's PMS Team Leader
+    // (by the Construction Site Office when the contract has no Team Leader).
+    public final static List<String> ISSUE_PMS_TL_VERIFIES_FOR = List.of("Construction", "Contractor");
+    public final static String  ROLE_NAME_IT_ADMIN = "IT Admin";   // user.user_role_name_fk
+    // Issue Log: Responsible Organizations inside the project; any other one is an external agency.
+    public final static List<String> ISSUE_INTERNAL_ORGS = List.of("Construction", "Construction HQ",
+            "Construction Site Office", "Contractor", "PMS/PSSA/PMC", "PMIS");
 
 	/*********** LOCAL ****************************************************/
 	/*public static String DIRECTORY_PATH = "E:";
