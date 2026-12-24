@@ -660,6 +660,8 @@ export default function WorkRFI() {
     // Counter used to build unique keys for extra measurement lines.
     const lineSeqRef = useRef(0);
     const [billRowKey, setBillRowKey] = useState(null);
+	const billSectionRef = useRef(null);
+	    const tableSectionRef = useRef(null);
 
     const [projects, setProjects] = useState([]);
     const [contracts, setContracts] = useState([]);
