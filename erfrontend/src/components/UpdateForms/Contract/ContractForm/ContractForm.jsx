@@ -14,11 +14,22 @@ import { RiAttachment2 } from 'react-icons/ri';
 export default function ContractForm() {
 	const [activeTab, setActiveTab] = useState("managers");
 	const navigate = useNavigate();
-	const { state } = useLocation();
-	const contractId = state?.contractId || null;
-	const isEdit = state?.isEdit || false;
+	const location = useLocation();
 
-	
+	const { state } = location;
+
+	const [activeContractId, setActiveContractId] = useState(
+		state?.contractId || null
+	);
+	const [isEdit, setIsEdit] = useState(
+		Boolean(state?.isEdit || state?.contractId)
+	);
+
+	// Use this ID throughout the existing component
+	const contractId = activeContractId;
+
+
+
 	const [projectOptions, setProjectOptions] = useState([]);
 	const [hodOptions, setHodOptions] = useState([]);
 	const [dyHodOptions, setDyHodOptions] = useState([]);
@@ -59,7 +70,7 @@ export default function ContractForm() {
 		defaultValues: {
 			project_id_fk: "",
 			contract_status: "",
-			is_contract_awarded:"",
+			is_contract_awarded: "",
 			hod_user_id_fk: "",
 			dy_hod_user_id_fk: "",
 			contract_department: "",
@@ -70,6 +81,7 @@ export default function ContractForm() {
 			contract_name: "",
 			contract_type_fk: "",
 			contractor_id_fk: "",
+			authority_engineer: "",
 			contract_ifas_code: "",
 			bg_required: "",
 			insurance_required: "",
@@ -93,9 +105,9 @@ export default function ContractForm() {
 			}],
 			contractorsKeyRequried: [{ contractKeyPersonnelNames: "", contractKeyPersonnelDesignations: "", contractKeyPersonnelMobileNos: "", contractKeyPersonnelEmailIds: "" }],
 			// ✅ UPDATED: Added contract_file_ids and contractDocumentFileNames
-			documentsTable: [{ 
-				contract_file_types: "", 
-				contractDocumentNames: "", 
+			documentsTable: [{
+				contract_file_types: "",
+				contractDocumentNames: "",
 				contractDocumentFiles: "",
 				contract_file_ids: "",
 				contractDocumentFileNames: ""
@@ -543,6 +555,7 @@ export default function ContractForm() {
 				contract_name: contractData.contract_name || contractData.contractname || "",
 				contract_type_fk: contractData.contract_type_fk || contractData.contracttypefk || "",
 				contractor_id_fk: contractData.contractor_id_fk || contractData.contractoridfk || "",
+				authority_engineer: contractData.authority_engineer || "",
 				contract_ifas_code: contractData.contract_ifas_code || contractData.contractifascode || "",
 				scope_of_contract: contractData.scope_of_contract || contractData.scopeofcontract || "",
 				loa_letter_number: contractData.loa_letter_number || contractData.loaletternumber || "",
@@ -716,10 +729,12 @@ export default function ContractForm() {
 
 					// Unit Options
 					const units = response.data.unitsList || [];
+
 					const unitOpts = units.map(unit => ({
-						value: unit.id || unit.value,
-						label: unit.unit || unit.label
+						value: String(unit.value),
+						label: unit.unit
 					}));
+
 					setUnitOptions(unitOpts);
 
 					const fileTypes = response.data.contractFileTypeList || [];
@@ -817,6 +832,7 @@ export default function ContractForm() {
 
 				contract_short_name: data?.contract_short_name,
 				contract_name: data?.contract_name,
+				authority_engineer: data?.authority_engineer?.trim() || null,
 
 				bank_funded: data?.bank_funded || "No",
 				bank_name: data?.bank_name,
@@ -833,7 +849,7 @@ export default function ContractForm() {
 
 				awarded_cost: toNumberOrNull(data?.awarded_cost),
 				awarded_cost_units: toNumberOrNull(data?.awarded_cost_units),
-				target_doc:data?.target_doc,
+				target_doc: data?.target_doc,
 
 				estimated_cost: toNumberOrNull(data?.estimated_cost),
 				estimated_cost_units: toNumberOrNull(data?.estimated_cost_units),
@@ -934,8 +950,8 @@ export default function ContractForm() {
 			};
 
 			// Add contract_id for update (if in edit mode)
-			if (isEdit && contractId) {
-				payload.contract_id = contractId;
+			if (activeContractId) {
+				payload.contract_id = activeContractId;
 
 
 				// Only in edit
@@ -1039,7 +1055,7 @@ export default function ContractForm() {
 					if (doc.contract_file_types && doc.contractDocumentNames) {
 						payload.contractDocumentNames.push(doc.contractDocumentNames);
 						payload.contract_file_types.push(doc.contract_file_types);
-						
+
 						// ✅ GET fileId from form data, not contractDetails
 						const fileId = doc.contract_file_ids || "";
 						payload.contract_file_ids.push(fileId);
@@ -1071,9 +1087,20 @@ export default function ContractForm() {
 			/* ===============================
 			   SUBMIT
 			   =============================== */
-			const url = isEdit
+
+
+			// Decide Add or Update using the actual saved contract ID
+			const isUpdating = Boolean(activeContractId);
+
+			const url = isUpdating
 				? `${API_BASE_URL}/contract/update-contract`
 				: `${API_BASE_URL}/contract/add-contract`;
+
+			console.log("Submitting Contract:", {
+				isUpdating,
+				activeContractId,
+				url
+			});
 
 			const response = await api.post(url, formData, {
 				headers: {
@@ -1082,18 +1109,47 @@ export default function ContractForm() {
 				withCredentials: true
 			});
 
-			if (response?.data?.success) {
-				if (saveForEdit) {
-					alert("Contract saved successfully! You can continue editing.");
-				} else {
-					alert(isEdit ? "Contract updated successfully!" : "Contract added successfully!");
-					if (!saveForEdit) {
-						navigate(-1);
-					}
+			console.log("Contract API Response:", response.data);
+
+			if (response?.data?.success === true) {
+
+				const savedContractId =
+					response.data.contract_id ||
+					response.data.contractId ||
+					activeContractId;
+
+				if (!savedContractId) {
+					console.error("Contract ID missing:", response.data);
+					alert("Contract saved, but Contract ID was not returned.");
+					return;
 				}
+
+				if (saveForEdit) {
+
+					// Keep the generated ID for subsequent updates
+					setActiveContractId(savedContractId);
+					setIsEdit(true);
+
+					navigate(location.pathname, {
+						replace: true,
+						state: {
+							contractId: savedContractId,
+							isEdit: true
+						}
+					});
+
+					alert("Contract saved successfully! You can continue editing.");
+
+				} else {
+
+					alert(response.data.message || "Contract saved successfully.");
+					navigate(-1);
+				}
+
 			} else {
-				throw new Error(response?.data?.message || "Failed to save contract");
+				alert(response?.data?.message || "Failed to save contract.");
 			}
+
 		} catch (error) {
 			console.error("Submit error:", error);
 			alert(error?.response?.data?.message || error.message || "Failed to save contract. Please try again.");
@@ -1174,36 +1230,36 @@ export default function ContractForm() {
 			console.log("Debug - Department executives map:", departmentExecutivesMap);
 		}
 	}, [isEdit, formLoading, watch, departmentExecutivesMap]);
-	
-	
-	
+
+
+
 	useEffect(() => {
-	  if (!contractStatus) return; 
+		if (!contractStatus) return;
 
-	  const fetchContractStatuses = async () => {
-	    try {
-	      const res = await fetch(
-	        `${API_BASE_URL}/contract/ajax/getContractStatusLIstFormContractFom?contract_status=${contractStatus}`
-	      );
+		const fetchContractStatuses = async () => {
+			try {
+				const res = await fetch(
+					`${API_BASE_URL}/contract/ajax/getContractStatusLIstFormContractFom?contract_status=${contractStatus}`
+				);
 
-	      const data = await res.json();
+				const data = await res.json();
 
-	      const contractStatusOpts = data.map((status) => ({
-	        value: status.contract_status_fk,
-	        label: status.contract_status_fk
-	      }));
+				const contractStatusOpts = data.map((status) => ({
+					value: status.contract_status_fk,
+					label: status.contract_status_fk
+				}));
 
-	      setContractStatusOptions(contractStatusOpts);
+				setContractStatusOptions(contractStatusOpts);
 
-	    } catch (error) {
-	      console.error("Error fetching contract statuses:", error);
-	    }
-	  };
+			} catch (error) {
+				console.error("Error fetching contract statuses:", error);
+			}
+		};
 
-	  fetchContractStatuses();
+		fetchContractStatuses();
 
 	}, [contractStatus]);
-	
+
 
 	if (formLoading) {
 		return (
@@ -1216,7 +1272,7 @@ export default function ContractForm() {
 			</div>
 		);
 	}
-	
+
 
 
 	return (
@@ -1609,12 +1665,12 @@ export default function ContractForm() {
 								</div>
 							</div>
 
-					
+
 							{contractStatus === "Yes" && (
 								<>
-									<div className="form-row">
+									<div className="form-row" style={{ alignItems: "flex-start" }}>
 										<div className="form-field">
-										<label>Contract Type <span className="red">*</span></label>	
+											<label>Contract Type <span className="red">*</span></label>
 											<Controller
 												name="contract_type_fk"
 												control={control}
@@ -1660,6 +1716,27 @@ export default function ContractForm() {
 											{errors.contractor_id_fk && (
 												<p className="red">{errors.contractor_id_fk.message}</p>
 											)}
+										</div>
+
+										{/* Authority Engineer Field */}
+										<div className="form-field">
+											<label>Authority Engineer</label>
+											<Controller
+												name="authority_engineer"
+												control={control}
+												render={({ field }) => (
+													<Select
+														{...field}
+														classNamePrefix="react-select"
+														options={contractorOptions}
+														placeholder="Select Authority Engineer"
+														isSearchable
+														isClearable
+														value={contractorOptions.find(opt => opt.value === field.value) || null}
+														onChange={(opt) => field.onChange(opt?.value || "")}
+													/>
+												)}
+											/>
 										</div>
 
 										{/* Contract (IFAS Code) Field */}
@@ -1761,6 +1838,7 @@ export default function ContractForm() {
 														<input
 															{...register("awarded_cost", { required: "Awarded cost is required" })}
 															type="number"
+															step="any"
 															placeholder="Enter Value"
 															className="flex-grow-1"
 															style={{ minWidth: "300px" }}
@@ -1832,6 +1910,7 @@ export default function ContractForm() {
 										<input
 											{...register("estimated_cost")}
 											type="number"
+											step="any"
 											placeholder="Enter Value"
 											className="flex-grow-1"
 											style={{ minWidth: "300px" }}
@@ -1922,7 +2001,15 @@ export default function ContractForm() {
 														/>
 													</td>
 													<td>
-														<input {...register(`tenderBidRevisions.${index}.revision_estimated_cost`)} type="number" placeholder="Enter value" />
+														<input
+															{...register(`tenderBidRevisions.${index}.revision_estimated_cost`, {
+																valueAsNumber: true
+															})}
+															type="number"
+															step="0.01"
+															min="0"
+															placeholder="Enter value"
+														/>
 													</td>
 													<td>
 														<input {...register(`tenderBidRevisions.${index}.revision_planned_date_of_award`)} type="date" placeholder="Enter value" />
@@ -1931,16 +2018,16 @@ export default function ContractForm() {
 														<input {...register(`tenderBidRevisions.${index}.revision_planned_date_of_completion`)} type="date" placeholder="Enter value" />
 													</td>
 													<td>
-														<input {...register(`tenderBidRevisions.${index}.notice_inviting_tender`)} type="text" placeholder="Enter value" />
+														<input {...register(`tenderBidRevisions.${index}.notice_inviting_tender`)} type="date" placeholder="Enter value" />
 													</td>
 													<td>
 														<input {...register(`tenderBidRevisions.${index}.tender_bid_opening_date`)} type="date" placeholder="Enter value" />
 													</td>
 													<td>
-														<input {...register(`tenderBidRevisions.${index}.technical_eval_approval`)} type="text" placeholder="Enter value" />
+														<input {...register(`tenderBidRevisions.${index}.technical_eval_approval`)} type="date" placeholder="Enter value" />
 													</td>
 													<td>
-														<input {...register(`tenderBidRevisions.${index}.financial_eval_approval`)} type="text" placeholder="Enter value" />
+														<input {...register(`tenderBidRevisions.${index}.financial_eval_approval`)} type="date" placeholder="Enter value" />
 													</td>
 													<td>
 														<textarea
@@ -2082,6 +2169,7 @@ export default function ContractForm() {
 																		<input
 																			{...register(`bgDetailsList.${index}.bg_values`)}
 																			type="number"
+																			step="any"
 																			placeholder="Enter amount"
 																			className="flex-grow-1"
 																			style={{ minWidth: "120px" }}
@@ -2248,6 +2336,7 @@ export default function ContractForm() {
 																		<input
 																			{...register(`insuranceRequired.${index}.insurance_values`)}
 																			type="number"
+																			step="any"
 																			placeholder="Enter amount"
 																			className="flex-grow-1"
 																			style={{ minWidth: "120px" }}
@@ -2395,7 +2484,10 @@ export default function ContractForm() {
 																	<input {...register(`milestoneRequired.${index}.actual_dates`)} type="date" placeholder="Enter value" />
 																</td>
 																<td>
-																	<input {...register(`milestoneRequired.${index}.revisions`)} type="text" placeholder="Enter value" />
+																	<input
+																		{...register(`milestoneRequired.${index}.revisions`)}
+																		type="date"
+																	/>
 																</td>
 																<td>
 																	<input {...register(`milestoneRequired.${index}.mile_remarks`)} type="text" placeholder="Enter value" />
@@ -2505,6 +2597,7 @@ export default function ContractForm() {
 																		<input
 																			{...register(`revisionRequired.${index}.revised_amounts`)}
 																			type="number"
+																			step="any"
 																			placeholder="Enter value"
 																			className="flex-grow-1"
 																			style={{ minWidth: "120px" }}
@@ -2757,7 +2850,7 @@ export default function ContractForm() {
 																			{watch(`documentsTable.${index}.contractDocumentFileNames`)}
 																		</span>
 																	</div>
-																	
+
 																	{/* ✅ REGISTER hidden inputs properly */}
 																	<input
 																		type="hidden"
@@ -2819,9 +2912,9 @@ export default function ContractForm() {
 									type="button"
 									className="btn-2 btn-green"
 									onClick={() =>
-										appendDocumentsTable({ 
-											contract_file_types: "", 
-											contractDocumentNames: "", 
+										appendDocumentsTable({
+											contract_file_types: "",
+											contractDocumentNames: "",
 											contractDocumentFiles: "",
 											contract_file_ids: "",
 											contractDocumentFileNames: ""
@@ -2862,7 +2955,11 @@ export default function ContractForm() {
 								>
 									{savingForEdit ? (
 										<>
-											<span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+											<span
+												className="spinner-border spinner-border-sm me-2"
+												role="status"
+												aria-hidden="true"
+											></span>
 											Saving...
 										</>
 									) : (

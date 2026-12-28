@@ -56,7 +56,8 @@
   font-weight: 600;
 }
 
-.rfi-summary-field select {
+.rfi-summary-field select,
+.rfi-summary-field input[type="date"] {
   box-sizing: border-box;
   width: 100%;
   min-height: 42px;
@@ -71,15 +72,35 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.rfi-summary-field select:focus {
+.rfi-summary-field select:focus,
+.rfi-summary-field input[type="date"]:focus {
   border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
-.rfi-summary-field select:disabled {
+.rfi-summary-field select:disabled,
+.rfi-summary-field input[type="date"]:disabled {
   color: #9ca3af;
   background: #f9fafb;
   cursor: not-allowed;
+}
+
+.rfi-summary-date-range {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  width: min(100%, 760px);
+  margin-inline: auto;
+  align-items: start;
+}
+
+.rfi-summary-date-hint {
+  grid-column: 1 / -1;
+  color: #6b7280;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
 }
 
 .rfi-summary-hint {
@@ -91,7 +112,32 @@
 .rfi-summary-actions {
   display: flex;
   justify-content: center;
+  align-items: center;
+  gap: 12px;
   margin-top: 24px;
+}
+
+.rfi-summary-reset {
+  min-height: 42px;
+  padding: 10px 18px;
+  color: #374151;
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.rfi-summary-reset:hover:not(:disabled) {
+  background: #f3f4f6;
+  border-color: #9ca3af;
+}
+
+.rfi-summary-reset:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .rfi-summary-download {
@@ -124,6 +170,7 @@
   font-size: 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .rfi-summary-alert.error {
@@ -143,6 +190,11 @@
     grid-template-columns: 1fr;
   }
 
+  .rfi-summary-date-range {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
   .rfi-summary-page {
     padding: 16px;
   }
@@ -155,8 +207,19 @@
     justify-content: center;
   }
 
-  .rfi-summary-download {
+  .rfi-summary-download,
+  .rfi-summary-reset {
     width: auto;
-    min-width: 180px;
+    min-width: 120px;
+  }
+}
+
+@media (max-width: 520px) {
+  .rfi-summary-date-range {
+    grid-template-columns: 1fr;
+  }
+
+  .rfi-summary-date-hint {
+    text-align: center;
   }
 }

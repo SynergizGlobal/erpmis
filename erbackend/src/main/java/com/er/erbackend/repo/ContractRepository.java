@@ -1057,7 +1057,7 @@ public class ContractRepository implements IContractRepo {
 			con = dataSource.getConnection();
 
 			String contract_updateQry = "select dt.contract_id_code,c.project_id_fk,p.project_name,u.designation,u.user_name,contract_type_fk,c.contract_id,"
-					+ "c.contract_name,c.is_contract_awarded,c.contract_short_name,contractor_id_fk,cr.contractor_name,dt.department as department_fk,dt.department_name,c.hod_user_id_fk,c.dy_hod_user_id_fk,  "
+					+ "c.contract_name,c.is_contract_awarded,c.contract_short_name,contractor_id_fk,cr.contractor_name,c.authority_engineer,dt.department as department_fk,dt.department_name,c.hod_user_id_fk,c.dy_hod_user_id_fk,  "
 					+ "scope_of_contract,cast(estimated_cost as decimal(18,2)) as estimated_cost,TO_CHAR(date_of_start,'dd-MM-yyyy') AS date_of_start,"
 					+ "TO_CHAR(doc,'dd-MM-yyyy') AS doc,cast(awarded_cost as decimal(18,2)) as awarded_cost,loa_letter_number,TO_CHAR(loa_date,'dd-MM-yyyy') AS loa_date, c.contract_status_fk, c.status, "
 					+ "ca_no,TO_CHAR(ca_date,'dd-MM-yyyy') AS ca_date,TO_CHAR(c.actual_completion_date,'dd-MM-yyyy') AS actual_completion_date,"
@@ -1090,6 +1090,7 @@ public class ContractRepository implements IContractRepo {
 				contract.setContract_short_name(resultSet.getString("contract_short_name"));
 				contract.setContractor_id_fk(resultSet.getString("contractor_id_fk"));
 				contract.setContractor_name(resultSet.getString("contractor_name"));
+				contract.setAuthority_engineer(resultSet.getString("authority_engineer"));
 				contract.setDepartment_fk(resultSet.getString("department_fk"));
 				contract.setDepartment_name(resultSet.getString("department_name"));
 				contract.setContract_department(resultSet.getString("contract_department"));
@@ -1706,12 +1707,12 @@ public class ContractRepository implements IContractRepo {
 			contract_id = getContractIdByWorkId(contract.getProject_id_fk(), Contract_id_code, con);
 			contract.setContract_id(contract_id);
 			String ContractQry = "INSERT INTO contract "
-					+ "(contract_id,project_id_fk,is_contract_awarded,contract_name,contract_short_name,contractor_id_fk,contract_type_fk,scope_of_contract,hod_user_id_fk,"
+					+ "(contract_id,project_id_fk,is_contract_awarded,contract_name,contract_short_name,contractor_id_fk,authority_engineer,contract_type_fk,scope_of_contract,hod_user_id_fk,"
 					+ "dy_hod_user_id_fk,doc,awarded_cost,loa_letter_number,loa_date,ca_no,ca_date,actual_completion_date,completed_cost,date_of_start,"
 					+ "estimated_cost,contract_closure_date,completion_certificate_release,final_takeover,final_bill_release,defect_liability_period,"
 					+ "retention_money_release,pbg_release,contract_status_fk,bg_required,insurance_required,estimated_cost_units,awarded_cost_units,"
 					+ "status,milestone_requried,revision_requried,contractors_key_requried,is_contract_closure_initiated,planned_date_of_award,remarks,planned_date_of_completion,contract_department,bank_funded,bank_name,type_of_review,notice_inviting_tender,tender_opening_date,technical_eval_submission,financial_eval_submission,contract_ifas_code)"
-					+ "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+					+ "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
 			stmt = con.prepareStatement(ContractQry);
 			int q = 1;
 			int r = 0;
@@ -1722,6 +1723,7 @@ public class ContractRepository implements IContractRepo {
 			stmt.setString(q++, contract.getContract_name());
 			stmt.setString(q++, contract.getContract_short_name());
 			stmt.setString(q++, contract.getContractor_id_fk());
+			stmt.setString(q++, contract.getAuthority_engineer());
 			stmt.setString(q++, contract.getContract_type_fk());
 			stmt.setString(q++, contract.getScope_of_contract());
 			stmt.setString(q++, contract.getHod_user_id_fk());
@@ -2750,7 +2752,7 @@ public class ContractRepository implements IContractRepo {
 	public List<Contract> contractListForExport(Contract obj) throws Exception {
 		List<Contract> objsList = null;
 		try {
-			String qry = "select dt.department_name,dt.contract_id_code,c.project_id_fk,p.project_name,u.designation,us.designation as dy_hod_designation,u.user_name,contract_type_fk,c.contract_id,c.contract_name,c.contract_short_name,contractor_id_fk,cr.contractor_name,dt.department as department_fk,c.hod_user_id_fk,c.dy_hod_user_id_fk  "
+			String qry = "select dt.department_name,dt.contract_id_code,c.project_id_fk,p.project_name,u.designation,us.designation as dy_hod_designation,u.user_name,contract_type_fk,c.contract_id,c.contract_name,c.contract_short_name,contractor_id_fk,c.authority_engineer,cr.contractor_name,dt.department as department_fk,c.hod_user_id_fk,c.dy_hod_user_id_fk  "
 					+ ",scope_of_contract,estimated_cost,TO_CHAR(date_of_start,'dd-MM-yyyy') AS date_of_start,TO_CHAR(doc,'dd-MM-yyyy') AS doc,awarded_cost,loa_letter_number,TO_CHAR(loa_date,'dd-MM-yyyy') AS loa_date,ca_no,TO_CHAR(ca_date,'dd-MM-yyyy') AS ca_date,TO_CHAR(c.actual_completion_date,'dd-MM-yyyy') AS actual_completion_date,"
 					+ "TO_CHAR(contract_closure_date,'dd-MM-yyyy') AS contract_closure_date,TO_CHAR(completion_certificate_release,'dd-MM-yyyy') AS completion_certificate_release,TO_CHAR(final_takeover,'dd-MM-yyyy') AS final_takeover,TO_CHAR(final_bill_release,'dd-MM-yyyy') AS final_bill_release,TO_CHAR(defect_liability_period,'dd-MM-yyyy') AS defect_liability_period,completed_cost,"
 					+ "TO_CHAR(retention_money_release,'dd-MM-yyyy') AS retention_money_release,TO_CHAR(pbg_release,'dd-MM-yyyy') AS pbg_release,c.status as contract_status, contract_status_fk,bg_required,insurance_required,dth.department_name as hod_department,estimated_cost_units,awarded_cost_units,completed_cost_units,mu1.unit as estimated_cost_unit,mu2.unit as awarded_cost_unit,mu3.unit as completed_cost_unit,TO_CHAR(notice_inviting_tender,'dd-MM-yyyy') AS contract_notice_inviting_tender,TO_CHAR(planned_date_of_award,'dd-MM-yyyy') AS planned_date_of_award,bank_funded,c.bank_name,type_of_review,c.notice_inviting_tender as noticeinvitingtender "
@@ -3260,7 +3262,7 @@ public class ContractRepository implements IContractRepo {
 				contract.setIs_contract_closure_initiated("Closed");
 			}
 
-			String contractUpdate_Qry = "UPDATE contract SET contract_name = ?, contract_department = ? ,project_id_fk=?,contract_short_name = ?,contractor_id_fk = ?,contract_type_fk = ?,"
+			String contractUpdate_Qry = "UPDATE contract SET contract_name = ?, contract_department = ? ,project_id_fk=?,contract_short_name = ?,contractor_id_fk = ?,authority_engineer = ?,contract_type_fk = ?,"
 					+ "scope_of_contract = ?,hod_user_id_fk = ?,dy_hod_user_id_fk = ?,doc = ?,awarded_cost = ?,loa_letter_number = ?,loa_date = ?,ca_no = ?,ca_date = ?"
 					+ ",actual_completion_date = ?,completed_cost = ? ,date_of_start = ?,"
 					+ "estimated_cost = ?,contract_closure_date = ?,completion_certificate_release = ?,final_takeover = ?,final_bill_release = ?,defect_liability_period = ?,"
@@ -3276,6 +3278,7 @@ public class ContractRepository implements IContractRepo {
 			stmt.setString(p++, contract.getProject_id_fk());
 			stmt.setString(p++, contract.getContract_short_name());
 			stmt.setString(p++, contract.getContractor_id_fk());
+			stmt.setString(p++, contract.getAuthority_engineer());
 			stmt.setString(p++, contract.getContract_type_fk());
 			stmt.setString(p++, contract.getScope_of_contract());
 			stmt.setString(p++, contract.getHod_user_id_fk());
@@ -3314,8 +3317,32 @@ public class ContractRepository implements IContractRepo {
 			setDateOrNull(stmt, p++, contract.getRetention_money_release());
 			setDateOrNull(stmt, p++, contract.getPbg_release());
 			stmt.setString(p++, contract.getContract_status_fk());
-			stmt.setString(p++, contract.getBg_required());
-			stmt.setString(p++, contract.getInsurance_required());
+			String bgRequired = contract.getBg_required();
+
+			if (bgRequired != null) {
+				bgRequired = bgRequired.trim();
+
+				if ("yes".equalsIgnoreCase(bgRequired)) {
+					bgRequired = "Yes";
+				} else if ("no".equalsIgnoreCase(bgRequired)) {
+					bgRequired = "no";
+				}
+			}
+
+			stmt.setString(p++, bgRequired);
+			String insuranceRequired = contract.getInsurance_required();
+
+			if (insuranceRequired != null) {
+				insuranceRequired = insuranceRequired.trim();
+
+				if ("yes".equalsIgnoreCase(insuranceRequired)) {
+					insuranceRequired = "Yes";
+				} else if ("no".equalsIgnoreCase(insuranceRequired)) {
+					insuranceRequired = "no";
+				}
+			}
+
+			stmt.setString(p++, insuranceRequired);
 			setDateOrNull(stmt, p++, contract.getTarget_doc());
 			if (contract.getEstimated_cost_units() == null || contract.getEstimated_cost_units().trim().isEmpty()) {
 				stmt.setNull(p++, java.sql.Types.BIGINT);
@@ -3334,9 +3361,47 @@ public class ContractRepository implements IContractRepo {
 				stmt.setLong(p++, Long.parseLong(contract.getCompleted_cost_units()));
 			}
 			stmt.setString(p++, contract.getContract_status());
-			stmt.setString(p++, contract.getMilestone_requried());
-			stmt.setString(p++, contract.getRevision_requried());
-			stmt.setString(p++, contract.getContractors_key_requried());
+			// Milestone Required
+			String milestoneRequired = contract.getMilestone_requried();
+
+			if (milestoneRequired != null) {
+				milestoneRequired = milestoneRequired.trim();
+
+				if ("yes".equalsIgnoreCase(milestoneRequired)) {
+					milestoneRequired = "Yes";
+				} else if ("no".equalsIgnoreCase(milestoneRequired)) {
+					milestoneRequired = "no";
+				}
+			}
+			stmt.setString(p++, milestoneRequired);
+
+			// Revision Required
+			String revisionRequired = contract.getRevision_requried();
+
+			if (revisionRequired != null) {
+				revisionRequired = revisionRequired.trim();
+
+				if ("yes".equalsIgnoreCase(revisionRequired)) {
+					revisionRequired = "Yes";
+				} else if ("no".equalsIgnoreCase(revisionRequired)) {
+					revisionRequired = "no";
+				}
+			}
+			stmt.setString(p++, revisionRequired);
+
+			// Contractor's Key Required
+			String contractorsKeyRequired = contract.getContractors_key_requried();
+
+			if (contractorsKeyRequired != null) {
+				contractorsKeyRequired = contractorsKeyRequired.trim();
+
+				if ("yes".equalsIgnoreCase(contractorsKeyRequired)) {
+					contractorsKeyRequired = "Yes";
+				} else if ("no".equalsIgnoreCase(contractorsKeyRequired)) {
+					contractorsKeyRequired = "no";
+				}
+			}
+			stmt.setString(p++, contractorsKeyRequired);
 			setDateOrNull(stmt, p++, contract.getActual_date_of_commissioning());
 			stmt.setString(p++, contract.getIs_contract_closure_initiated());
 			setDateOrNull(stmt, p++, contract.getPlanned_date_of_award());
@@ -3349,16 +3414,6 @@ public class ContractRepository implements IContractRepo {
 			setDateOrNull(stmt, p++, contract.getFinancial_eval_submission());
 			stmt.setString(p++, contract.getIs_contract_awarded());
 			stmt.setString(p++, contract.getContract_id());
-			System.out.println("========== CONTRACT UPDATE ==========");
-			System.out.println("Contract ID = " + contract.getContract_id());
-			System.out.println("CA No = " + contract.getCa_no());
-			System.out.println("CA Date = " + contract.getCa_date());
-			System.out.println("Date Of Start = " + contract.getDate_of_start());
-			System.out.println("DOC = " + contract.getDoc());
-			System.out.println("Awarded Cost = " + contract.getAwarded_cost());
-			System.out.println("Completed Cost = " + contract.getCompleted_cost());
-			System.out.println("Estimated Cost = " + contract.getEstimated_cost());
-			System.out.println("=====================================");
 
 			count = stmt.executeUpdate();
 			if (count > 0) {
@@ -3844,15 +3899,15 @@ public class ContractRepository implements IContractRepo {
 									updateStmt.setNull(t++, java.sql.Types.DATE);
 								}
 
-								// 5. revision VARCHAR
-								if (contract.getRevisions() != null && contract.getRevisions().length > i) {
+								// 5. revision DATE
+								if (contract.getRevisions() != null && contract.getRevisions().length > i
+										&& !StringUtils.isEmpty(contract.getRevisions()[i])) {
 
-									updateStmt.setString(t++, contract.getRevisions()[i]);
+									updateStmt.setDate(t++, parseSqlDate(contract.getRevisions()[i]));
 
 								} else {
-									updateStmt.setNull(t++, java.sql.Types.VARCHAR);
+									updateStmt.setNull(t++, java.sql.Types.DATE);
 								}
-
 								// 6. remarks VARCHAR
 								if (contract.getMile_remarks() != null && contract.getMile_remarks().length > i) {
 
@@ -3927,14 +3982,14 @@ public class ContractRepository implements IContractRepo {
 									stmt.setNull(k++, java.sql.Types.DATE);
 								}
 
-								// 5. revision -> VARCHAR
-								if (contract.getRevisions() != null && contract.getRevisions().length > i) {
+								// 5. revision -> DATE
+								if (contract.getRevisions() != null && contract.getRevisions().length > i
+										&& !StringUtils.isEmpty(contract.getRevisions()[i])) {
 
-									stmt.setString(k++, contract.getRevisions()[i]);
+									stmt.setDate(k++, parseSqlDate(contract.getRevisions()[i]));
 
 								} else {
-
-									stmt.setNull(k++, java.sql.Types.VARCHAR);
+									stmt.setNull(k++, java.sql.Types.DATE);
 								}
 
 								// 6. remarks -> VARCHAR
@@ -3961,36 +4016,18 @@ public class ContractRepository implements IContractRepo {
 
 				System.out.println("========== MILESTONE DEBUG ==========");
 
-				System.out.println(
-				    "Contract ID = " + contract.getContract_id()
-				);
+				System.out.println("Contract ID = " + contract.getContract_id());
 
-				System.out.println(
-				    "contract_milestones_ids = "
-				    + Arrays.toString(contract.getContract_milestones_ids())
-				);
+				System.out
+						.println("contract_milestones_ids = " + Arrays.toString(contract.getContract_milestones_ids()));
 
-				System.out.println(
-				    "milestone_ids = "
-				    + Arrays.toString(contract.getMilestone_ids())
-				);
+				System.out.println("milestone_ids = " + Arrays.toString(contract.getMilestone_ids()));
 
-				System.out.println(
-				    "milestone_names = "
-				    + Arrays.toString(contract.getMilestone_names())
-				);
+				System.out.println("milestone_names = " + Arrays.toString(contract.getMilestone_names()));
 
-				System.out.println(
-				    "milestone_dates = "
-				    + Arrays.toString(contract.getMilestone_dates())
-				);
+				System.out.println("milestone_dates = " + Arrays.toString(contract.getMilestone_dates()));
 
-				System.out.println(
-				    "actual_dates = "
-				    + Arrays.toString(contract.getActual_dates())
-				);
-
-		
+				System.out.println("actual_dates = " + Arrays.toString(contract.getActual_dates()));
 
 				int[] insertCount = stmt.executeBatch();
 				System.out.println("Executing milestone UPDATE batch");
@@ -4524,10 +4561,11 @@ public class ContractRepository implements IContractRepo {
 							updateStmt.setString(k++, docFileName); // Now either NEW or EXISTING filename
 							updateStmt.setString(k++, fileType);
 							if (contractFileId == null || contractFileId.trim().isEmpty()) {
-							    updateStmt.setNull(k++, java.sql.Types.INTEGER);
+								updateStmt.setNull(k++, java.sql.Types.INTEGER);
 							} else {
-							    updateStmt.setInt(k++, Integer.parseInt(contractFileId.trim()));
-							}							updateStmt.executeUpdate();
+								updateStmt.setInt(k++, Integer.parseInt(contractFileId.trim()));
+							}
+							updateStmt.executeUpdate();
 
 						} else {
 							// INSERT
@@ -4804,264 +4842,211 @@ public class ContractRepository implements IContractRepo {
 
 	@Override
 	public Contract findContractById(String contractId) {
-	    String sql = """
-	        SELECT contract_id, contract_short_name
-	        FROM contract
-	        WHERE contract_id = ?
-	        """;
+		String sql = """
+				SELECT contract_id, contract_short_name
+				FROM contract
+				WHERE contract_id = ?
+				""";
 
-	    List<Contract> contracts = jdbcTemplate.query(
-	        sql,
-	        (rs, rowNum) -> {
-	            Contract contract = new Contract();
-	            contract.setContract_id(rs.getString("contract_id"));
-	            contract.setContract_short_name(
-	                rs.getString("contract_short_name")
-	            );
-	            return contract;
-	        },
-	        contractId
-	    );
+		List<Contract> contracts = jdbcTemplate.query(sql, (rs, rowNum) -> {
+			Contract contract = new Contract();
+			contract.setContract_id(rs.getString("contract_id"));
+			contract.setContract_short_name(rs.getString("contract_short_name"));
+			return contract;
+		}, contractId);
 
-	    return contracts.isEmpty() ? null : contracts.get(0);
+		return contracts.isEmpty() ? null : contracts.get(0);
 	}
 
 	@Override
 	public List<Mail> findMailsByReferencePrefix(String prefix) {
-	    String sql = """
-	        SELECT reference_id
-	        FROM dbo.mail
-	        WHERE reference_id LIKE ?
-	        """;
+		String sql = """
+				SELECT reference_id
+				FROM dbo.mail
+				WHERE reference_id LIKE ?
+				""";
 
-	    return jdbcTemplate.query(
-	        sql,
-	        (rs, rowNum) -> {
-	            Mail mail = new Mail();
-	            mail.setReferenceId(rs.getString("reference_id"));
-	            return mail;
-	        },
-	        prefix + "%"
-	    );
+		return jdbcTemplate.query(sql, (rs, rowNum) -> {
+			Mail mail = new Mail();
+			mail.setReferenceId(rs.getString("reference_id"));
+			return mail;
+		}, prefix + "%");
 	}
 
 	@Override
 	public Optional<Contract> findByContractId(String contractId) {
-	    if (contractId == null || contractId.isBlank()) {
-	        return Optional.empty();
-	    }
+		if (contractId == null || contractId.isBlank()) {
+			return Optional.empty();
+		}
 
-	    String sql = "SELECT * FROM contract WHERE contract_id = ?";
+		String sql = "SELECT * FROM contract WHERE contract_id = ?";
 
-	    List<Contract> contracts = jdbcTemplate.query(
-	            sql,
-	            (rs, rowNum) -> {
-	                Contract contract = new Contract();
-	                contract.setContract_id(rs.getString("contract_id"));
-	                contract.setContractor_id_fk(rs.getString("contractor_id_fk"));
-	                contract.setHod_user_id_fk(rs.getString("hod_user_id_fk"));
-	                contract.setDy_hod_user_id_fk(rs.getString("dy_hod_user_id_fk"));
-	                return contract;
-	            },
-	            contractId.trim()
-	    );
+		List<Contract> contracts = jdbcTemplate.query(sql, (rs, rowNum) -> {
+			Contract contract = new Contract();
+			contract.setContract_id(rs.getString("contract_id"));
+			contract.setContractor_id_fk(rs.getString("contractor_id_fk"));
+			contract.setHod_user_id_fk(rs.getString("hod_user_id_fk"));
+			contract.setDy_hod_user_id_fk(rs.getString("dy_hod_user_id_fk"));
+			return contract;
+		}, contractId.trim());
 
-	    return contracts.stream().findFirst();
+		return contracts.stream().findFirst();
 	}
-
-	
 
 	@Override
-	public List<com.er.erbackend.DTO.Contract> findContractsByContractorId(
-	        String recipientContractorId) {
+	public List<Contract> findContractsByContractorId(String recipientContractorId) {
 
-	    if (recipientContractorId == null
-	            || recipientContractorId.isBlank()) {
-	        return List.of();
-	    }
+		if (recipientContractorId == null || recipientContractorId.isBlank()) {
+			return List.of();
+		}
 
-	    String sql = """
-	        SELECT contract_id, contractor_id_fk,
-	               hod_user_id_fk, dy_hod_user_id_fk
-	        FROM contract
-	        WHERE contractor_id_fk = ?
-	        """;
+		String sql = """
+				SELECT contract_id, contractor_id_fk,
+				       hod_user_id_fk, dy_hod_user_id_fk
+				FROM contract
+				WHERE contractor_id_fk = ?
+				""";
 
-	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
-	        com.er.erbackend.DTO.Contract contract =
-	                new com.er.erbackend.DTO.Contract();
+		return jdbcTemplate.query(sql, (rs, rowNum) -> {
+			Contract contract = new Contract();
 
-	        contract.setContract_id(rs.getString("contract_id"));
-	        contract.setContractor_id_fk(
-	                rs.getString("contractor_id_fk")
-	        );
-	        contract.setHod_user_id_fk(
-	                rs.getString("hod_user_id_fk")
-	        );
-	        contract.setDy_hod_user_id_fk(
-	                rs.getString("dy_hod_user_id_fk")
-	        );
+			contract.setContract_id(rs.getString("contract_id"));
+			contract.setContractor_id_fk(rs.getString("contractor_id_fk"));
+			contract.setHod_user_id_fk(rs.getString("hod_user_id_fk"));
+			contract.setDy_hod_user_id_fk(rs.getString("dy_hod_user_id_fk"));
 
-	        return contract;
-	    }, recipientContractorId.trim());
+			return contract;
+		}, recipientContractorId.trim());
 	}
-	
+
 	@Override
-	public List<com.er.erbackend.DTO.Contract> findContractsByResponsibleUser(
-	        String userId) {
+	public List<Contract> findContractsByResponsibleUser(String userId) {
 
-	    if (userId == null || userId.isBlank()) {
-	        return List.of();
-	    }
+		if (userId == null || userId.isBlank()) {
+			return List.of();
+		}
 
-	    String sql = """
-	        SELECT contract_id,
-	               contractor_id_fk,
-	               hod_user_id_fk,
-	               dy_hod_user_id_fk
-	        FROM contract
-	        WHERE hod_user_id_fk = ?
-	           OR dy_hod_user_id_fk = ?
-	        """;
+		String sql = """
+				SELECT contract_id,
+				       contractor_id_fk,
+				       hod_user_id_fk,
+				       dy_hod_user_id_fk
+				FROM contract
+				WHERE hod_user_id_fk = ?
+				   OR dy_hod_user_id_fk = ?
+				""";
 
-	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
-	        com.er.erbackend.DTO.Contract contract =
-	                new com.er.erbackend.DTO.Contract();
+		return jdbcTemplate.query(sql, (rs, rowNum) -> {
+			Contract contract = new Contract();
 
-	        contract.setContract_id(rs.getString("contract_id"));
-	        contract.setContractor_id_fk(
-	                rs.getString("contractor_id_fk")
-	        );
-	        contract.setHod_user_id_fk(
-	                rs.getString("hod_user_id_fk")
-	        );
-	        contract.setDy_hod_user_id_fk(
-	                rs.getString("dy_hod_user_id_fk")
-	        );
+			contract.setContract_id(rs.getString("contract_id"));
+			contract.setContractor_id_fk(rs.getString("contractor_id_fk"));
+			contract.setHod_user_id_fk(rs.getString("hod_user_id_fk"));
+			contract.setDy_hod_user_id_fk(rs.getString("dy_hod_user_id_fk"));
 
-	        return contract;
-	    }, userId.trim(), userId.trim());
+			return contract;
+		}, userId.trim(), userId.trim());
 	}
 
+	@Override
+	public List<Contract> findRecipientsByContractShortName(String contractShortName) {
 
+		String sql = """
+				SELECT DISTINCT
+				    u.user_id,
+				    u.user_name,
+				    c.contract_id,
+				    c.contract_name,
+				    c.contract_short_name,
+				    c.hod_user_id_fk
+				FROM contract c
+				JOIN contractor ct
+				    ON ct.contractor_id = c.contractor_id_fk
+				JOIN "user" u
+				    ON (
+				        u.user_id = c.hod_user_id_fk
+				        OR u.user_id = c.dy_hod_user_id_fk
+				        OR EXISTS (
+				            SELECT 1
+				            FROM contract_executive ce
+				            WHERE ce.contract_id_fk = c.contract_id
+				              AND ce.executive_user_id_fk = u.user_id
+				        )
+				    )
+				WHERE LOWER(TRIM(c.contract_short_name)) =
+				      LOWER(TRIM(?))
+				ORDER BY u.user_name
+				""";
 
+		return jdbcTemplate.query(sql, (rs, rowNum) -> {
+			Contract contract = new Contract();
 
-@Override
-public List<Contract> findRecipientsByContractShortName(
-        String contractShortName) {
+			contract.setContract_id(rs.getString("contract_id"));
+			contract.setContract_name(rs.getString("contract_name"));
+			contract.setContract_short_name(rs.getString("contract_short_name"));
+			contract.setHod_user_id_fk(rs.getString("hod_user_id_fk"));
 
-    String sql = """
-        SELECT DISTINCT
-            u.user_id,
-            u.user_name,
-            c.contract_id,
-            c.contract_name,
-            c.contract_short_name,
-            c.hod_user_id_fk
-        FROM contract c
-        JOIN contractor ct
-            ON ct.contractor_id = c.contractor_id_fk
-        JOIN "user" u
-            ON (
-                u.user_id = c.hod_user_id_fk
-                OR u.user_id = c.dy_hod_user_id_fk
-                OR EXISTS (
-                    SELECT 1
-                    FROM contract_executive ce
-                    WHERE ce.contract_id_fk = c.contract_id
-                      AND ce.executive_user_id_fk = u.user_id
-                )
-            )
-        WHERE LOWER(TRIM(c.contract_short_name)) =
-              LOWER(TRIM(?))
-        ORDER BY u.user_name
-        """;
+			contract.setUser_id(rs.getString("user_id"));
+			contract.setUser_name(rs.getString("user_name"));
 
-    return jdbcTemplate.query(sql, (rs, rowNum) -> {
-        Contract contract = new Contract();
-
-        contract.setContract_id(rs.getString("contract_id"));
-        contract.setContract_name(rs.getString("contract_name"));
-        contract.setContract_short_name(
-                rs.getString("contract_short_name")
-        );
-        contract.setHod_user_id_fk(
-                rs.getString("hod_user_id_fk")
-        );
-
-        contract.setUser_id(rs.getString("user_id"));
-        contract.setUser_name(rs.getString("user_name"));
-
-        return contract;
-    }, contractShortName);
-}
-
+			return contract;
+		}, contractShortName);
+	}
 
 	@Override
 	public Optional<Contract> findByContractShortName(String contractShortName) {
-	    String sql = """
-	        SELECT contract_id, contract_short_name, contractor_id_fk
-	        FROM contract
-	        WHERE contract_short_name = ?
-	        """;
+		String sql = """
+				SELECT contract_id, contract_short_name, contractor_id_fk
+				FROM contract
+				WHERE contract_short_name = ?
+				""";
 
-	    List<Contract> contracts = jdbcTemplate.query(sql, (rs, rowNum) -> {
-	        Contract contract = new Contract();
-	        contract.setContract_id(rs.getString("contract_id"));
-	        contract.setContract_short_name(rs.getString("contract_short_name"));
-	        contract.setContractor_id_fk(rs.getString("contractor_id_fk"));
-	        return contract;
-	    }, contractShortName);
+		List<Contract> contracts = jdbcTemplate.query(sql, (rs, rowNum) -> {
+			Contract contract = new Contract();
+			contract.setContract_id(rs.getString("contract_id"));
+			contract.setContract_short_name(rs.getString("contract_short_name"));
+			contract.setContractor_id_fk(rs.getString("contractor_id_fk"));
+			return contract;
+		}, contractShortName);
 
-	    return contracts.stream().findFirst();
+		return contracts.stream().findFirst();
 	}
 
 	@Override
 	public Optional<String> findContractorShortCodeByContractId(String contractId) {
-	    String sql = """
-	        SELECT ct.contractor_short_code
-	        FROM contract c
-	        JOIN contractor ct
-	            ON ct.contractor_id = c.contractor_id_fk
-	        WHERE c.contract_id = ?
-	        """;
+		String sql = """
+				SELECT ct.contractor_short_code
+				FROM contract c
+				JOIN contractor ct
+				    ON ct.contractor_id = c.contractor_id_fk
+				WHERE c.contract_id = ?
+				""";
 
-	    List<String> codes = jdbcTemplate.query(
-	        sql,
-	        (rs, rowNum) -> rs.getString("contractor_short_code"),
-	        contractId
-	    );
+		List<String> codes = jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("contractor_short_code"), contractId);
 
-	    return codes.stream().findFirst();
+		return codes.stream().findFirst();
 	}
-	
+
 	@Override
-	public Optional<String> findContractorShortCodeByUserAndContract(
-	        String userId, String assignmentContractId) {
+	public Optional<String> findContractorShortCodeByUserAndContract(String userId, String assignmentContractId) {
 
-	    String sql = """
-	        SELECT DISTINCT ct.contractor_short_code
-	        FROM "user" u
-	        INNER JOIN contractor ct
-	            ON ct.contractor_id = u.organization
-	        INNER JOIN contract c
-	            ON c.contract_id = ?
-	        WHERE u.user_id = ?
-	        """;
+		String sql = """
+				SELECT DISTINCT ct.contractor_short_code
+				FROM "user" u
+				INNER JOIN contractor ct
+				    ON ct.contractor_id = u.organization
+				INNER JOIN contract c
+				    ON c.contract_id = ?
+				WHERE u.user_id = ?
+				""";
 
-	    List<String> codes = jdbcTemplate.query(
-	        sql,
-	        (rs, rowNum) -> rs.getString("contractor_short_code"),
-	        assignmentContractId,
-	        userId
-	    );
+		List<String> codes = jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("contractor_short_code"),
+				assignmentContractId, userId);
 
-	    if (codes.size() > 1) {
-	        throw new IllegalArgumentException(
-	            "Multiple contractor short codes found for user: " + userId
-	        );
-	    }
+		if (codes.size() > 1) {
+			throw new IllegalArgumentException("Multiple contractor short codes found for user: " + userId);
+		}
 
-	    return codes.stream().findFirst();
+		return codes.stream().findFirst();
 	}
 }

@@ -97,9 +97,9 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.er.erbackend.DTO.Issue;
-import com.er.erbackend.DTO.User;
 import com.er.erbackend.common.CommonConstants2;
 import com.er.erbackend.common.DocxTableCreation;
+import com.er.erbackend.entity.User;
 import com.er.erbackend.service.IssueService;
 import com.er.erbackend.service.IssuesReportService;
 
@@ -138,21 +138,50 @@ public class IssuesReportController {
     	    value = "/getContractList",
     	    produces = MediaType.APPLICATION_JSON_VALUE
     	)
-    	public ResponseEntity<List<Issue>> getContractsListInIssuesReport() {
+    	public ResponseEntity<List<Issue>> getContractsListInIssuesReport(
+    	        @RequestBody(required = false) Issue request,
+    	        HttpSession session) {
+
     	    try {
-    	        Issue obj = new Issue();
-    	        obj.setStatus_fk("Closed"); // same as MVC
+    	        User user = (User) session.getAttribute("user");
+
+    	        if (user == null) {
+    	            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    	        }
+
+    	        String role = user.getUserRoleNameFk() != null
+    	                ? user.getUserRoleNameFk().trim()
+    	                : "";
+
+    	        String userType = user.getUserTypeFk() != null
+    	                ? user.getUserTypeFk().trim()
+    	                : "";
+
+    	        boolean fullAccess =
+    	                "IT Admin".equalsIgnoreCase(role)
+    	                || "CAO".equalsIgnoreCase(userType);
+
+    	        Issue obj = (request != null) ? request : new Issue();
+
+    	        // Preserve existing behavior: exclude Closed issues
+    	        obj.setStatus_fk("Closed");
 
     	        List<Issue> contractList =
-    	            issueService.getContractsListInIssuesReport(obj);
+    	                issueService.getContractsListInIssuesReport(
+    	                        obj,
+    	                        user.getUserId(),
+    	                        fullAccess
+    	                );
 
     	        return ResponseEntity.ok(contractList);
+
     	    } catch (Exception e) {
     	        logger.error("getContractsListInIssuesReport", e);
-    	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+    	        return ResponseEntity.status(
+    	                HttpStatus.INTERNAL_SERVER_ERROR
+    	        ).build();
     	    }
     	}
-    
 	/* ==========================================
 	   STATUS LIST
 	   ========================================== */
@@ -1109,15 +1138,37 @@ public class IssuesReportController {
 	    MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 	    ObjectFactory factory = Context.getWmlObjectFactory();
 
-	    // Get the configured Storage directory
+	 // Get configured Storage directory and remove unwanted whitespace
+	    String basePath = storageBasePath == null
+	            ? ""
+	            : storageBasePath.trim();
+
+	    System.out.println("Storage Base Path = [" + storageBasePath + "]");
+	    System.out.println("Trimmed Base Path = [" + basePath + "]");
+
+	    // Construct image directory
 	    Path imageDirectory = Paths.get(
-	            storageBasePath,
+	            basePath,
 	            "resources",
 	            "images"
 	    ).toAbsolutePath().normalize();
 
-	    // First, try the expected logo filename
-	    Path logoPath = imageDirectory.resolve("report_logo_erpmis.png");
+	    System.out.println("Image Directory = [" + imageDirectory + "]");
+
+	    // Expected logo
+	    Path logoPath = imageDirectory.resolve("report_logo_swrpmis.png");
+
+	    // Validate logo
+	    if (!Files.exists(logoPath) || !Files.isRegularFile(logoPath)) {
+	        throw new FileNotFoundException(
+	                "Report logo not found: " + logoPath
+	        );
+	    }
+
+	    String imagePath = logoPath.toString();
+
+	    System.out.println("Final Logo Path = [" + imagePath + "]");
+	    System.out.println("Logo Exists = " + Files.exists(logoPath));
 
 	    // If the expected file does not exist, search for another image
 	    if (!Files.isRegularFile(logoPath)) {
@@ -1160,7 +1211,6 @@ public class IssuesReportController {
 	        );
 	    }
 
-	    String imagePath = logoPath.toString();
 
 	    String headerTextMiddle = "Project Issues Summary";
 	    String headerTextRight = reportCreatedDate;

@@ -9,10 +9,8 @@ public interface IIssuesReportService {
 
 	List<Issue> getWorksListInIssuesReport(Issue obj) throws Exception;
 
-	List<Issue> getContractsListInIssuesReport(Issue obj) throws Exception;
-	
-	List<Issue> getHODListInIssuesReport(Issue obj) throws Exception;
-	
+	List<Issue> getContractsListInIssuesReport(Issue obj, String userId, boolean fullAccess) throws Exception;
+		
 	Map<String,Map<String,List<Issue>>> getPendingIssues(Issue obj) throws Exception;
 
 	String getEmailIdsOfHodDyHodManagement() throws Exception;
@@ -32,5 +30,8 @@ public interface IIssuesReportService {
 	List<Issue> getUnresolvedIssues();
 
 	boolean processAndSendReminder(Issue unresolvedIssue);
+
+	List<Issue> getHODListInIssuesReport(Issue obj) throws Exception;
+
 
 }

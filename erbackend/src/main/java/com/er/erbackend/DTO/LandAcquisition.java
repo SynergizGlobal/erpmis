@@ -264,5 +264,14 @@ public class LandAcquisition {
 	    
 	    return flag;            
 	}
+	private boolean fullAccess;
+
+	public boolean isFullAccess() {
+	    return fullAccess;
+	}
+
+	public void setFullAccess(boolean fullAccess) {
+	    this.fullAccess = fullAccess;
+	}
 	
 }

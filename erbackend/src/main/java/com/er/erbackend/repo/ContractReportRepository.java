@@ -49,15 +49,37 @@ public class ContractReportRepository implements IContractReportRepository {
 //	DataSourceTransactionManager transactionManager;
 
 	@Override
-	public List<Contract> getProjectList() throws Exception {
-		List<Contract> objsList = null;
-		try {
-			String qry = "select project_id,project_name from project order by project_id asc";
-			objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<Contract>(Contract.class));
-		} catch (Exception e) {
-			throw new Exception(e);
-		}
-		return objsList;
+	public List<Contract> getProjectList(
+	        String userId, boolean hasFullAccess) throws Exception {
+
+	    String qry =
+	        "SELECT DISTINCT p.project_id, p.project_name " +
+	        "FROM project p ";
+
+	    if (!hasFullAccess) {
+	        qry +=
+	            "INNER JOIN contract c ON c.project_id_fk = p.project_id " +
+	            "WHERE EXISTS ( " +
+	            " SELECT 1 FROM contract_executive ce " +
+	            " WHERE ce.contract_id_fk = c.contract_id " +
+	            " AND ce.executive_user_id_fk = ? " +
+	            ") ";
+	    }
+
+	    qry += " ORDER BY p.project_id ASC ";
+
+	    if (hasFullAccess) {
+	        return jdbcTemplate.query(
+	            qry,
+	            new BeanPropertyRowMapper<Contract>(Contract.class)
+	        );
+	    }
+
+	    return jdbcTemplate.query(
+	        qry,
+	        new Object[]{userId},
+	        new BeanPropertyRowMapper<Contract>(Contract.class)
+	    );
 	}
 
 	@Override
@@ -158,18 +180,30 @@ public class ContractReportRepository implements IContractReportRepository {
 
 	@Override
 	public List<Contract> getContractorsListInContractReport(Contract obj) throws Exception {
+
 		List<Contract> objsList = null;
+
 		try {
-			String qry = "select contractor_id_fk,contractor_id,contractor_name " + "from contract c "
+
+			String qry = "select contractor_id_fk, contractor_id, contractor_name " + "from contract c "
 					+ "LEFT JOIN contractor ctr ON contractor_id_fk = contractor_id "
 					+ "left join \"user\" u ON hod_user_id_fk = user_id "
 					+ "where contractor_id_fk IS NOT NULL and contractor_id_fk <> ''";
 
 			int arrSize = 0;
 
+			// Project filter
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+			    qry = qry + " and c.project_id_fk = ?";
+			    arrSize++;
+			}
+
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getHod_designations())) {
+
 				qry = qry + " and u.designation in (?";
+
 				int length = obj.getHod_designations().length;
+
 				if (length > 1) {
 					for (int i = 0; i < (length - 1); i++) {
 						qry = qry + ",?";
@@ -180,44 +214,63 @@ public class ContractReportRepository implements IContractReportRepository {
 				qry = qry + " ) ";
 				arrSize++;
 			}
+
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContractor_id_fk())) {
 				qry = qry + " and c.contractor_id_fk = ?";
 				arrSize++;
 			}
+
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_status_fk())) {
 				qry = qry + " and c.contract_status_fk = ?";
 				arrSize++;
 			}
+
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id())) {
 				qry = qry + " and c.contract_id = ?";
 				arrSize++;
 			}
-			qry = qry + " group by contractor_id_fk,contractor_id,contractor_name order by c.contractor_id_fk ";
+
+			qry = qry + " group by contractor_id_fk, contractor_id, contractor_name " + "order by c.contractor_id_fk";
+
 			Object[] pValues = new Object[arrSize];
+
 			int i = 0;
+
+			// Project parameter
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+			    pValues[i++] = obj.getProject_id_fk();
+			}
+
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getHod_designations())) {
 
 				int length = obj.getHod_designations().length;
+
 				if (length >= 1) {
 					for (int j = 0; j <= (length - 1); j++) {
 						pValues[i++] = obj.getHod_designations()[j];
 					}
 				}
-
 			}
+
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContractor_id_fk())) {
 				pValues[i++] = obj.getContractor_id_fk();
 			}
+
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_status_fk())) {
 				pValues[i++] = obj.getContract_status_fk();
 			}
+
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id())) {
 				pValues[i++] = obj.getContract_id();
 			}
+
 			objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Contract>(Contract.class));
+
 		} catch (Exception e) {
+			e.printStackTrace();
 			throw new Exception(e);
 		}
+
 		return objsList;
 	}
 
@@ -381,75 +434,87 @@ public class ContractReportRepository implements IContractReportRepository {
 	}
 
 	@Override
-	public List<Contract> getContractListInContractReport(Contract obj) throws Exception {
+	public List<Contract> getContractListInContractReport(
+	        Contract obj, String userId, boolean hasFullAccess) throws Exception {
 
-		List<Contract> objsList = null;
+	    List<Contract> objsList;
 
-		try {
-			String qry = "select c.contract_id, c.contract_name, c.contract_short_name " + "from contract c "
-					+ "left join \"user\" u ON c.hod_user_id_fk = u.user_id " + "where c.contract_id IS NOT NULL "
-					+ "and c.contract_id <> '' ";
+	    try {
+	        String qry =
+	            "SELECT DISTINCT c.contract_id, c.contract_name, c.contract_short_name " +
+	            "FROM contract c " +
+	            "LEFT JOIN \"user\" u ON c.hod_user_id_fk = u.user_id " +
+	            "WHERE c.contract_id IS NOT NULL " +
+	            "AND c.contract_id <> '' ";
 
-			List<Object> pValues = new ArrayList<>();
+	        List<Object> pValues = new ArrayList<>();
 
-			// Project filter
-			if (obj != null && obj.getProject_id_fk() != null && !obj.getProject_id_fk().trim().isEmpty()) {
+	        // Restrict contracts only for normal users
+	        if (!hasFullAccess) {
+	            qry += " AND EXISTS ( " +
+	                   " SELECT 1 FROM contract_executive ce " +
+	                   " WHERE ce.contract_id_fk = c.contract_id " +
+	                   " AND ce.executive_user_id_fk = ? " +
+	                   " ) ";
 
-				qry += " and c.project_id_fk = ? ";
-				pValues.add(obj.getProject_id_fk());
-			}
+	            pValues.add(userId);
+	        }
 
-			// HOD designation filter
-			if (obj != null && obj.getHod_designations() != null && obj.getHod_designations().length > 0) {
+	        if (obj != null && obj.getProject_id_fk() != null
+	                && !obj.getProject_id_fk().trim().isEmpty()) {
+	            qry += " AND c.project_id_fk = ? ";
+	            pValues.add(obj.getProject_id_fk());
+	        }
 
-				String[] hodDesignations = obj.getHod_designations();
+	        if (obj != null && obj.getHod_designations() != null
+	                && obj.getHod_designations().length > 0) {
 
-				qry += " and u.designation in (";
+	            qry += " AND u.designation IN (";
 
-				for (int i = 0; i < hodDesignations.length; i++) {
-					if (i > 0) {
-						qry += ",";
-					}
-					qry += "?";
-					pValues.add(hodDesignations[i]);
-				}
+	            String[] hodDesignations = obj.getHod_designations();
 
-				qry += ") ";
-			}
+	            for (int i = 0; i < hodDesignations.length; i++) {
+	                if (i > 0) qry += ",";
+	                qry += "?";
+	                pValues.add(hodDesignations[i]);
+	            }
 
-			// Contractor filter
-			if (obj != null && obj.getContractor_id_fk() != null && !obj.getContractor_id_fk().trim().isEmpty()) {
+	            qry += ") ";
+	        }
 
-				qry += " and c.contractor_id_fk = ? ";
-				pValues.add(obj.getContractor_id_fk());
-			}
+	        if (obj != null && obj.getContractor_id_fk() != null
+	                && !obj.getContractor_id_fk().trim().isEmpty()) {
+	            qry += " AND c.contractor_id_fk = ? ";
+	            pValues.add(obj.getContractor_id_fk());
+	        }
 
-			// Contract status filter
-			if (obj != null && obj.getContract_status_fk() != null && !obj.getContract_status_fk().trim().isEmpty()) {
+	        if (obj != null && obj.getContract_status_fk() != null
+	                && !obj.getContract_status_fk().trim().isEmpty()) {
+	            qry += " AND c.contract_status_fk = ? ";
+	            pValues.add(obj.getContract_status_fk());
+	        }
 
-				qry += " and c.contract_status_fk = ? ";
-				pValues.add(obj.getContract_status_fk());
-			}
+	        if (obj != null && obj.getContract_id() != null
+	                && !obj.getContract_id().trim().isEmpty()) {
+	            qry += " AND c.contract_id = ? ";
+	            pValues.add(obj.getContract_id());
+	        }
 
-			// Contract ID filter
-			if (obj != null && obj.getContract_id() != null && !obj.getContract_id().trim().isEmpty()) {
+	        qry += " ORDER BY c.contract_id ";
 
-				qry += " and c.contract_id = ? ";
-				pValues.add(obj.getContract_id());
-			}
+	        objsList = jdbcTemplate.query(
+	            qry,
+	            pValues.toArray(),
+	            new BeanPropertyRowMapper<Contract>(Contract.class)
+	        );
 
-			qry += " group by c.contract_id, c.contract_name, c.contract_short_name ";
-			qry += " order by c.contract_id ";
+	    } catch (Exception e) {
+	        throw new Exception("Error fetching contracts for Contract Report", e);
+	    }
 
-			objsList = jdbcTemplate.query(qry, pValues.toArray(), new BeanPropertyRowMapper<Contract>(Contract.class));
-
-		} catch (Exception e) {
-			throw new Exception("Error fetching contracts for Contract Report", e);
-		}
-
-		return objsList;
+	    return objsList;
 	}
-
+	
 	@Override
 	public Map<String, List<Contract>> getContractsListForReport(Contract obj) throws Exception {
 		Map<String, List<Contract>> mapObjsList = new LinkedHashMap<String, List<Contract>>();
@@ -2229,7 +2294,8 @@ public class ContractReportRepository implements IContractReportRepository {
 		List<Contract> objsList = new ArrayList<Contract>();
 		try {
 			con = dataSource.getConnection();
-			String qry = "SELECT name,cast(mobile_no as CHAR) as mobile_no,email_id,designation from contract_key_personnel where contract_id_fk = ?";
+			String qry = "SELECT name, " + "CAST(mobile_no AS VARCHAR(20)) AS mobile_no, " + "email_id, designation "
+					+ "FROM contract_key_personnel " + "WHERE contract_id_fk = ?";
 			stmt = con.prepareStatement(qry);
 			stmt.setString(1, obj.getContract_id());
 			resultSet = stmt.executeQuery();
@@ -2240,6 +2306,7 @@ public class ContractReportRepository implements IContractReportRepository {
 				obj.setEmail_id(resultSet.getString("email_id"));
 				obj.setDesignation(resultSet.getString("designation"));
 				objsList.add(obj);
+
 			}
 		} catch (Exception e) {
 			e.printStackTrace();

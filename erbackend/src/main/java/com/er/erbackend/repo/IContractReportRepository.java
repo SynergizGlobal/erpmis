@@ -7,7 +7,7 @@ import com.er.erbackend.DTO.Contract;
 
 public interface IContractReportRepository {
 
-	List<Contract> getProjectList() throws Exception;
+	List<Contract> getProjectList(String userId, boolean hasFullAccess) throws Exception;
 
 	List<Contract> getHODListInContractReport(Contract obj) throws Exception;
 
@@ -25,7 +25,7 @@ public interface IContractReportRepository {
 
 	Map<String,List<Contract>> getContractsDocBGInsuranceForReport(Contract obj) throws Exception;
 	
-	List<Contract> getContractListInContractReport(Contract obj) throws Exception;
+	List<Contract> getContractListInContractReport(Contract obj, String userId, boolean hasFullAccess) throws Exception;
 	
 	Contract getContractDetailsForReport(Contract obj) throws Exception;
 
@@ -77,6 +77,7 @@ public interface IContractReportRepository {
 
 	List<Contract> getTheListOfExpiringDocs(Contract obj) throws Exception;
 
-	
+
+
 
 }

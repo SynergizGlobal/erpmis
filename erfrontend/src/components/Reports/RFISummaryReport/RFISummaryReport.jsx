@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import styles from "./RFISummaryReport.module.css";
 import api from "../../../api/axiosInstance";
+import { FileText } from "lucide-react";
 
 const ALL_CATEGORIES_OPTION = { value: "ALL", label: "All Categories" };
 
@@ -47,6 +48,11 @@ export default function RFISummaryReport() {
   const [projectId, setProjectId] = useState("");
   const [contractId, setContractId] = useState("");
   const [category, setCategory] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [minDate, setMinDate] = useState("");
+  const [maxDate, setMaxDate] = useState("");
+  const [loadingDateRange, setLoadingDateRange] = useState(false);
 
   const [loadingProjects, setLoadingProjects] = useState(false);
   const [loadingContracts, setLoadingContracts] = useState(false);
@@ -89,6 +95,10 @@ export default function RFISummaryReport() {
     setContractId("");
     setCategories([]);
     setCategory("");
+    setDateFrom("");
+    setDateTo("");
+    setMinDate("");
+    setMaxDate("");
 
     if (!projectId) {
       setLoadingContracts(false);
@@ -127,6 +137,10 @@ export default function RFISummaryReport() {
 
     setCategories([]);
     setCategory("");
+    setDateFrom("");
+    setDateTo("");
+    setMinDate("");
+    setMaxDate("");
 
     if (!projectId || !contractId) {
       setLoadingCategories(false);
@@ -178,12 +192,65 @@ export default function RFISummaryReport() {
     };
   }, [projectId, contractId]);
 
+  // Available submission-date boundaries depend on project, contract, and category.
+  useEffect(() => {
+    let active = true;
+
+    setDateFrom("");
+    setDateTo("");
+    setMinDate("");
+    setMaxDate("");
+
+    if (!projectId || !contractId || !category) {
+      setLoadingDateRange(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    const fetchDateRange = async () => {
+      setLoadingDateRange(true);
+      setError("");
+
+      try {
+        const res = await api.get("/api/rfi-summary/date-range", {
+          params: {
+            projectId,
+            contractId,
+            rfiCategory: category === "ALL" ? null : category,
+          },
+        });
+
+        const payload = res?.data?.data ?? res?.data;
+        if (active) {
+          setMinDate(payload?.minDate || "");
+          setMaxDate(payload?.maxDate || "");
+        }
+      } catch (e) {
+        if (active) {
+          setError(e?.response?.data?.message || "Unable to load the available submission-date range.");
+        }
+      } finally {
+        if (active) setLoadingDateRange(false);
+      }
+    };
+
+    fetchDateRange();
+    return () => {
+      active = false;
+    };
+  }, [projectId, contractId, category]);
+
   const handleProjectChange = (event) => {
     setProjectId(event.target.value);
     setContractId("");
     setContracts([]);
     setCategories([]);
     setCategory("");
+    setDateFrom("");
+    setDateTo("");
+    setMinDate("");
+    setMaxDate("");
     setError("");
     setSuccess("");
   };
@@ -192,12 +259,31 @@ export default function RFISummaryReport() {
     setContractId(event.target.value);
     setCategories([]);
     setCategory("");
+    setDateFrom("");
+    setDateTo("");
+    setMinDate("");
+    setMaxDate("");
+    setError("");
+    setSuccess("");
+  };
+
+  const handleReset = () => {
+    setProjectId("");
+    setContractId("");
+    setContracts([]);
+    setCategories([]);
+    setCategory("");
+    setDateFrom("");
+    setDateTo("");
+    setMinDate("");
+    setMaxDate("");
     setError("");
     setSuccess("");
   };
 
   const downloadExcel = async (event) => {
     event.preventDefault();
+
     setError("");
     setSuccess("");
 
@@ -207,7 +293,19 @@ export default function RFISummaryReport() {
     }
 
     if (categories.length === 0 || !category) {
-      setError("No RFI categories are available for the selected project and contract.");
+      setError(
+        "No RFI categories are available for the selected project and contract."
+      );
+      return;
+    }
+
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      setError("From Date cannot be later than To Date.");
+      return;
+    }
+
+    if (loadingDateRange) {
+      setError("Please wait while the available date range is loading.");
       return;
     }
 
@@ -215,39 +313,79 @@ export default function RFISummaryReport() {
 
     try {
       const res = await api.get("/api/rfi-summary/report/excel", {
-        params: { projectId, contractId, rfiCategory: category === "ALL" ? null : category },
+        params: {
+          projectId,
+          contractId,
+          rfiCategory: category === "ALL" ? null : category,
+          dateFrom: dateFrom || null,
+          dateTo: dateTo || null,
+        },
         responseType: "blob",
       });
 
       const blob = new Blob([res.data], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
+
       const disposition = res.headers?.["content-disposition"] || "";
-      const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+      const match = disposition.match(
+        /filename\*?=(?:UTF-8''|")?([^";]+)/i
+      );
+
       const filename = match
         ? decodeURIComponent(match[1].replace(/"/g, "").trim())
-        : `RFI_Summary_${category}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        : `RFI_Summary_${category}_${new Date()
+            .toISOString()
+            .slice(0, 10)}.xlsx`;
 
       const url = window.URL.createObjectURL(blob);
       const anchor = document.createElement("a");
+
       anchor.href = url;
       anchor.download = filename;
+
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
+
       window.URL.revokeObjectURL(url);
+
       setSuccess("Excel report downloaded successfully.");
     } catch (e) {
-      let message =
-        e?.response?.data?.message || "Unable to download the Excel report.";
+      let message = "Unable to download the Excel report.";
+      const responseData = e?.response?.data;
 
-      try {
-        if (e?.response?.data instanceof Blob) {
-          const parsed = JSON.parse(await e.response.data.text());
-          message = parsed?.message || parsed?.error || message;
+      if (responseData instanceof Blob) {
+        try {
+          const responseText = await responseData.text();
+
+          if (responseText) {
+            try {
+              const parsed = JSON.parse(responseText);
+
+              message =
+                parsed?.message ||
+                parsed?.detail ||
+                parsed?.error ||
+                responseText;
+            } catch {
+              // Spring may return a plain-text error instead of JSON.
+              message = responseText;
+            }
+          }
+        } catch {
+          // Keep the fallback error message.
         }
-      } catch (_) {
-        // Keep the original error message if the response is not JSON.
+      } else if (typeof responseData === "string") {
+        message = responseData;
+      } else if (responseData && typeof responseData === "object") {
+        message =
+          responseData.message ||
+          responseData.detail ||
+          responseData.error ||
+          message;
+      } else if (e?.message) {
+        message = e.message;
       }
 
       setError(message);
@@ -255,6 +393,98 @@ export default function RFISummaryReport() {
       setDownloading(false);
     }
   };
+
+
+
+const handleDownloadPdf = async (event) => {
+    event.preventDefault();
+
+    setError("");
+    setSuccess("");
+
+    if (!projectId || !contractId) {
+        setError("Please select both a project and a contract.");
+        return;
+    }
+
+    if (categories.length === 0 || !category) {
+        setError("No RFI categories are available for the selected project and contract.");
+        return;
+    }
+
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+        setError("From Date cannot be later than To Date.");
+        return;
+    }
+
+    if (loadingDateRange) {
+        setError("Please wait while the available date range is loading.");
+        return;
+    }
+
+    setDownloading(true);
+
+    try {
+        const response = await api.get(
+            "/api/rfi-summary/report/pdf",
+            {
+                params: {
+                    projectId,
+                    contractId,
+                    rfiCategory: category === "ALL" ? null : category,
+                    dateFrom: dateFrom || null,
+                    dateTo: dateTo || null
+                },
+                responseType: "blob"
+            }
+        );
+
+        const blob = new Blob([response.data], {
+            type: "application/pdf"
+        });
+
+        const url = window.URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+
+        anchor.href = url;
+        anchor.download = `RFI_Summary_${category}_${new Date()
+            .toISOString()
+            .slice(0, 10)}.pdf`;
+
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+
+        window.URL.revokeObjectURL(url);
+
+        setSuccess("PDF report downloaded successfully.");
+
+    } catch (e) {
+        let message = "Unable to download the PDF report.";
+        const responseData = e?.response?.data;
+
+        if (responseData instanceof Blob) {
+            try {
+                const responseText = await responseData.text();
+                const parsed = JSON.parse(responseText);
+
+                message =
+                    parsed?.message ||
+                    parsed?.detail ||
+                    parsed?.error ||
+                    message;
+            } catch {
+                // Keep fallback error.
+            }
+        } else if (responseData?.message) {
+            message = responseData.message;
+        }
+
+        setError(message);
+    } finally {
+        setDownloading(false);
+    }
+};
 
   const showAllCategories = categories.length >= 2;
   const categoryCountLabel =
@@ -374,9 +604,53 @@ export default function RFISummaryReport() {
               </span>
             )}
           </div>
+
+          {category && (
+            <div className={styles["rfi-summary-date-range"]}>
+              <div className={styles["rfi-summary-field"]}>
+                <label htmlFor="rfi-summary-date-from">Date Of Submission From</label>
+                <input
+                  id="rfi-summary-date-from"
+                  type="date"
+                  value={dateFrom}
+                  min={minDate || undefined}
+                  max={dateTo || maxDate || undefined}
+                  onChange={(event) => setDateFrom(event.target.value)}
+                  disabled={loadingDateRange || !minDate || !maxDate || downloading}
+                />
+              </div>
+              <div className={styles["rfi-summary-field"]}>
+                <label htmlFor="rfi-summary-date-to">Date Of Submission To</label>
+                <input
+                  id="rfi-summary-date-to"
+                  type="date"
+                  value={dateTo}
+                  min={dateFrom || minDate || undefined}
+                  max={maxDate || undefined}
+                  onChange={(event) => setDateTo(event.target.value)}
+                  disabled={loadingDateRange || !minDate || !maxDate || downloading}
+                />
+              </div>
+              <div className={styles["rfi-summary-date-hint"]}>
+                {loadingDateRange
+                  ? "Loading available submission dates..."
+                  : minDate && maxDate
+                    ? `Available submission dates: ${minDate} to ${maxDate}. Leave dates blank to include the full range.`
+                    : "No submission dates are available for this selection."}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className={styles["rfi-summary-actions"]}>
+          <button
+            type="button"
+            className={styles["rfi-summary-reset"]}
+            onClick={handleReset}
+            disabled={downloading}
+          >
+            Reset
+          </button>
           <button
             type="submit"
             className={styles["rfi-summary-download"]}
@@ -385,6 +659,7 @@ export default function RFISummaryReport() {
               loadingProjects ||
               loadingContracts ||
               loadingCategories ||
+              loadingDateRange ||
               !projectId ||
               !contractId ||
               categories.length === 0 ||
@@ -393,6 +668,26 @@ export default function RFISummaryReport() {
           >
             {downloading ? "Generating Excel..." : "Download Excel"}
           </button>
+          
+          <button
+    type="button"
+    onClick={handleDownloadPdf}
+    disabled={
+        downloading ||
+        loadingProjects ||
+        loadingContracts ||
+        loadingCategories ||
+        loadingDateRange ||
+        !projectId ||
+        !contractId ||
+        categories.length === 0 ||
+        !category
+    }
+    className={styles["rfi-summary-download"]}
+>
+    <FileText size={16} />
+    {downloading ? "Generating PDF..." : "Download PDF"}
+</button>
         </div>
 
         {error && (

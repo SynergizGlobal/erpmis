@@ -1,183 +1,321 @@
-import React, { useContext, useEffect, useState } from "react";
-import { RefreshContext } from "../../../context/RefreshContext";
-import Select from "react-select";
-import styles from './ActivitiesExportReport.module.css';
+import React, { useEffect, useState } from "react";
+import styles from "./ActivitiesExportReport.module.css";
 import api from "../../../api/axiosInstance";
-import { Outlet, useLocation } from "react-router-dom";
 import { API_BASE_URL } from "../../../config";
 
+const asArray = (response) => {
+  const data = response?.data;
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.data)) return data.data;
+  if (Array.isArray(data?.content)) return data.content;
+  return [];
+};
+
+const getErrorMessage = async (error, fallback) => {
+  const data = error?.response?.data;
+
+  if (data instanceof Blob) {
+    try {
+      const text = await data.text();
+      if (text) {
+        try {
+          const parsed = JSON.parse(text);
+          return parsed?.message || parsed?.detail || parsed?.error || text;
+        } catch {
+          return text;
+        }
+      }
+    } catch {
+      // Use the fallback below.
+    }
+  }
+
+  if (typeof data === "string") return data;
+  if (data && typeof data === "object") {
+    return data.message || data.detail || data.error || fallback;
+  }
+
+  return error?.message || fallback;
+};
+
 export default function ActivitiesExportReport() {
-	const { refresh } = useContext(RefreshContext);
-	const location = useLocation();
+  const [projectOptions, setProjectOptions] = useState([]);
+  const [contractOptions, setContractOptions] = useState([]);
 
-	const [search, setSearch] = useState("");
-	const [page, setPage] = useState(1);
+  const [projectId, setProjectId] = useState("");
+  const [contractId, setContractId] = useState("");
 
-	const [projectOptions, setProjectOptions] = useState([]);
-	const [contractOptions, setContractOptions] = useState([]);
+  const [loadingProjects, setLoadingProjects] = useState(false);
+  const [loadingContracts, setLoadingContracts] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-	const [filters, setFilters] = useState({
-		project: "",
-		contract: "",
-	});
+  const loadProjects = async (selectedContractId) => {
+    setLoadingProjects(true);
+    try {
+      const response = await api.get(
+        `${API_BASE_URL}/api/activities-export/projects`,
+        {
+          params: selectedContractId
+            ? { contract_id: selectedContractId }
+            : {},
+          withCredentials: true,
+        }
+      );
 
-	//  CLEAR FILTERS   
-	const handleClearFilters = () => {
-		setFilters({
-			project: "",
-			contract: "",
-		});
-		setSearch("");
-		setPage(1);
-	};
+      const projects = asArray(response);
+      setProjectOptions(
+        projects.map((project) => ({
+          value: String(project.project_id ?? ""),
+          label: `${project.project_id ?? ""} - ${project.project_name ?? ""}`,
+        })).filter((option) => option.value !== "")
+      );
 
+      // A contract may map to a single project. Select it automatically.
+      if (selectedContractId && projects.length === 1) {
+        setProjectId(String(projects[0].project_id));
+      }
+    } catch (loadError) {
+      console.error("Error loading projects", loadError);
+      setProjectOptions([]);
+      setError("Unable to load projects. Please try again.");
+    } finally {
+      setLoadingProjects(false);
+    }
+  };
 
-	/* LOAD DROPDOWN DATA */
-	useEffect(() => {
-		loadFilters();
-	}, []);
+  const loadContracts = async (selectedProjectId) => {
+    setLoadingContracts(true);
+    try {
+      const response = await api.get(
+        `${API_BASE_URL}/api/activities-export/contracts`,
+        {
+          params: selectedProjectId
+            ? { project_id: selectedProjectId }
+            : {},
+          withCredentials: true,
+        }
+      );
 
-	const loadFilters = async () => {
-		try {
-			const projectRes = await api.get(
-				`${API_BASE_URL}/api/activities-export/projects`,
-				{ withCredentials: true }
-			);
+      setContractOptions(
+        asArray(response)
+          .map((contract) => ({
+            value: String(contract.contract_id_fk ?? ""),
+            label: `${contract.contract_id_fk ?? ""} - ${
+              contract.contract_short_name ?? ""
+            }`,
+          }))
+          .filter((option) => option.value !== "")
+      );
+    } catch (loadError) {
+      console.error("Error loading contracts", loadError);
+      setContractOptions([]);
+      setError("Unable to load contracts. Please try again.");
+    } finally {
+      setLoadingContracts(false);
+    }
+  };
 
-			const contractRes = await api.get(
-				`${API_BASE_URL}/api/activities-export/contracts`,
-				{ withCredentials: true }
-			);
+  useEffect(() => {
+    loadProjects();
+    loadContracts();
+    // Initial dropdown loading only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-			setProjectOptions(
-				(projectRes.data || []).map((p) => ({
-					value: p.project_id,
-					label: `${p.project_id} - ${p.project_name}`
-				}))
-			);
+  const handleProjectChange = (event) => {
+    const selectedProjectId = event.target.value;
+    setProjectId(selectedProjectId);
+    setContractId("");
+    setContractOptions([]);
+    setError("");
+    setSuccess("");
+    loadContracts(selectedProjectId || undefined);
+  };
 
-			setContractOptions(
-				(contractRes.data || []).map((c) => ({
-					value: c.contract_id_fk,
-					label: `${c.contract_id_fk} - ${c.contract_short_name || ""}`
-				}))
-			);
+  const handleContractChange = (event) => {
+    const selectedContractId = event.target.value;
+    setContractId(selectedContractId);
+    setError("");
+    setSuccess("");
 
-		} catch (err) {
-			console.error("Error loading filters", err);
-		}
-	};
+    if (selectedContractId) {
+      loadProjects(selectedContractId);
+    } else {
+      loadProjects();
+      loadContracts(projectId || undefined);
+    }
+  };
 
+  const handleReset = () => {
+    setProjectId("");
+    setContractId("");
+    setProjectOptions([]);
+    setContractOptions([]);
+    setError("");
+    setSuccess("");
+    loadProjects();
+    loadContracts();
+  };
 
-	/* GENERATE REPORT */
-	const handleGenerateReport = async () => {
-		try {
-			const response = await api.post(
-				"/api/activities-export/generate",
-				{
-					contract_id_fk: filters.contract,
-					project_id: filters.project
-				},
-				{
-					responseType: "blob",
-					withCredentials: true
-				}
-			);
+  const handleGenerateReport = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
 
-			const blob = new Blob([response.data], {
-				type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-			});
+    setGenerating(true);
 
-			const url = window.URL.createObjectURL(blob);
+    try {
+      const response = await api.post(
+        "/api/activities-export/generate",
+        {
+          contract_id_fk: contractId,
+          project_id: projectId,
+        },
+        {
+          responseType: "blob",
+          withCredentials: true,
+        }
+      );
 
-			const link = document.createElement("a");
-			link.href = url;
+      // Some backends return an error message as a blob even when the request
+      // uses responseType: "blob". Detect that instead of downloading it as Excel.
+      const contentType = response.headers?.["content-type"] || "";
+      if (contentType.includes("application/json") || contentType.includes("text/")) {
+        const responseText = await new Blob([response.data]).text();
+        throw new Error(responseText || "The server did not return an Excel file.");
+      }
 
-			const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-			link.setAttribute(
-				"download",
-				`Activities_Export_Report_${timestamp}.xlsx`
-			);
+      const blob = new Blob([response.data], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
 
-			document.body.appendChild(link);
-			link.click();
-			link.remove();
+      anchor.href = url;
+      anchor.download = `Activities_Export_Report_${timestamp}.xlsx`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.URL.revokeObjectURL(url);
 
-			window.URL.revokeObjectURL(url);
+      setSuccess("Activities Excel report generated and downloaded successfully.");
+    } catch (generateError) {
+      const message = await getErrorMessage(
+        generateError,
+        "Unable to generate the activities report. Please try again."
+      );
+      setError(message);
+      console.error("Error generating activities report", generateError);
+    } finally {
+      setGenerating(false);
+    }
+  };
 
-		} catch (error) {
-			console.log("Status:", error.response?.status);
+  return (
+    <main className={styles["activities-page"]}>
+      <header className={styles["activities-header"]}>
+        <h2>Activities Export Report</h2>
+		<p>
+		  Select a project and contract to filter the activities, or leave both blank to download all activities.
+		</p>
+      </header>
 
-			if (error.response?.data instanceof Blob) {
-				const text = await error.response.data.text();
-				console.log("Backend Error:", text);
-			}
+      <form className={styles["activities-card"]} onSubmit={handleGenerateReport}>
+	  <div className={styles["activities-fields"]}>
+	    <div className={styles["activities-field"]}>
+	      <label htmlFor="activities-project">
+	        Project ({projectOptions.length} available)
+	      </label>
 
-			console.log("Payload:", {
-				contract_id_fk: filters.contract,
-				project_id: filters.project
-			});
-		}
-	};
+	      <select
+	        id="activities-project"
+	        value={projectId}
+	        onChange={handleProjectChange}
+	        disabled={loadingProjects || generating}
+	      >
+	        <option value="">
+	          {loadingProjects ? "Loading projects..." : "Select project"}
+	        </option>
 
-	return (
-		<div className={styles.container}>
-			{/* Top Bar */}
-			<div className="pageHeading">
-				<h2>Activities Export Report</h2>
-				<div className="rightBtns">&nbsp;</div>
-			</div>
+	        {projectOptions.map((project) => (
+	          <option key={project.value} value={project.value}>
+	            {project.label}
+	          </option>
+	        ))}
+	      </select>
+	    </div>
 
-			<div className="innerPage">
-				<div className="form-row">
-					{/* HOD */}
-					<div className="form-field">
-						<label className={styles.label}>Project</label>
-						<Select
-							options={projectOptions}
-							value={projectOptions.find((o) => o.value === filters.project) || null}
-							onChange={(opt) =>
-								setFilters({ ...filters, project: opt.value })
-							}
-							placeholder="Select Project"
-							className={styles.filterOptions}
-						/>
-					</div>
+	    <div className={styles["activities-field"]}>
+	      <label htmlFor="activities-contract">
+	        Contract ({contractOptions.length} available)
+	      </label>
 
-					{/* Contract */}
-					<div className="form-field">
-						<label className={styles.label}>Contract</label>
-						<Select
-							options={contractOptions}
-							value={contractOptions.find((o) => o.value === filters.contract) || null}
-							onChange={(opt) =>
-								setFilters({ ...filters, contract: opt.value })
-							}
-							placeholder="Select Contract"
-							className={styles.filterOptions}
-						/>
-					</div>
-				</div>
+	      <select
+	        id="activities-contract"
+	        value={contractId}
+	        onChange={handleContractChange}
+	        disabled={loadingContracts || generating}
+	      >
+	        <option value="">
+	          {loadingContracts ? "Loading contracts..." : "Select contract"}
+	        </option>
 
-				{/* BUTTON ROW */}
-				<div className="form-action-btns">
-					<button
-						className="btn btn-2 btn-primary"
-						onClick={handleClearFilters}
-					>
-						Clear Filters
-					</button>
+	        {contractOptions.map((contract) => (
+	          <option key={contract.value} value={contract.value}>
+	            {contract.label}
+	          </option>
+	        ))}
+	      </select>
+	    </div>
+	  </div>
 
-					<button
-						className="btn btn-2 btn-primary"
-						onClick={handleGenerateReport}
-					>
-						Generate Report
-					</button>
-				</div>
-			</div>
+        {generating && (
+          <div className={styles["activities-loading"]} role="status" aria-live="polite">
+            <span className={styles.spinner} aria-hidden="true" />
+            <div>
+              <strong>Generating activities report...</strong>
+              <p>Please wait while the Excel file is being prepared. Do not close this page.</p>
+            </div>
+          </div>
+        )}
 
-			<Outlet />
-		</div>
-	);
+        <div className={styles["activities-actions"]}>
+          <button
+            type="button"
+            className={styles["activities-reset"]}
+            onClick={handleReset}
+            disabled={generating || loadingProjects || loadingContracts}
+          >
+            Reset
+          </button>
+          <button
+            type="submit"
+            className={styles["activities-generate"]}
+            disabled={
+              generating ||
+              loadingProjects ||
+              loadingContracts 
+            }
+          >
+            {generating && <span className={styles["button-spinner"]} aria-hidden="true" />}
+            {generating ? "Generating Excel..." : "Generate Report"}
+          </button>
+        </div>
+
+        {error && (
+          <div className={`${styles["activities-alert"]} ${styles.error}`} role="alert">
+            {error}
+          </div>
+        )}
+        {success && (
+          <div className={`${styles["activities-alert"]} ${styles.success}`} role="status">
+            {success}
+          </div>
+        )}
+      </form>
+    </main>
+  );
 }

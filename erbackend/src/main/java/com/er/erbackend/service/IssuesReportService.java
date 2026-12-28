@@ -22,8 +22,12 @@ public class IssuesReportService implements IIssuesReportService{
 	}
 
 	@Override
-	public List<Issue> getContractsListInIssuesReport(Issue obj) throws Exception {
-		return issuesRepo.getContractsListInIssuesReport(obj);
+	public List<Issue> getContractsListInIssuesReport(Issue obj, String userId, boolean fullAccess) throws Exception {
+		return issuesRepo.getContractsListInIssuesReport(
+	            obj,
+	            userId,
+	            fullAccess
+	    );
 	}
 
 	@Override

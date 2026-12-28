@@ -7,7 +7,7 @@ import com.er.erbackend.DTO.Contract;
 
 public interface IContractReportService {
 
-	List<Contract> getProjectList() throws Exception;
+	List<Contract> getProjectList(String userId, boolean fullAccess) throws Exception;
 
 
 	List<Contract> getHODListInContractReport(Contract obj) throws Exception;
@@ -32,7 +32,7 @@ public interface IContractReportService {
 	Map<String,List<Contract>> getContractsDocBGInsuranceForReport(Contract obj) throws Exception;
 	Map<String,List<Contract>> getContractsDocBGInsuranceForAutoEmailReport(Contract obj) throws Exception;
 	
-	List<Contract> getContractListInContractReport(Contract obj) throws Exception;
+	List<Contract> getContractListInContractReport(Contract obj, String userId, boolean fullAccess) throws Exception;
 
 	Contract getContractDetailsForReport(Contract obj) throws Exception;
 

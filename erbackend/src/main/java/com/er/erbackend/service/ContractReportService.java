@@ -15,8 +15,8 @@ public class ContractReportService implements IContractReportService {
 	@Autowired
 	private IContractReportRepository contractReportRepository;
 	@Override
-	public List<Contract> getProjectList() throws Exception {
-		return contractReportRepository.getProjectList();
+	public List<Contract> getProjectList(String userId, boolean fullAccess) throws Exception {
+		return contractReportRepository.getProjectList(userId, fullAccess);
 	}
 	@Override
 	public List<Contract> getHODListInContractReport(Contract obj) throws Exception {
@@ -80,8 +80,9 @@ public class ContractReportService implements IContractReportService {
 	}
 
 	@Override
-	public List<Contract> getContractListInContractReport(Contract obj) throws Exception {
-		return contractReportRepository.getContractListInContractReport(obj);
+	public List<Contract> getContractListInContractReport(
+		    Contract obj, String userId, boolean hasFullAccess) throws Exception {
+		return contractReportRepository.getContractListInContractReport(obj, userId, hasFullAccess);
 	}
 
 	@Override
@@ -192,5 +193,6 @@ public class ContractReportService implements IContractReportService {
 	public List<Contract> getTheListOfExpiringDocs(Contract obj) throws Exception {
 		return contractReportRepository.getTheListOfExpiringDocs(obj);
 	}
+	
 
 }

@@ -9,8 +9,6 @@ import com.er.erbackend.DTO.Issue;
 public interface IIssuesReportRepository {
 	
 	List<Issue> getWorksListInIssuesReport(Issue obj) throws Exception;
-
-	List<Issue> getContractsListInIssuesReport(Issue obj) throws Exception;
 	
 	List<Issue> getHODListInIssuesReport(Issue obj) throws Exception;
 	
@@ -31,5 +29,7 @@ public interface IIssuesReportRepository {
 	List<Issue> IssuesSummaryData(Issue obj) throws Exception;
 
 	List<Issue> getUnresolvedIssues();
+
+	List<Issue> getContractsListInIssuesReport(Issue obj, String userId, boolean fullAccess) throws Exception;
 
 }

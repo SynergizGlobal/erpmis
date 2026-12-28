@@ -2,6 +2,9 @@ package com.er.erbackend.controller;
 
 import java.io.File;
 import java.math.BigInteger;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -73,6 +76,7 @@ import org.docx4j.wml.TcPrInner.TcBorders;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -97,137 +101,135 @@ public class IssuesDetailsReportController {
     @Autowired
     private IssuesReportService issueService1;
 
-    private static final Logger logger = LoggerFactory.getLogger(IssuesDetailsReportController.class);
+    @Value("${storage.base.path}")
+	private String storageBasePath;
 
-    /* =========================================================
-       DOWNLOAD ISSUE DETAILS REPORT (WITH FILTERS)
-       ========================================================= */
-    @PostMapping("/generate")
-    public ResponseEntity<byte[]> generateIssueDetailsReport(@RequestBody Issue obj) {
-        try {
+	private static final Logger logger = LoggerFactory.getLogger(IssuesDetailsReportController.class);
 
-            String currentDate = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
-            byte[] fileBytes = buildIssueDetailsReport(currentDate, obj);
+	/*
+	 * ========================================================= DOWNLOAD ISSUE
+	 * DETAILS REPORT (WITH FILTERS)
+	 * =========================================================
+	 */
+	@PostMapping("/generate")
+	public ResponseEntity<byte[]> generateIssueDetailsReport(@RequestBody Issue obj) {
+		try {
 
-            String fileName = "Issues_Report_" + currentDate + ".docx";
+			String currentDate = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+			byte[] fileBytes = buildIssueDetailsReport(currentDate, obj);
 
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + fileName)
-                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                    .body(fileBytes);
+			String fileName = "Issues_Report_" + currentDate + ".docx";
 
-        } catch (Exception e) {
-            logger.error("Error generating issue details report", e);
-            return ResponseEntity.internalServerError().build();
-        }
-    }
+			return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + fileName)
+					.contentType(MediaType.APPLICATION_OCTET_STREAM).body(fileBytes);
 
-    /* =========================================================
-       DOWNLOAD BY ISSUE ID
-       ========================================================= */
-    @PostMapping("/generate/{issueId}")
-    public ResponseEntity<byte[]> generateByIssueId(@PathVariable("issueId") String issueId) {
-        try {
+		} catch (Exception e) {
+			logger.error("Error generating issue details report", e);
+			return ResponseEntity.internalServerError().build();
+		}
+	}
 
-            Issue obj = new Issue();
-            obj.setIssue_id(issueId);
+	/*
+	 * ========================================================= DOWNLOAD BY ISSUE
+	 * ID =========================================================
+	 */
+	@PostMapping("/generate/{issueId}")
+	public ResponseEntity<byte[]> generateByIssueId(@PathVariable("issueId") String issueId) {
+		try {
 
-            String currentDate = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
-            byte[] fileBytes = buildIssueDetailsReport(currentDate, obj);
+			Issue obj = new Issue();
+			obj.setIssue_id(issueId);
 
-            String fileName = "Issue_Details_" + currentDate + ".docx";
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + fileName)
-                    .contentType(
-                        MediaType.parseMediaType(
-                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                        )
-                    )
-                    .body(fileBytes);
+			String currentDate = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+			byte[] fileBytes = buildIssueDetailsReport(currentDate, obj);
 
-        } catch (Exception e) {
-            logger.error("Error generating issue details report by ID", e);
-            return ResponseEntity.internalServerError().build();
-        }
-    }
+			String fileName = "Issue_Details_" + currentDate + ".docx";
+			return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + fileName)
+					.contentType(MediaType
+							.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+					.body(fileBytes);
 
-    /* =========================================================
-       CORE DOCUMENT BUILD METHOD
-       ========================================================= */
-    private byte[] buildIssueDetailsReport(String currentDate, Issue obj) throws Exception {
+		} catch (Exception e) {
+			logger.error("Error generating issue details report by ID", e);
+			return ResponseEntity.internalServerError().build();
+		}
+	}
 
-        String reportCreatedDate =
-                new SimpleDateFormat("dd-MM-yyyy hh:mm aa").format(new Date());
+	/*
+	 * ========================================================= CORE DOCUMENT BUILD
+	 * METHOD =========================================================
+	 */
+	private byte[] buildIssueDetailsReport(String currentDate, Issue obj) throws Exception {
 
-        Issue issueDetails = issueService.getIssue(obj);
-        List<Issue> issueHistory = issueService.getIssueHistory(obj);
+		String reportCreatedDate = new SimpleDateFormat("dd-MM-yyyy hh:mm aa").format(new Date());
 
-        boolean landscape = true;
-        WordprocessingMLPackage wordMLPackage =
-                WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
+		Issue issueDetails = issueService.getIssue(obj);
+		List<Issue> issueHistory = issueService.getIssueHistory(obj);
 
-        MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
-        ObjectFactory factory = Context.getWmlObjectFactory();
+		boolean landscape = true;
+		WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
 
-        /* ============ HEADER ============ */
-        String headerTextMiddle = "PMIS Report - Issue Details";
-        String headerTextRight = reportCreatedDate;
+		MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
+		ObjectFactory factory = Context.getWmlObjectFactory();
 
-        Relationship relationship = createHeaderPart(
-                wordMLPackage,
-                mp,
-                factory,
-                null, // 🚀 remove image path for now (nginx issue)
-                JcEnumeration.CENTER,
-                headerTextMiddle,
-                headerTextRight
-        );
+		/* ============ HEADER ============ */
 
-        createHeaderReference(wordMLPackage, mp, factory, relationship);
-        relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
-        createFooterReference(wordMLPackage, mp, factory, relationship);
+		String headerTextMiddle = "PMIS Report - Issue Details";
+		String headerTextRight = reportCreatedDate;
 
-        /* ============ TABLE CONTENT ============ */
-        DocxTableCreationForIssueDetailsReport
-                .createTableForIssuesDetailsReport(
-                        wordMLPackage,
-                        mp,
-                        factory,
-                        issueDetails,
-                        issueHistory
-                );
+		Path logoPath = Paths.get(storageBasePath, "resources", "images", "report_logo_swrpmis.png").toAbsolutePath()
+				.normalize();
 
-        /* ============ EXPORT FILE ============ */
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        wordMLPackage.save(bos);
-        return bos.toByteArray();
-    }
-    
+		logger.info("Issue Details Report Logo Path: {}", logoPath);
+
+		if (!Files.exists(logoPath) || !Files.isRegularFile(logoPath)) {
+			throw new java.io.FileNotFoundException("Issue Details Report logo not found: " + logoPath);
+		}
+
+		Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, logoPath.toString(),
+				JcEnumeration.CENTER, headerTextMiddle, headerTextRight);
+
+		createHeaderReference(wordMLPackage, mp, factory, relationship);
+
+		/* ============ FOOTER ============ */
+
+		relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
+
+		createFooterReference(wordMLPackage, mp, factory, relationship);
+		/* ============ TABLE CONTENT ============ */
+		DocxTableCreationForIssueDetailsReport.createTableForIssuesDetailsReport(wordMLPackage, mp, factory,
+				issueDetails, issueHistory);
+
+		/* ============ EXPORT FILE ============ */
+		ByteArrayOutputStream bos = new ByteArrayOutputStream();
+		wordMLPackage.save(bos);
+		return bos.toByteArray();
+	}
 
 	/**
 	 * Creates a WordprocessingMLPackage, using default page size and orientation.
 	 * From 2.7.1, these are read from docx4j.properties, or if not found, default
 	 * to A4 portrait.
 	 * 
-	 * The WordprocessingMLPackage contains a MainDocumentPart (with content), 
+	 * The WordprocessingMLPackage contains a MainDocumentPart (with content),
 	 * Styles part, DocPropsCorePart part, and DocPropsExtendedPart.
 	 */
 	public static WordprocessingMLPackage createPackage() throws InvalidFormatException {
-		
-		String papersize= Docx4jProperties.getProperties().getProperty("docx4j.PageSize", "A4");
+
+		String papersize = Docx4jProperties.getProperties().getProperty("docx4j.PageSize", "A4");
 		logger.info("Using paper size: " + papersize);
-		
-		String landscapeString = Docx4jProperties.getProperties().getProperty("docx4j.PageOrientationLandscape", "false");
-		boolean landscape= Boolean.parseBoolean(landscapeString);
+
+		String landscapeString = Docx4jProperties.getProperties().getProperty("docx4j.PageOrientationLandscape",
+				"false");
+		boolean landscape = Boolean.parseBoolean(landscapeString);
 		logger.info("Landscape orientation: " + landscape);
-		
-		return createPackage(
-				PageSizePaper.valueOf(papersize), landscape); 
+
+		return createPackage(PageSizePaper.valueOf(papersize), landscape);
 	}
-	
+
 	/**
-	 * Creates a WordprocessingMLPackage, containing a MainDocumentPart (with content), 
-	 * Styles part, DocPropsCorePart part, and DocPropsExtendedPart.
+	 * Creates a WordprocessingMLPackage, containing a MainDocumentPart (with
+	 * content), Styles part, DocPropsCorePart part, and DocPropsExtendedPart.
 	 * 
 	 * The content contains sectPr specifying paper size and orientation.
 	 * 
@@ -236,176 +238,185 @@ public class IssuesDetailsReportController {
 	 * @return
 	 * @throws InvalidFormatException
 	 */
-	public static WordprocessingMLPackage createPackage(PageSizePaper sz, boolean landscape ) throws InvalidFormatException {
-		
-				
+	public static WordprocessingMLPackage createPackage(PageSizePaper sz, boolean landscape)
+			throws InvalidFormatException {
+
 		// Create a package
 		WordprocessingMLPackage wmlPack = new WordprocessingMLPackage();
 
 		// Create main document part
-		MainDocumentPart wordDocumentPart = new MainDocumentPart();		
-		
+		MainDocumentPart wordDocumentPart = new MainDocumentPart();
+
 		// Create main document part content
 		org.docx4j.wml.ObjectFactory factory = Context.getWmlObjectFactory();
-		org.docx4j.wml.Body  body = factory.createBody();		
+		org.docx4j.wml.Body body = factory.createBody();
 		org.docx4j.wml.Document wmlDocumentEl = factory.createDocument();
-		
+
 		wmlDocumentEl.setBody(body);
-		
+
 		// Create a basic sectPr using our Page model
 		PageDimensions page = new PageDimensions();
 		page.setPgSize(sz, landscape);
-		
+
 		SectPr sectPr = factory.createSectPr();
 		body.setSectPr(sectPr);
-		sectPr.setPgSz(  page.getPgSz() );
-		sectPr.setPgMar( page.getPgMar() );
-				
+		sectPr.setPgSz(page.getPgSz());
+		sectPr.setPgMar(page.getPgMar());
+
 		// Put the content in the part
 		wordDocumentPart.setJaxbElement(wmlDocumentEl);
-						
+
 		// Add the main document part to the package relationships
 		// (creating it if necessary)
 		wmlPack.addTargetPart(wordDocumentPart);
-				
+
 		// Create a styles part
 		Part stylesPart = new org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart();
 		try {
 			((org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart) stylesPart)
 					.unmarshalDefaultStyles();
-			
+
 			// Add the styles part to the main document part relationships
 			// (creating it if necessary)
-			wordDocumentPart.addTargetPart(stylesPart); // NB - add it to main doc part, not package!			
-			
+			wordDocumentPart.addTargetPart(stylesPart); // NB - add it to main doc part, not package!
+
 		} catch (Exception e) {
 			// TODO: handle exception
-			//e.printStackTrace();	
+			// e.printStackTrace();
 			logger.error(e.getMessage(), e);
 		}
-		
+
 		// Metadata: docx4j 2.7.1 can populate some of this from docx4j.properties
 		// See SaveToZipFile
 		DocPropsCorePart core = new DocPropsCorePart();
 		org.docx4j.docProps.core.ObjectFactory coreFactory = new org.docx4j.docProps.core.ObjectFactory();
-		core.setJaxbElement(coreFactory.createCoreProperties() );
+		core.setJaxbElement(coreFactory.createCoreProperties());
 		wmlPack.addTargetPart(core);
-			
-		
+
 		DocPropsExtendedPart app = new DocPropsExtendedPart();
 		org.docx4j.docProps.extended.ObjectFactory extFactory = new org.docx4j.docProps.extended.ObjectFactory();
-		app.setJaxbElement(extFactory.createProperties() );
-		wmlPack.addTargetPart(app);	
-		
-    	// DocumentSettingsPart (/word/settings.xml)
-        // Set overrideTableStyleFontSizeAndJustification to true,
-        // like Word 2010/2013/2016.  Since v3.3.0
-    	DocumentSettingsPart dsp = new DocumentSettingsPart();
-    	wmlPack.getMainDocumentPart().addTargetPart(dsp);
-    	dsp.setJaxbElement(new CTSettings());
-    	dsp.setOverrideTableStyleFontSizeAndJustification(true);
-				
+		app.setJaxbElement(extFactory.createProperties());
+		wmlPack.addTargetPart(app);
+
+		// DocumentSettingsPart (/word/settings.xml)
+		// Set overrideTableStyleFontSizeAndJustification to true,
+		// like Word 2010/2013/2016. Since v3.3.0
+		DocumentSettingsPart dsp = new DocumentSettingsPart();
+		wmlPack.getMainDocumentPart().addTargetPart(dsp);
+		dsp.setJaxbElement(new CTSettings());
+		dsp.setOverrideTableStyleFontSizeAndJustification(true);
+
 		// Return the new package
 		return wmlPack;
-		
-	}
-	
 
-	public void setDocSectionBreak(WordprocessingMLPackage wordPackage,String orientation){
-	      try{
-	         SectPr sectPr=null;
-	         ObjectFactory objectFactory = new ObjectFactory();
-	         sectPr = objectFactory.createSectPr();
-	    	  
-	    	  
-	         PgSz landscape = new PgSz(); 
-	          
-	         if("landscape".equalsIgnoreCase(orientation)){
-	        	 landscape.setH(BigInteger.valueOf(11906));
-		         landscape.setW(BigInteger.valueOf(16383));		          
-		         /*sectPr = (org.docx4j.wml.SectPr)org.docx4j.XmlUtils.unmarshalString("<w:sectPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
-	                    + "<w:pgSz w:w=\"16839\" w:h=\"11907\" w:orient=\""+temp.orientation+"\"/>"
-	                    + "</w:sectPr>");*/
-	             landscape.setOrient(STPageOrientation.LANDSCAPE);   
-	         }else{
-	             /*sectPr = (org.docx4j.wml.SectPr)org.docx4j.XmlUtils.unmarshalString("<w:sectPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
-	                          + "<w:pgSz w:w=\"16839\" w:h=\"11907\" />"                          + "</w:sectPr>");*/
-	             landscape.setOrient(STPageOrientation.PORTRAIT);
-	         }
-	         sectPr.setPgSz(landscape);
-	         P p = objectFactory.createP();
-	         PPr createPPr = objectFactory.createPPr();
-	         createPPr.setSectPr(sectPr);
-	         p.setPPr(createPPr);
-	         
-	         /*wordPackage.getMainDocumentPart().addAltChunk(
-	               org.docx4j.openpackaging.parts.WordprocessingML.AltChunkType.Html,
-	               sectionContent.toString().getBytes());*/
-	         /*org.docx4j.wml.Br objBr = new org.docx4j.wml.Br();
-	         objBr.setType(org.docx4j.wml.STBrType.PAGE);
-	         wordPackage.getMainDocumentPart().addObject(objBr);*/
-	         
-	         wordPackage.getMainDocumentPart().addObject(p);
-	    }catch (Exception e) {
+	}
+
+	public void setDocSectionBreak(WordprocessingMLPackage wordPackage, String orientation) {
+		try {
+			SectPr sectPr = null;
+			ObjectFactory objectFactory = new ObjectFactory();
+			sectPr = objectFactory.createSectPr();
+
+			PgSz landscape = new PgSz();
+
+			if ("landscape".equalsIgnoreCase(orientation)) {
+				landscape.setH(BigInteger.valueOf(11906));
+				landscape.setW(BigInteger.valueOf(16383));
+				/*
+				 * sectPr = (org.docx4j.wml.SectPr)org.docx4j.XmlUtils.
+				 * unmarshalString("<w:sectPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+				 * + "<w:pgSz w:w=\"16839\" w:h=\"11907\" w:orient=\""+temp.orientation+"\"/>" +
+				 * "</w:sectPr>");
+				 */
+				landscape.setOrient(STPageOrientation.LANDSCAPE);
+			} else {
+				/*
+				 * sectPr = (org.docx4j.wml.SectPr)org.docx4j.XmlUtils.
+				 * unmarshalString("<w:sectPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+				 * + "<w:pgSz w:w=\"16839\" w:h=\"11907\" />" + "</w:sectPr>");
+				 */
+				landscape.setOrient(STPageOrientation.PORTRAIT);
+			}
+			sectPr.setPgSz(landscape);
+			P p = objectFactory.createP();
+			PPr createPPr = objectFactory.createPPr();
+			createPPr.setSectPr(sectPr);
+			p.setPPr(createPPr);
+
+			/*
+			 * wordPackage.getMainDocumentPart().addAltChunk(
+			 * org.docx4j.openpackaging.parts.WordprocessingML.AltChunkType.Html,
+			 * sectionContent.toString().getBytes());
+			 */
+			/*
+			 * org.docx4j.wml.Br objBr = new org.docx4j.wml.Br();
+			 * objBr.setType(org.docx4j.wml.STBrType.PAGE);
+			 * wordPackage.getMainDocumentPart().addObject(objBr);
+			 */
+
+			wordPackage.getMainDocumentPart().addObject(p);
+		} catch (Exception e) {
 			e.printStackTrace();
 		}
-	      
+
 	}
-	
-	 private void changeOrientation(MainDocumentPart mdp, STPageOrientation stPageOrientation) {
-          ObjectFactory objectFactory = new ObjectFactory();
-          SectPr sectionLandscape = objectFactory.createSectPr();
-          SectPr.PgSz landscape = new SectPr.PgSz();
-          landscape.setOrient(stPageOrientation);
-          landscape.setH(BigInteger.valueOf(11906));
-          landscape.setW(BigInteger.valueOf(16383));
-          sectionLandscape.setPgSz(landscape);
-          org.docx4j.wml.P p = objectFactory.createP();
-          PPr createPPr = objectFactory.createPPr();
-          createPPr.setSectPr(sectionLandscape);
-          p.setPPr(createPPr);
-          mdp.addObject(p);
-    }
 
-    public static P newImage( WordprocessingMLPackage wordMLPackage, byte[] bytes, 
-            String filenameHint, String altText, int id1, int id2) throws Exception {
-    	
-    	Integer HEADER_TOP_OFFSET = 0;
-    	
-        BinaryPartAbstractImage imagePart = BinaryPartAbstractImage.createImagePart(wordMLPackage, bytes);
-        Inline inline = imagePart.createImageInline( filenameHint, altText, id1, id2,8500,false);
-        
-        /*String anchorXml = XmlUtils.marshaltoString(inline, true, false, Context.jc, Namespaces.NS_WORD12, "anchor",
-                Inline.class);
-           
-             org.docx4j.dml.ObjectFactory dmlFactory = new org.docx4j.dml.ObjectFactory();
-            org.docx4j.dml.wordprocessingDrawing.ObjectFactory wordDmlFactory = new org.docx4j.dml.wordprocessingDrawing.ObjectFactory();
+	private void changeOrientation(MainDocumentPart mdp, STPageOrientation stPageOrientation) {
+		ObjectFactory objectFactory = new ObjectFactory();
+		SectPr sectionLandscape = objectFactory.createSectPr();
+		SectPr.PgSz landscape = new SectPr.PgSz();
+		landscape.setOrient(stPageOrientation);
+		landscape.setH(BigInteger.valueOf(11906));
+		landscape.setW(BigInteger.valueOf(16383));
+		sectionLandscape.setPgSz(landscape);
+		org.docx4j.wml.P p = objectFactory.createP();
+		PPr createPPr = objectFactory.createPPr();
+		createPPr.setSectPr(sectionLandscape);
+		p.setPPr(createPPr);
+		mdp.addObject(p);
+	}
 
-        
-        Anchor anchor = (Anchor) XmlUtils.unmarshalString(anchorXml, Context.jc, Anchor.class);
-        
-        anchor.setSimplePos(dmlFactory.createCTPoint2D());
-       anchor.getSimplePos().setX(20L);
-       anchor.getSimplePos().setY(50L);
-       anchor.setSimplePosAttr(false);
-       anchor.setPositionH(wordDmlFactory.createCTPosH());
-       anchor.getPositionH().setAlign(STAlignH.CENTER);
-       anchor.getPositionH().setRelativeFrom(STRelFromH.MARGIN);
-       anchor.setPositionV(wordDmlFactory.createCTPosV());
-       anchor.getPositionV().setPosOffset(HEADER_TOP_OFFSET);
-       anchor.getPositionV().setRelativeFrom(STRelFromV.PAGE);
-       anchor.setWrapNone(wordDmlFactory.createCTWrapNone());*/
-       
-        
-        ObjectFactory factory = new ObjectFactory();
-        P  p = factory.createP();
-        R  run = factory.createR();
-        p.getContent().add(run);
-        Drawing drawing = factory.createDrawing();      
-        run.getContent().add(drawing);       
-        drawing.getAnchorOrInline().add(inline);
-        
-        PPr pPr = p.getPPr();
+	public static P newImage(WordprocessingMLPackage wordMLPackage, byte[] bytes, String filenameHint, String altText,
+			int id1, int id2) throws Exception {
+
+		Integer HEADER_TOP_OFFSET = 0;
+
+		BinaryPartAbstractImage imagePart = BinaryPartAbstractImage.createImagePart(wordMLPackage, bytes);
+		Inline inline = imagePart.createImageInline(filenameHint, altText, id1, id2, 8500, false);
+
+		/*
+		 * String anchorXml = XmlUtils.marshaltoString(inline, true, false, Context.jc,
+		 * Namespaces.NS_WORD12, "anchor", Inline.class);
+		 * 
+		 * org.docx4j.dml.ObjectFactory dmlFactory = new org.docx4j.dml.ObjectFactory();
+		 * org.docx4j.dml.wordprocessingDrawing.ObjectFactory wordDmlFactory = new
+		 * org.docx4j.dml.wordprocessingDrawing.ObjectFactory();
+		 * 
+		 * 
+		 * Anchor anchor = (Anchor) XmlUtils.unmarshalString(anchorXml, Context.jc,
+		 * Anchor.class);
+		 * 
+		 * anchor.setSimplePos(dmlFactory.createCTPoint2D());
+		 * anchor.getSimplePos().setX(20L); anchor.getSimplePos().setY(50L);
+		 * anchor.setSimplePosAttr(false);
+		 * anchor.setPositionH(wordDmlFactory.createCTPosH());
+		 * anchor.getPositionH().setAlign(STAlignH.CENTER);
+		 * anchor.getPositionH().setRelativeFrom(STRelFromH.MARGIN);
+		 * anchor.setPositionV(wordDmlFactory.createCTPosV());
+		 * anchor.getPositionV().setPosOffset(HEADER_TOP_OFFSET);
+		 * anchor.getPositionV().setRelativeFrom(STRelFromV.PAGE);
+		 * anchor.setWrapNone(wordDmlFactory.createCTWrapNone());
+		 */
+
+		ObjectFactory factory = new ObjectFactory();
+		P p = factory.createP();
+		R run = factory.createR();
+		p.getContent().add(run);
+		Drawing drawing = factory.createDrawing();
+		run.getContent().add(drawing);
+		drawing.getAnchorOrInline().add(inline);
+
+		PPr pPr = p.getPPr();
 		if (pPr == null) {
 			pPr = factory.createPPr();
 		}
@@ -417,125 +428,107 @@ public class IssuesDetailsReportController {
 		pPr.setJc(jc);
 		p.setPPr(pPr);
 
-        return p;
-    } 
-    
-    private static void addPageBreak(MainDocumentPart documentPart) {
-		 ObjectFactory objectFactory = new ObjectFactory();
-	        P paragraph = objectFactory.createP();
-	        R run = objectFactory.createR();
-	        P p = objectFactory.createP();
-	        // Create object for r
-	        R r = objectFactory.createR();
-	        p.getContent().add(r);
-	        // Create object for br
-	        Br br = objectFactory.createBr();
-	        r.getContent().add(br);
-	        br.setType(org.docx4j.wml.STBrType.PAGE);
-	        documentPart.addObject(p);
+		return p;
+	}
+
+	private static void addPageBreak(MainDocumentPart documentPart) {
+		ObjectFactory objectFactory = new ObjectFactory();
+		P paragraph = objectFactory.createP();
+		R run = objectFactory.createR();
+		P p = objectFactory.createP();
+		// Create object for r
+		R r = objectFactory.createR();
+		p.getContent().add(r);
+		// Create object for br
+		Br br = objectFactory.createBr();
+		r.getContent().add(br);
+		br.setType(org.docx4j.wml.STBrType.PAGE);
+		documentPart.addObject(p);
 	}
 
 	private String getAlphabet(int i) {
-		 return i < 0 ? "" : getAlphabet((i / 26) - 1) + (char)(65 + i % 26);
+		return i < 0 ? "" : getAlphabet((i / 26) - 1) + (char) (65 + i % 26);
 	}
-	
-	
-	
-	public Relationship createHeaderPart(
-			WordprocessingMLPackage wordprocessingMLPackage,
-			MainDocumentPart t, ObjectFactory factory,
-			String imagePath, JcEnumeration imageAlignment, String headerTextMiddle, String headerTextRight) throws Exception {
+
+	public Relationship createHeaderPart(WordprocessingMLPackage wordprocessingMLPackage, MainDocumentPart t,
+			ObjectFactory factory, String imagePath, JcEnumeration imageAlignment, String headerTextMiddle,
+			String headerTextRight) throws Exception {
 		HeaderPart headerPart = new HeaderPart();
 		Relationship rel = t.addTargetPart(headerPart);
 		// After addTargetPart, so image can be added properly
-		headerPart.setJaxbElement(getHdr(wordprocessingMLPackage, factory,
-				headerPart,imagePath,imageAlignment,headerTextMiddle,headerTextRight));
+		headerPart.setJaxbElement(getHdr(wordprocessingMLPackage, factory, headerPart, imagePath, imageAlignment,
+				headerTextMiddle, headerTextRight));
 		return rel;
 	}
-	
-	public Relationship createHeaderPart(
-			WordprocessingMLPackage wordprocessingMLPackage,
-			MainDocumentPart t, ObjectFactory factory,String headerText) throws Exception {
+
+	public Relationship createHeaderPart(WordprocessingMLPackage wordprocessingMLPackage, MainDocumentPart t,
+			ObjectFactory factory, String headerText) throws Exception {
 		HeaderPart headerPart = new HeaderPart();
 		Relationship rel = t.addTargetPart(headerPart);
 		// After addTargetPart, so image can be added properly
-		headerPart.setJaxbElement(getHdr(wordprocessingMLPackage, factory,
-				headerPart,headerText));
+		headerPart.setJaxbElement(getHdr(wordprocessingMLPackage, factory, headerPart, headerText));
 		return rel;
 	}
-	
-	public Hdr getHdr(WordprocessingMLPackage wordprocessingMLPackage,
-			ObjectFactory factory, HeaderPart sourcePart,
-			String imagePath, JcEnumeration imageAlignment, String headerTextMiddle, String headerTextRight) throws Exception {
+
+	public Hdr getHdr(WordprocessingMLPackage wordprocessingMLPackage, ObjectFactory factory, HeaderPart sourcePart,
+			String imagePath, JcEnumeration imageAlignment, String headerTextMiddle, String headerTextRight)
+			throws Exception {
 		Hdr hdr = factory.createHdr();
-		//String path = CommonConstants.DOCX_LOGO+"/docx-logo.png";
-		//String path = CommonConstants.DOCX_LOGO+"/"+"ircon-report-header.png";
+		// String path = CommonConstants.DOCX_LOGO+"/docx-logo.png";
+		// String path = CommonConstants.DOCX_LOGO+"/"+"ircon-report-header.png";
 		P p = factory.createP();
 		R r = factory.createR();
-		if(!StringUtils.isEmpty(imagePath)) {
+		if (!StringUtils.isEmpty(imagePath)) {
 			File file = new File(imagePath);
 			java.io.InputStream is = new java.io.FileInputStream(file);
-			
-			String filenameHint = null;
-	        String altText = null;
 
-	        int id1 = 0;
-	        int id2 = 1;
-			p = newImage(wordprocessingMLPackage, factory, sourcePart,
-					BufferUtil.getBytesFromInputStream(is), altText,
+			String filenameHint = null;
+			String altText = null;
+
+			int id1 = 0;
+			int id2 = 1;
+			p = newImage(wordprocessingMLPackage, factory, sourcePart, BufferUtil.getBytesFromInputStream(is), altText,
 					filenameHint, id1, id2, imageAlignment);
 		}
 		hdr.getContent().add(p);
-		
-		/*RPr boldRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA,
-				true, false, false, false);
-		
-		
-		if(!StringUtils.isEmpty(headerTextMiddle)) {
-			for (int i = 0; i < 8; i++) {
-				R.Tab rtab = factory.createRTab();
-		        JAXBElement<org.docx4j.wml.R.Tab> rtabWrapped = factory.createRTab(rtab);
-		        r.getContent().add( rtabWrapped);
-			}			
-			p.getContent().add(r);
-		
-			Text txt = factory.createText();
-			txt.setValue(headerTextMiddle);
-			r = factory.createR();
-			r.getContent().add(txt);
-			r.setRPr(boldRPr);
-			p.getContent().add(r);
-		}
-		
-		if(!StringUtils.isEmpty(headerTextRight)) {
-			for (int i = 0; i < 5; i++) {
-				R.Tab rtab = factory.createRTab();
-		        JAXBElement<org.docx4j.wml.R.Tab> rtabWrapped = factory.createRTab(rtab);
-		        r.getContent().add( rtabWrapped);
-			}
-			Text txt = factory.createText();
-			txt.setValue(headerTextRight);
-			r = factory.createR();
-			r.getContent().add(txt);
-			r.setRPr(boldRPr);
-			p.getContent().add(r);
-		}
-		
-		hdr.getContent().add(p);*/	
-		
+
+		/*
+		 * RPr boldRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA,
+		 * true, false, false, false);
+		 * 
+		 * 
+		 * if(!StringUtils.isEmpty(headerTextMiddle)) { for (int i = 0; i < 8; i++) {
+		 * R.Tab rtab = factory.createRTab(); JAXBElement<org.docx4j.wml.R.Tab>
+		 * rtabWrapped = factory.createRTab(rtab); r.getContent().add( rtabWrapped); }
+		 * p.getContent().add(r);
+		 * 
+		 * Text txt = factory.createText(); txt.setValue(headerTextMiddle); r =
+		 * factory.createR(); r.getContent().add(txt); r.setRPr(boldRPr);
+		 * p.getContent().add(r); }
+		 * 
+		 * if(!StringUtils.isEmpty(headerTextRight)) { for (int i = 0; i < 5; i++) {
+		 * R.Tab rtab = factory.createRTab(); JAXBElement<org.docx4j.wml.R.Tab>
+		 * rtabWrapped = factory.createRTab(rtab); r.getContent().add( rtabWrapped); }
+		 * Text txt = factory.createText(); txt.setValue(headerTextRight); r =
+		 * factory.createR(); r.getContent().add(txt); r.setRPr(boldRPr);
+		 * p.getContent().add(r); }
+		 * 
+		 * hdr.getContent().add(p);
+		 */
+
 		/*******************************************************************************/
 
 		RPr titleRpr = getRPr(factory, "Calibri", "000000", "24", STHint.EAST_ASIA, true, false, false, false);
 
 		Tbl table = factory.createTbl();
-		
+
 		TblPr tableProps = new TblPr();
-        CTTblLayoutType tblLayoutType = new CTTblLayoutType();
-        STTblLayoutType stTblLayoutType = STTblLayoutType.FIXED;
-        tblLayoutType.setType(stTblLayoutType);
-        tableProps.setTblLayout(tblLayoutType);
-        table.setTblPr(tableProps);
-        
+		CTTblLayoutType tblLayoutType = new CTTblLayoutType();
+		STTblLayoutType stTblLayoutType = STTblLayoutType.FIXED;
+		tblLayoutType.setType(stTblLayoutType);
+		tableProps.setTblLayout(tblLayoutType);
+		table.setTblPr(tableProps);
+
 		Tr titleRow = factory.createTr();
 		addTableCell(factory, wordprocessingMLPackage, titleRow, "", titleRpr, JcEnumeration.CENTER, true, "ffffff");
 		addTableCell(factory, wordprocessingMLPackage, titleRow, headerTextMiddle, titleRpr, JcEnumeration.CENTER, true,
@@ -546,21 +539,21 @@ public class IssuesDetailsReportController {
 		setTableAlign(factory, table, JcEnumeration.CENTER);
 
 		hdr.getContent().add(table);
-		
+
 		return hdr;
 	}
-	
+
 	public void addTableCell(ObjectFactory factory, WordprocessingMLPackage wordMLPackage, Tr tableRow, String content,
 			RPr rpr, JcEnumeration jcEnumeration, boolean hasBgColor, String backgroudColor) {
 		Tc tableCell = factory.createTc();
 		P p = factory.createP();
 		setParagraphAlign(factory, p, jcEnumeration);
-		//Text t = factory.createText();
-		//t.setValue(content);
+		// Text t = factory.createText();
+		// t.setValue(content);
 		R run = factory.createR();
 		run.setRPr(rpr);
 
-		//run.getContent().add(t);
+		// run.getContent().add(t);
 
 		p.getContent().add(run);
 		if (content != null) {
@@ -589,13 +582,13 @@ public class IssuesDetailsReportController {
 		valign.setVal(STVerticalJc.CENTER);
 		tcPr.setVAlign(valign);
 
-		//Removing space in cells
+		// Removing space in cells
 		PPr pPr = factory.createPPr();
 		Spacing spacing = new Spacing();
 		spacing.setBefore(BigInteger.TWO);
 		spacing.setAfter(BigInteger.TWO);
-		//spacing.setAfterLines(BigInteger.TEN);
-		//spacing.setBeforeLines(BigInteger.TEN);
+		// spacing.setAfterLines(BigInteger.TEN);
+		// spacing.setBeforeLines(BigInteger.TEN);
 		pPr.setSpacing(spacing);
 
 		Jc justification = factory.createJc();
@@ -650,19 +643,16 @@ public class IssuesDetailsReportController {
 		table.setTblPr(tablePr);
 	}
 
-	
-	public Hdr getHdr(WordprocessingMLPackage wordprocessingMLPackage,
-			ObjectFactory factory, HeaderPart sourcePart,String headerText) throws Exception {
+	public Hdr getHdr(WordprocessingMLPackage wordprocessingMLPackage, ObjectFactory factory, HeaderPart sourcePart,
+			String headerText) throws Exception {
 		Hdr hdr = factory.createHdr();
-		
+
 		P p = factory.createP();
-		R r = factory.createR();		
-		
-		RPr boldRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA,
-				true, false, false, false);
-		
-		
-		if(!StringUtils.isEmpty(headerText)) {			
+		R r = factory.createR();
+
+		RPr boldRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA, true, false, false, false);
+
+		if (!StringUtils.isEmpty(headerText)) {
 			PPr pPr = p.getPPr();
 			if (pPr == null) {
 				pPr = factory.createPPr();
@@ -682,21 +672,16 @@ public class IssuesDetailsReportController {
 			r.setRPr(boldRPr);
 			p.getContent().add(r);
 		}
-		
-		
-		
-		hdr.getContent().add(p);	
-		
+
+		hdr.getContent().add(p);
+
 		return hdr;
 	}
-	
-	public P newImage(WordprocessingMLPackage wordMLPackage,
-			ObjectFactory factory, HeaderPart sourcePart, byte[] bytes,
-			String filenameHint, String altText, int id1, int id2,
-			JcEnumeration jcEnumeration) throws Exception {
-		BinaryPartAbstractImage imagePart = BinaryPartAbstractImage.createImagePart(wordMLPackage,sourcePart, bytes);
-		Inline inline = imagePart.createImageInline(filenameHint, altText, id1,
-				id2, false);
+
+	public P newImage(WordprocessingMLPackage wordMLPackage, ObjectFactory factory, HeaderPart sourcePart, byte[] bytes,
+			String filenameHint, String altText, int id1, int id2, JcEnumeration jcEnumeration) throws Exception {
+		BinaryPartAbstractImage imagePart = BinaryPartAbstractImage.createImagePart(wordMLPackage, sourcePart, bytes);
+		Inline inline = imagePart.createImageInline(filenameHint, altText, id1, id2, false);
 		P p = factory.createP();
 		R run = factory.createR();
 		p.getContent().add(run);
@@ -716,45 +701,35 @@ public class IssuesDetailsReportController {
 		p.setPPr(pPr);
 		return p;
 	}
-	
-	public void createHeaderReference(
-			WordprocessingMLPackage wordprocessingMLPackage,
-			MainDocumentPart t, ObjectFactory factory, Relationship relationship)
-			throws InvalidFormatException {
-		List<SectionWrapper> sections = wordprocessingMLPackage
-				.getDocumentModel().getSections();
+
+	public void createHeaderReference(WordprocessingMLPackage wordprocessingMLPackage, MainDocumentPart t,
+			ObjectFactory factory, Relationship relationship) throws InvalidFormatException {
+
+		List<SectionWrapper> sections = wordprocessingMLPackage.getDocumentModel().getSections();
+
 		SectPr sectPr = sections.get(sections.size() - 1).getSectPr();
-		// There is always a section wrapper, but it might not contain a sectPr
+
 		if (sectPr == null) {
 			sectPr = factory.createSectPr();
 			t.addObject(sectPr);
 			sections.get(sections.size() - 1).setSectPr(sectPr);
 		}
-		/*HeaderReference headerReference = factory.createHeaderReference();
-		headerReference.setId(relationship.getId());
-		headerReference.setType(HdrFtrRef.FIRST);
-		sectPr.getEGHdrFtrReferences().add(headerReference);*/
-		
-		HeaderReference headerReference = factory.createHeaderReference();
-		headerReference = factory.createHeaderReference();
-		headerReference.setId(relationship.getId());
-		//headerReference.setType(HdrFtrRef.DEFAULT);
-		headerReference.setType(HdrFtrRef.FIRST);
-		sectPr.getEGHdrFtrReferences().add(headerReference);
-		
-		/*headerReference = factory.createHeaderReference();
-		headerReference.setId(relationship.getId());
-		//headerReference.setType(HdrFtrRef.DEFAULT);
-		headerReference.setType(HdrFtrRef.FIRST);
-		sectPr.getEGHdrFtrReferences().add(headerReference);*/
-		
-		BooleanDefaultTrue value = new BooleanDefaultTrue();
-        value.setVal(Boolean.TRUE);
-        sectPr.setTitlePg(value);        
+
+		// Header only for the first page
+		HeaderReference firstHeader = factory.createHeaderReference();
+		firstHeader.setId(relationship.getId());
+		firstHeader.setType(HdrFtrRef.FIRST);
+
+		sectPr.getEGHdrFtrReferences().add(firstHeader);
+
+		// Enable different first-page header
+		BooleanDefaultTrue titlePage = factory.createBooleanDefaultTrue();
+		titlePage.setVal(Boolean.TRUE);
+
+		sectPr.setTitlePg(titlePage);
 	}
-	
-	public void addPageBreak(WordprocessingMLPackage wordMLPackage,
-			ObjectFactory factory) {
+
+	public void addPageBreak(WordprocessingMLPackage wordMLPackage, ObjectFactory factory) {
 		MainDocumentPart documentPart = wordMLPackage.getMainDocumentPart();
 		Br breakObj = new Br();
 		breakObj.setType(STBrType.PAGE);
@@ -762,12 +737,10 @@ public class IssuesDetailsReportController {
 		paragraph.getContent().add(breakObj);
 		documentPart.addObject(paragraph);
 	}
-	
-	
-	public void addEmptyParagraph(WordprocessingMLPackage wordMLPackage,
-			MainDocumentPart t, ObjectFactory factory) throws Exception {
-		RPr titleRPr = getRPr(factory, "Calibri", "000000", "28", STHint.EAST_ASIA,
-				true, false, false, false);
+
+	public void addEmptyParagraph(WordprocessingMLPackage wordMLPackage, MainDocumentPart t, ObjectFactory factory)
+			throws Exception {
+		RPr titleRPr = getRPr(factory, "Calibri", "000000", "28", STHint.EAST_ASIA, true, false, false, false);
 		P paragraph = factory.createP();
 		setParagraphAlign(factory, paragraph, JcEnumeration.CENTER);
 		Text txt = factory.createText();
@@ -778,17 +751,13 @@ public class IssuesDetailsReportController {
 		paragraph.getContent().add(run);
 		t.addObject(paragraph);
 	}
-	
-	
-	public void addHeading(WordprocessingMLPackage wordMLPackage,
-			MainDocumentPart t, ObjectFactory factory,String contentValue) throws Exception {
-		RPr titleRPr = getRPr(factory, "Calibri", "000000", "28", STHint.EAST_ASIA,
-				true, true, false, false);
-		RPr boldRPr = getRPr(factory, "Calibri", "000000", "22", STHint.EAST_ASIA,
-				true, false, false, false);
-		RPr fontRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA,
-				false, false, false, false);		
-		
+
+	public void addHeading(WordprocessingMLPackage wordMLPackage, MainDocumentPart t, ObjectFactory factory,
+			String contentValue) throws Exception {
+		RPr titleRPr = getRPr(factory, "Calibri", "000000", "28", STHint.EAST_ASIA, true, true, false, false);
+		RPr boldRPr = getRPr(factory, "Calibri", "000000", "22", STHint.EAST_ASIA, true, false, false, false);
+		RPr fontRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA, false, false, false, false);
+
 		P paragraph = factory.createP();
 		setParagraphAlign(factory, paragraph, JcEnumeration.CENTER);
 		Text txt = factory.createText();
@@ -797,13 +766,11 @@ public class IssuesDetailsReportController {
 		run.getContent().add(txt);
 		run.setRPr(titleRPr);
 		paragraph.getContent().add(run);
-		t.addObject(paragraph);		
+		t.addObject(paragraph);
 	}
-	
-	
-	public RPr getRPr(ObjectFactory factory, String fontFamily,
-			String colorVal, String fontSize, STHint sTHint, boolean isBlod,
-			boolean isUnderLine, boolean isItalic, boolean isStrike) {
+
+	public RPr getRPr(ObjectFactory factory, String fontFamily, String colorVal, String fontSize, STHint sTHint,
+			boolean isBlod, boolean isUnderLine, boolean isItalic, boolean isStrike) {
 		RPr rPr = factory.createRPr();
 		RFonts rf = new RFonts();
 		rf.setHint(sTHint);
@@ -838,9 +805,8 @@ public class IssuesDetailsReportController {
 		rPr.setSzCs(sz);
 		return rPr;
 	}
-	
-	public void setParagraphAlign(ObjectFactory factory, P p,
-			JcEnumeration jcEnumeration) {
+
+	public void setParagraphAlign(ObjectFactory factory, P p, JcEnumeration jcEnumeration) {
 		PPr pPr = p.getPPr();
 		if (pPr == null) {
 			pPr = factory.createPPr();
@@ -853,10 +819,9 @@ public class IssuesDetailsReportController {
 		pPr.setJc(jc);
 		p.setPPr(pPr);
 	}
-	
-	public Relationship createFooterPageNumPart(
-			WordprocessingMLPackage wordprocessingMLPackage,
-			MainDocumentPart t, ObjectFactory factory) throws Exception {
+
+	public Relationship createFooterPageNumPart(WordprocessingMLPackage wordprocessingMLPackage, MainDocumentPart t,
+			ObjectFactory factory) throws Exception {
 		FooterPart footerPart = new FooterPart();
 		footerPart.setPackage(wordprocessingMLPackage);
 		footerPart.setJaxbElement(createFooterWithPageNr(factory));
@@ -866,8 +831,7 @@ public class IssuesDetailsReportController {
 	public Ftr createFooterWithPageNr(ObjectFactory factory) {
 		Ftr ftr = factory.createFtr();
 		P paragraph = factory.createP();
-		RPr fontRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA,
-				false, false, false, false);
+		RPr fontRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA, false, false, false, false);
 		R run = factory.createR();
 		run.setRPr(fontRPr);
 		paragraph.getContent().add(run);
@@ -878,17 +842,16 @@ public class IssuesDetailsReportController {
 		addFieldEnd(factory, paragraph);
 		addPageTextField(factory, paragraph, " of ");
 
-		//addPageTextField(factory, paragraph, "Test");
+		// addPageTextField(factory, paragraph, "Test");
 		addFieldBegin(factory, paragraph);
 		addTotalPageNumberField(factory, paragraph);
 		addFieldEnd(factory, paragraph);
-		//addPageTextField(factory, paragraph, "Test");
+		// addPageTextField(factory, paragraph, "Test");
 		setParagraphAlign(factory, paragraph, JcEnumeration.CENTER);
 		ftr.getContent().add(paragraph);
 		return ftr;
 	}
-	
-	
+
 	public void addFieldBegin(ObjectFactory factory, P paragraph) {
 		R run = factory.createR();
 		FldChar fldchar = factory.createFldChar();
@@ -923,8 +886,7 @@ public class IssuesDetailsReportController {
 		paragraph.getContent().add(run);
 	}
 
-	private void addPageTextField(ObjectFactory factory, P paragraph,
-			String value) {
+	private void addPageTextField(ObjectFactory factory, P paragraph, String value) {
 		R run = factory.createR();
 		Text txt = new Text();
 		txt.setSpace("preserve");
@@ -932,14 +894,10 @@ public class IssuesDetailsReportController {
 		run.getContent().add(txt);
 		paragraph.getContent().add(run);
 	}
-	
-	
-	public void createFooterReference(
-			WordprocessingMLPackage wordprocessingMLPackage,
-			MainDocumentPart t, ObjectFactory factory, Relationship relationship)
-			throws InvalidFormatException {
-		List<SectionWrapper> sections = wordprocessingMLPackage
-				.getDocumentModel().getSections();
+
+	public void createFooterReference(WordprocessingMLPackage wordprocessingMLPackage, MainDocumentPart t,
+			ObjectFactory factory, Relationship relationship) throws InvalidFormatException {
+		List<SectionWrapper> sections = wordprocessingMLPackage.getDocumentModel().getSections();
 		SectPr sectPr = sections.get(sections.size() - 1).getSectPr();
 		// There is always a section wrapper, but it might not contain a sectPr
 		if (sectPr == null) {
@@ -951,16 +909,15 @@ public class IssuesDetailsReportController {
 		footerReference.setId(relationship.getId());
 		footerReference.setType(HdrFtrRef.FIRST);
 		sectPr.getEGHdrFtrReferences().add(footerReference);
-		
+
 		footerReference = factory.createFooterReference();
 		footerReference.setId(relationship.getId());
 		footerReference.setType(HdrFtrRef.DEFAULT);
 		sectPr.getEGHdrFtrReferences().add(footerReference);
 	}
 
-	public Hdr getTextHdr(WordprocessingMLPackage wordprocessingMLPackage,
-			ObjectFactory factory, Part sourcePart, String content,
-			JcEnumeration jcEnumeration) throws Exception {
+	public Hdr getTextHdr(WordprocessingMLPackage wordprocessingMLPackage, ObjectFactory factory, Part sourcePart,
+			String content, JcEnumeration jcEnumeration) throws Exception {
 		Hdr hdr = factory.createHdr();
 		P headP = factory.createP();
 		Text text = factory.createText();
@@ -984,9 +941,8 @@ public class IssuesDetailsReportController {
 		return hdr;
 	}
 
-	public Ftr getTextFtr(WordprocessingMLPackage wordprocessingMLPackage,
-			ObjectFactory factory, Part sourcePart, String content,
-			JcEnumeration jcEnumeration) throws Exception {
+	public Ftr getTextFtr(WordprocessingMLPackage wordprocessingMLPackage, ObjectFactory factory, Part sourcePart,
+			String content, JcEnumeration jcEnumeration) throws Exception {
 		Ftr ftr = factory.createFtr();
 		P footerP = factory.createP();
 		Text text = factory.createText();

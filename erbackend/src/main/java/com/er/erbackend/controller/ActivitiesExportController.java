@@ -3,6 +3,8 @@ package com.er.erbackend.controller;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.math.BigInteger;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -10,6 +12,7 @@ import java.util.Date;
 import java.util.List;
 import java.io.InputStream;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 
 import org.apache.log4j.Logger;
@@ -274,7 +277,7 @@ public Relationship createHeaderPart(
     	        storageBasePath,
     	        "resources",
     	        "images",
-    	        "report_logo_erpmis.png"
+    	        "report_logo_swrpmis.png"
     	).toString();
     }
     
@@ -309,24 +312,27 @@ public Hdr getHdr(
     Hdr hdr = factory.createHdr();
     P p = factory.createP();
 
-    // Use the configured Storage directory instead of the old path.
-    imagePath = Paths.get(
-            storageBasePath,
+    // Always use configured storage path
+    Path logoPath = Paths.get(
+            storageBasePath.trim(),
             "resources",
             "images",
-            "report_logo_erpmis.png"
-    ).toString();
-    File file = new File(imagePath);
+            "report_logo_swrpmis.png"
+    ).normalize().toAbsolutePath();
 
-    if (!file.exists() || !file.isFile()) {
-        throw new java.io.FileNotFoundException(
-                "Report logo not found at: "
-                        + file.getAbsolutePath()
+    System.out.println("Storage Base Path = [" + storageBasePath + "]");
+    System.out.println("Final Logo Path = [" + logoPath + "]");
+    System.out.println("Logo Exists = " + Files.exists(logoPath));
+
+    // Validate logo
+    if (!Files.exists(logoPath) || !Files.isRegularFile(logoPath)) {
+        throw new FileNotFoundException(
+                "Report logo not found at: " + logoPath
         );
     }
 
-    // Read the image and add it to the document header.
-    try (InputStream is = new FileInputStream(file)) {
+    // Read image
+    try (InputStream is = Files.newInputStream(logoPath)) {
 
         String filenameHint = null;
         String altText = "SWRPMIS Report Logo";
@@ -775,7 +781,7 @@ public Hdr getHdr(
 			DateFormat df = new SimpleDateFormat("dd-MM-yyyy hh:mm aa");
 			String reportCreatedDate = df.format(new Date());
 
-			String imagePath = CommonConstants2.DOCX_LOGO + "/report_logo_erpmis.png";
+			String imagePath = CommonConstants2.DOCX_LOGO + "/report_logo_swrpmis.png";
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
 
 			String headerTextMiddle = "Station Improvements Progress Report";
@@ -910,7 +916,12 @@ public Hdr getHdr(
 			DateFormat df = new SimpleDateFormat("dd-MM-yyyy hh:mm aa");
 			String reportCreatedDate = df.format(new Date());
 
-			String imagePath = CommonConstants2.DOCX_LOGO + "/report_logo_erpmis.png";
+			String imagePath = Paths.get(
+			        storageBasePath.trim(),
+			        "resources",
+			        "images",
+			        "report_logo_swrpmis.png"
+			).toString();
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
 
 			String headerTextMiddle = "TPC Progress Report";
@@ -1008,8 +1019,12 @@ public Hdr getHdr(
 			DateFormat df = new SimpleDateFormat("dd-MM-yyyy hh:mm aa");
 			String report_created_date = df.format(new Date());
 
-			String imagePath = CommonConstants2.DOCX_LOGO + "/report_logo_erpmis.png";
-
+			String imagePath = Paths.get(
+			        storageBasePath.trim(),
+			        "resources",
+			        "images",
+			        "report_logo_swrpmis.png"
+			).toString();
 			RPr titleRpr = getRPr(factory, "Calibri", "000000", "26", STHint.EAST_ASIA, true, false, false, false);
 
 			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, imagePath, JcEnumeration.CENTER,
@@ -1060,55 +1075,79 @@ public Hdr getHdr(
 	
 
 	@GetMapping("/projects")
-	public ResponseEntity<?> getProjectList(@RequestParam(required = false) String contract_id, HttpSession session) {
-		try {
-			User uObj = (User) session.getAttribute("user");
+	public ResponseEntity<?> getProjectList(
+	        @RequestParam(required = false) String contract_id,
+	        HttpSession session) {
 
-			if (uObj == null) {
-				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Session expired");
-			}
+	    try {
+	        User uObj = (User) session.getAttribute("user");
 
-			StripChart obj = new StripChart();
-			obj.setContract_id_fk(contract_id);
-			obj.setUser_type_fk(uObj.getUserTypeFk());
-			obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
-			obj.setUser_name(uObj.getUserName());
+	        if (uObj == null || uObj.getUserId() == null) {
+	            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+	                    .body("Session expired");
+	        }
 
-			List<StripChart> list = service.getProjectsFilterListInActivitiesExportReport(obj);
+	        StripChart obj = new StripChart();
 
-			return ResponseEntity.ok(list);
+	        obj.setContract_id_fk(contract_id);
+	        obj.setUser_type_fk(uObj.getUserTypeFk());
+	        obj.setUser_role_code(
+	                userService.getRoleCode(uObj.getUserRoleNameFk())
+	        );
+	        obj.setUser_name(uObj.getUserName());
 
-		} catch (Exception e) {
-			logger.error("getProjectList : " + e.getMessage());
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error fetching projects");
-		}
+	        List<StripChart> list =
+	                service.getProjectsFilterListInActivitiesExportReport(
+	                        obj,
+	                        uObj.getUserId(),
+	                        hasFullAccess(uObj)
+	                );
+
+	        return ResponseEntity.ok(list);
+
+	    } catch (Exception e) {
+	        logger.error("getProjectList : ", e);
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .body("Error fetching projects");
+	    }
 	}
 
-
 	@GetMapping("/contracts")
-	public ResponseEntity<?> getContracts(@RequestParam(required = false) String project_id, HttpSession session) {
+	public ResponseEntity<?> getContracts(
+	        @RequestParam(required = false) String project_id,
+	        HttpSession session) {
 
-		try {
-			User uObj = (User) session.getAttribute("user");
+	    try {
+	        User uObj = (User) session.getAttribute("user");
 
-			if (uObj == null) {
-				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Session expired");
-			}
+	        if (uObj == null || uObj.getUserId() == null) {
+	            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+	                    .body("Session expired");
+	        }
 
-			StripChart obj = new StripChart();
-			obj.setProject_id(project_id);
-			obj.setUser_type_fk(uObj.getUserTypeFk());
-			obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
-			obj.setUser_name(uObj.getUserName());
+	        StripChart obj = new StripChart();
 
-			List<StripChart> list = service.getContractListInActivitiesExportReport(obj);
+	        obj.setProject_id(project_id);
+	        obj.setUser_type_fk(uObj.getUserTypeFk());
+	        obj.setUser_role_code(
+	                userService.getRoleCode(uObj.getUserRoleNameFk())
+	        );
+	        obj.setUser_name(uObj.getUserName());
 
-			return ResponseEntity.ok(list);
+	        List<StripChart> list =
+	                service.getContractListInActivitiesExportReport(
+	                        obj,
+	                        uObj.getUserId(),
+	                        hasFullAccess(uObj)
+	                );
 
-		} catch (Exception e) {
-			logger.error("getContracts : " + e.getMessage());
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error fetching contracts");
-		}
+	        return ResponseEntity.ok(list);
+
+	    } catch (Exception e) {
+	        logger.error("getContracts : ", e);
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .body("Error fetching contracts");
+	    }
 	}
 
 //@PostMapping("/generate")
@@ -2094,5 +2133,21 @@ public Hdr getHdr(
 		style.setFont(font);
 
 		return style;
+	}
+	
+	private boolean hasFullAccess(User user) {
+	    if (user == null) {
+	        return false;
+	    }
+
+	    String role = user.getUserRoleNameFk();
+	    String userType = user.getUserTypeFk();
+
+	    return "IT Admin".equalsIgnoreCase(
+	                role != null ? role.trim() : ""
+	            )
+	            || "CAO".equalsIgnoreCase(
+	                userType != null ? userType.trim() : ""
+	            );
 	}
 }

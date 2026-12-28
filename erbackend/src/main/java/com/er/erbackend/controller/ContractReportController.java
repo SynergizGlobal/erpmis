@@ -10,6 +10,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
+import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -129,7 +130,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.er.erbackend.DTO.Contract;
-import com.er.erbackend.DTO.User;
 import com.er.erbackend.common.CommonConstants;
 import com.er.erbackend.common.CommonConstants2;
 import com.er.erbackend.common.DateParser;
@@ -138,6 +138,7 @@ import com.er.erbackend.common.DocxTableCreationForContractorReport;
 import com.er.erbackend.common.EMailSender;
 import com.er.erbackend.constants.PageConstants2;
 import com.er.erbackend.entity.Contractor;
+import com.er.erbackend.entity.User;
 import com.er.erbackend.service.ContractService;
 import com.er.erbackend.service.ContractorService;
 import com.er.erbackend.service.IContractReportService;
@@ -180,392 +181,428 @@ public class ContractReportController {
 	
 	@Value("${storage.base.path}")
 	private String storageBasePath;
-	
+
 	@GetMapping("/api/getProjectList")
-	public ResponseEntity<List<Contract>> getProjectList() throws Exception{
-		List<Contract> contracts = contractReportService.getProjectList();
+	public ResponseEntity<List<Contract>> getProjectList(HttpSession session) throws Exception {
+
+		User loggedInUser = (User) session.getAttribute("user");
+
+		if (loggedInUser == null || loggedInUser.getUserId() == null) {
+			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+		}
+
+		boolean fullAccess = hasFullAccess(loggedInUser);
+
+		List<Contract> contracts = contractReportService.getProjectList(loggedInUser.getUserId(), fullAccess);
+
 		return ResponseEntity.ok(contracts);
 	}
-	
+
 	@PostMapping("/ajax/getHODListInContractReport")
 	public ResponseEntity<List<Contract>> getHODListInContractReport(@RequestBody Contract obj) {
 		List<Contract> hodList = null;
 		try {
 			hodList = contractReportService.getHODListInContractReport(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		return ResponseEntity.ok(hodList);
 	}
-	
+
 	@PostMapping("/ajax/getContractorsListInContractReport")
 	public ResponseEntity<List<Contract>> getContractorsListInContractReport(@RequestBody Contract obj) {
 		List<Contract> contractorsList = null;
 		try {
 			contractorsList = contractReportService.getContractorsListInContractReport(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		return ResponseEntity.ok(contractorsList);
 	}
-	
+
 	@PostMapping("/ajax/getContractStatusListInContractReport")
 	public ResponseEntity<List<Contract>> getContractStatusListInContractReport(@RequestBody Contract obj) {
 		List<Contract> contractorsList = null;
 		try {
 			contractorsList = contractReportService.getContractStatusListInContractReport(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		return ResponseEntity.ok(contractorsList);
 	}
-	
+
 	@PostMapping("/ajax/getStatsuListInContractReport")
 	public ResponseEntity<List<Contract>> getStatsuListInContractReport(@RequestBody Contract obj) {
 		List<Contract> contractorsList = null;
 		try {
 			contractorsList = contractReportService.getStatsuListInContractReport(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		return ResponseEntity.ok(contractorsList);
 	}
-	
+
 	@PostMapping("/ajax/getStatusofWorkItems")
 	public ResponseEntity<List<Contract>> getStatusofWorkItems(@RequestBody Contract obj) {
 		List<Contract> contractorsList = null;
 		try {
 			contractorsList = contractReportService.getStatusofWorkItems(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		return ResponseEntity.ok(contractorsList);
 	}
+
 	@PostMapping("/ajax/getContractListInContractReport")
-	public ResponseEntity<List<Contract>> getContractListInContractReport(@RequestBody Contract obj) {
-		List<Contract> contractorsList = null;
-		try {
-			contractorsList = contractReportService.getContractListInContractReport(obj);
-		}catch (Exception e) {
-			e.printStackTrace();
+	public ResponseEntity<List<Contract>> getContractListInContractReport(@RequestBody Contract obj,
+			HttpSession session) {
+
+		User loggedInUser = (User) session.getAttribute("user");
+
+		if (loggedInUser == null || loggedInUser.getUserId() == null) {
+			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 		}
-		return ResponseEntity.ok(contractorsList);
+
+		try {
+			boolean fullAccess = hasFullAccess(loggedInUser);
+
+			List<Contract> contracts = contractReportService.getContractListInContractReport(obj,
+					loggedInUser.getUserId(), fullAccess);
+
+			return ResponseEntity.ok(contracts);
+
+		} catch (Exception e) {
+			e.printStackTrace();
+			return ResponseEntity.internalServerError().build();
+		}
 	}
-	
-	///
-	
-	
-	@RequestMapping(value = "/contract-report", method = {RequestMethod.GET,RequestMethod.POST})
-	public ModelAndView contractReport(@ModelAttribute Contract obj,RedirectAttributes attributes){
+
+	@RequestMapping(value = "/contract-report", method = { RequestMethod.GET, RequestMethod.POST })
+	public ModelAndView contractReport(@ModelAttribute Contract obj, RedirectAttributes attributes) {
 		ModelAndView model = new ModelAndView(PageConstants2.contractReport);
-		try{
-			if(!StringUtils.isEmpty(obj)) {
+		try {
+			if (!StringUtils.isEmpty(obj)) {
 				model.addObject("report_no", obj.getId());
 			}
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("contractReport : " + e.getMessage());
 		}
 		return model;
-    }
-	
-	@RequestMapping(value = "/contract-report/{report_no}", method = {RequestMethod.GET,RequestMethod.POST})
-	public ModelAndView contractReports(@PathVariable("report_no")String report_no,RedirectAttributes attributes){
+	}
+
+	@RequestMapping(value = "/contract-report/{report_no}", method = { RequestMethod.GET, RequestMethod.POST })
+	public ModelAndView contractReports(@PathVariable("report_no") String report_no, RedirectAttributes attributes) {
 		ModelAndView model = new ModelAndView(PageConstants2.contractReport);
-		try{
+		try {
 			Contract obj = new Contract();
 			List<Contract> projectsList = contractService.getProjectsListForContractForm(obj);
 			model.addObject("projectsList", projectsList);
-			
+
 			model.addObject("report_no", report_no);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("contractReports : " + e.getMessage());
 		}
 		return model;
-     }
-	
-	
-	@RequestMapping(value="/contract-report-auto-email",method=RequestMethod.GET)
-	public void contractReportAutoEmail(){
+	}
+
+	@RequestMapping(value = "/contract-report-auto-email", method = RequestMethod.GET)
+	public void contractReportAutoEmail() {
 		try {
-			Contract obj=new Contract();
-			
+			Contract obj = new Contract();
+
 			SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
 			Date date = new Date();
-            String currentDate = sqlDate.format(date);
-	           
-            obj.setDate(DateParser.parse(obj.getDate()));	
-            
-            DateFormat df = new SimpleDateFormat("dd-MM-YYYY hh:mm aa");
+			String currentDate = sqlDate.format(date);
+
+			obj.setDate(DateParser.parse(obj.getDate()));
+
+			DateFormat df = new SimpleDateFormat("dd-MM-YYYY hh:mm aa");
 			String report_created_date = df.format(new Date());
 			SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-			SimpleDateFormat sdfInput = new SimpleDateFormat("dd-MM-yyyy");			
-			
-            Calendar c1 = Calendar.getInstance();
-            
-            c1.set(Calendar.DATE, 16);
-            c1.set(Calendar.YEAR, Calendar.getInstance().get(Calendar.YEAR));
-            c1.set(Calendar.MONTH, Calendar.getInstance().get(Calendar.MONTH));
-            String date1=sdf.format(getFirstDateOfMonth(new Date()));
-            String date2=sdf.format(new Date());
-            String date3=sdf.format(c1.getTime());
-            
-            if((date1.compareTo(date2)==0) || (date3.compareTo(date2)==0)){
-	            if(date1.compareTo(date2)==0){
-	               Calendar cal = Calendar.getInstance();
-	               
-	               cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
-	               String LastDate=sdfInput.format(cal.getTime());
-	         	   obj.setDate(DateParser.parse(LastDate));
-	            }
-	            if(date3.compareTo(date2)==0){
-	        	   Calendar cal2 = Calendar.getInstance(); 
-	        	   cal2.set(Calendar.DATE, 15);
-	        	   cal2.add(Calendar.MONTH, 1);
-	        	   String NextMonthSameDate=sdfInput.format(cal2.getTime());
-	        	   obj.setDate(DateParser.parse(NextMonthSameDate));
-	            }
-					
-		        //obj.setDate("2021-08-31");
-            
-	            /*****************************************************************************************************************/
-	            
-	            Map<String,List<Contract>> allDeptContractsList = contractReportService.getContractsDocBGInsuranceForAutoEmailReport(obj);
-	            
-	            String recipients = contractReportService.getEmailIdsOfDepartments("CMD&DF");
-	            
-	            boolean flag1 = generatContractDocBGInsuranceReportAutoEmail(currentDate,obj,allDeptContractsList,recipients,report_created_date);
-	            
-	            /*****************************************************************************************************************/
-				
+			SimpleDateFormat sdfInput = new SimpleDateFormat("dd-MM-yyyy");
+
+			Calendar c1 = Calendar.getInstance();
+
+			c1.set(Calendar.DATE, 16);
+			c1.set(Calendar.YEAR, Calendar.getInstance().get(Calendar.YEAR));
+			c1.set(Calendar.MONTH, Calendar.getInstance().get(Calendar.MONTH));
+			String date1 = sdf.format(getFirstDateOfMonth(new Date()));
+			String date2 = sdf.format(new Date());
+			String date3 = sdf.format(c1.getTime());
+
+			if ((date1.compareTo(date2) == 0) || (date3.compareTo(date2) == 0)) {
+				if (date1.compareTo(date2) == 0) {
+					Calendar cal = Calendar.getInstance();
+
+					cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
+					String LastDate = sdfInput.format(cal.getTime());
+					obj.setDate(DateParser.parse(LastDate));
+				}
+				if (date3.compareTo(date2) == 0) {
+					Calendar cal2 = Calendar.getInstance();
+					cal2.set(Calendar.DATE, 15);
+					cal2.add(Calendar.MONTH, 1);
+					String NextMonthSameDate = sdfInput.format(cal2.getTime());
+					obj.setDate(DateParser.parse(NextMonthSameDate));
+				}
+
+				// obj.setDate("2021-08-31");
+
+				/*****************************************************************************************************************/
+
+				Map<String, List<Contract>> allDeptContractsList = contractReportService
+						.getContractsDocBGInsuranceForAutoEmailReport(obj);
+
+				String recipients = contractReportService.getEmailIdsOfDepartments("CMD&DF");
+
+				boolean flag1 = generatContractDocBGInsuranceReportAutoEmail(currentDate, obj, allDeptContractsList,
+						recipients, report_created_date);
+
+				/*****************************************************************************************************************/
+
 				obj.setDepartment_fk("Engg");
-				
-				Map<String,List<Contract>> enggDeptContractslist = contractReportService.getContractsDocBGInsuranceForAutoEmailReport(obj);
-				
+
+				Map<String, List<Contract>> enggDeptContractslist = contractReportService
+						.getContractsDocBGInsuranceForAutoEmailReport(obj);
+
 				recipients = contractReportService.getEmailIdsOfDepartments("DP&CE");
-				
-				boolean flag2 = generatContractDocBGInsuranceReportAutoEmail(currentDate,obj,enggDeptContractslist,recipients,report_created_date);
-				
+
+				boolean flag2 = generatContractDocBGInsuranceReportAutoEmail(currentDate, obj, enggDeptContractslist,
+						recipients, report_created_date);
+
 				/*****************************************************************************************************************/
-				
+
 				obj.setDepartment_fk("'Elec','S&T'");
-				
-				Map<String,List<Contract>> ele_SAndTDeptContractslist = contractReportService.getContractsDocBGInsuranceForAutoEmailReport(obj);
-				
+
+				Map<String, List<Contract>> ele_SAndTDeptContractslist = contractReportService
+						.getContractsDocBGInsuranceForAutoEmailReport(obj);
+
 				recipients = contractReportService.getEmailIdsOfDepartments("DT");
-				
-				boolean flag3 = generatContractDocBGInsuranceReportAutoEmail(currentDate,obj,ele_SAndTDeptContractslist,recipients,report_created_date);
-				
+
+				boolean flag3 = generatContractDocBGInsuranceReportAutoEmail(currentDate, obj,
+						ele_SAndTDeptContractslist, recipients, report_created_date);
+
 				/*****************************************************************************************************************/
-				
+
 			}
 
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("contractReportAutoEmail : " + e.getMessage());
 		}
-	}	
-	
-	public static Date getFirstDateOfMonth(Date date){
-        Calendar cal = Calendar.getInstance();
-        cal.setTime(date);
-        cal.set(Calendar.DAY_OF_MONTH, cal.getActualMinimum(Calendar.DAY_OF_MONTH));
-        return cal.getTime();
-    }
+	}
 
+	public static Date getFirstDateOfMonth(Date date) {
+		Calendar cal = Calendar.getInstance();
+		cal.setTime(date);
+		cal.set(Calendar.DAY_OF_MONTH, cal.getActualMinimum(Calendar.DAY_OF_MONTH));
+		return cal.getTime();
+	}
 
-	
-	@RequestMapping(value="/bg-contractual-letters",method={RequestMethod.GET,RequestMethod.POST})
-	public ModelAndView bgContractualLetters(HttpSession session){
+	@RequestMapping(value = "/bg-contractual-letters", method = { RequestMethod.GET, RequestMethod.POST })
+	public ModelAndView bgContractualLetters(HttpSession session) {
 		ModelAndView model = new ModelAndView(PageConstants2.displayOfTheExpiringBgs);
 		try {
 
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("bgContractualLetters : " + e.getMessage());
 		}
 		return model;
 	}
-	
-	@RequestMapping(value="/insurance-contractual-letters",method={RequestMethod.GET,RequestMethod.POST})
-	public ModelAndView insuranceContractualLetters(HttpSession session){
+
+	@RequestMapping(value = "/insurance-contractual-letters", method = { RequestMethod.GET, RequestMethod.POST })
+	public ModelAndView insuranceContractualLetters(HttpSession session) {
 		ModelAndView model = new ModelAndView(PageConstants2.displayOfTheExpiringInsurances);
 		try {
 
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("insuranceContractualLetters : " + e.getMessage());
 		}
 		return model;
 	}
-	
-	@RequestMapping(value="/doc-contractual-letters",method={RequestMethod.GET,RequestMethod.POST})
-	public ModelAndView dateOfCompletionContractualLetters(HttpSession session){
+
+	@RequestMapping(value = "/doc-contractual-letters", method = { RequestMethod.GET, RequestMethod.POST })
+	public ModelAndView dateOfCompletionContractualLetters(HttpSession session) {
 		ModelAndView model = new ModelAndView(PageConstants2.displayOfTheExpiringDateOfCompletions);
 		try {
 
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("dateOfCompletionContractualLetters : " + e.getMessage());
 		}
 		return model;
-	}	
-	
-	@RequestMapping(value = "/ajax/UpdateLetterStatus", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
+	}
+
+	@RequestMapping(value = "/ajax/UpdateLetterStatus", method = { RequestMethod.GET,
+			RequestMethod.POST }, produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public boolean UpdateLetterStatus(@ModelAttribute Contract obj) {
 		boolean flag = false;
 		try {
 			flag = contractReportService.UpdateLetterStatus(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("UpdateLetterStatus : " + e.getMessage());
 		}
 		return flag;
 	}
-	
-	@RequestMapping(value = "/ajax/UpdateInsuranceLetterStatus", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
+
+	@RequestMapping(value = "/ajax/UpdateInsuranceLetterStatus", method = { RequestMethod.GET,
+			RequestMethod.POST }, produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public boolean UpdateInsuranceLetterStatus(@ModelAttribute Contract obj) {
 		boolean flag = false;
 		try {
 			flag = contractReportService.UpdateInsuranceLetterStatus(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("UpdateInsuranceLetterStatus : " + e.getMessage());
 		}
 		return flag;
 	}
-	
-	@RequestMapping(value = "/ajax/UpdateDateOfCompletionLetterStatus", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
+
+	@RequestMapping(value = "/ajax/UpdateDateOfCompletionLetterStatus", method = { RequestMethod.GET,
+			RequestMethod.POST }, produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public boolean UpdateDateOfCompletionLetterStatus(@ModelAttribute Contract obj) {
 		boolean flag = false;
 		try {
 			flag = contractReportService.UpdateDateOfCompletionLetterStatus(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("UpdateDateOfCompletionLetterStatus : " + e.getMessage());
 		}
 		return flag;
-	}	
-	
-	@RequestMapping(value = "/ajax/get-contract-bg-details", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
+	}
+
+	@RequestMapping(value = "/ajax/get-contract-bg-details", method = { RequestMethod.GET,
+			RequestMethod.POST }, produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
-	public List<Contract> generatContractBGDetails(@ModelAttribute Contract obj,HttpSession session) {
+	public List<Contract> generatContractBGDetails(@ModelAttribute Contract obj, HttpSession session) {
 		List<Contract> contractList = null;
 		try {
 			User uObj = (User) session.getAttribute("user");
-			obj.setUser_type_fk(uObj.getUser_type_fk());
-			obj.setUser_role_code(uObj.getUser_role_code());
-			obj.setUser_id(uObj.getUser_id());
+			obj.setUser_type_fk(uObj.getUserTypeFk());
+			obj.setUser_role_code(uObj.getUserRoleNameFk());
+			obj.setUser_id(uObj.getUserId());
 			contractList = contractReportService.generateContractBGDetails(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractBGDetails : " + e.getMessage());
 		}
 		return contractList;
-    }
-	
-	@RequestMapping(value = "/ajax/get-contract-insurance-details", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
+	}
+
+	@RequestMapping(value = "/ajax/get-contract-insurance-details", method = { RequestMethod.GET,
+			RequestMethod.POST }, produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
-	public List<Contract> generatContractInsuranceDetails(@ModelAttribute Contract obj,HttpSession session) {
+	public List<Contract> generatContractInsuranceDetails(@ModelAttribute Contract obj, HttpSession session) {
 		List<Contract> contractList = null;
 		try {
 			User uObj = (User) session.getAttribute("user");
-			obj.setUser_type_fk(uObj.getUser_type_fk());
-			obj.setUser_role_code(uObj.getUser_role_code());
-			obj.setUser_id(uObj.getUser_id());
+			obj.setUser_type_fk(uObj.getUserTypeFk());
+			obj.setUser_role_code(uObj.getUserRoleNameFk());
+			obj.setUser_id(uObj.getUserId());
 			contractList = contractReportService.generatContractInsuranceDetails(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractInsuranceDetails : " + e.getMessage());
 		}
 		return contractList;
-    }	
-	
-	@RequestMapping(value = "/ajax/get-contract-doc-details", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
+	}
+
+	@RequestMapping(value = "/ajax/get-contract-doc-details", method = { RequestMethod.GET,
+			RequestMethod.POST }, produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
-	public List<Contract> generatContractDOCDetails(@ModelAttribute Contract obj,HttpSession session) {
+	public List<Contract> generatContractDOCDetails(@ModelAttribute Contract obj, HttpSession session) {
 		List<Contract> contractList = null;
 		try {
 			User uObj = (User) session.getAttribute("user");
-			obj.setUser_type_fk(uObj.getUser_type_fk());
-			obj.setUser_role_code(uObj.getUser_role_code());
-			obj.setUser_id(uObj.getUser_id());
+			obj.setUser_type_fk(uObj.getUserTypeFk());
+			obj.setUser_role_code(uObj.getUserRoleNameFk());
+			obj.setUser_id(uObj.getUserId());
 			contractList = contractReportService.generatContractDOCDetails(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractDOCDetails : " + e.getMessage());
 		}
 		return contractList;
-    }	
-	
-	@RequestMapping(value = "/ajax/generate-bg-contractual-letters", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
+	}
+
+	@RequestMapping(value = "/ajax/generate-bg-contractual-letters", method = { RequestMethod.GET,
+			RequestMethod.POST }, produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
-	public List<Contract> generatBGContractualLettersReport(@ModelAttribute Contract obj,HttpSession session) {
+	public List<Contract> generatBGContractualLettersReport(@ModelAttribute Contract obj, HttpSession session) {
 		List<Contract> contractList = null;
 		try {
 			User uObj = (User) session.getAttribute("user");
-			obj.setUser_type_fk(uObj.getUser_type_fk());
-			obj.setUser_role_code(uObj.getUser_role_code());
-			obj.setUser_id(uObj.getUser_id());
+			obj.setUser_type_fk(uObj.getUserTypeFk());
+			obj.setUser_role_code(uObj.getUserRoleNameFk());
+			obj.setUser_id(uObj.getUserId());
 			contractList = contractReportService.getTheListOfExpiringBgs(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatBGContractualLettersReport : " + e.getMessage());
 		}
 		return contractList;
-    }
-	
-	@RequestMapping(value = "/ajax/generate-insurance-contractual-letters", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
+	}
+
+	@RequestMapping(value = "/ajax/generate-insurance-contractual-letters", method = { RequestMethod.GET,
+			RequestMethod.POST }, produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
-	public List<Contract> generatInsuranceContractualLettersReport(@ModelAttribute Contract obj,HttpSession session) {
+	public List<Contract> generatInsuranceContractualLettersReport(@ModelAttribute Contract obj, HttpSession session) {
 		List<Contract> contractList = null;
 		try {
 			User uObj = (User) session.getAttribute("user");
-			obj.setUser_type_fk(uObj.getUser_type_fk());
-			obj.setUser_role_code(uObj.getUser_role_code());
-			obj.setUser_id(uObj.getUser_id());
+			obj.setUser_type_fk(uObj.getUserTypeFk());
+			obj.setUser_role_code(uObj.getUserRoleNameFk());
+			obj.setUser_id(uObj.getUserId());
 			contractList = contractReportService.getTheListOfExpiringInsurances(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatInsuranceContractualLettersReport : " + e.getMessage());
 		}
 		return contractList;
-    }
-	
-	@RequestMapping(value = "/ajax/generate-doc-contractual-letters", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
+	}
+
+	@RequestMapping(value = "/ajax/generate-doc-contractual-letters", method = { RequestMethod.GET,
+			RequestMethod.POST }, produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
-	public List<Contract> generatDOCContractualLettersReport(@ModelAttribute Contract obj,HttpSession session) {
+	public List<Contract> generatDOCContractualLettersReport(@ModelAttribute Contract obj, HttpSession session) {
 		List<Contract> contractList = null;
 		try {
 			User uObj = (User) session.getAttribute("user");
-			obj.setUser_type_fk(uObj.getUser_type_fk());
-			obj.setUser_role_code(uObj.getUser_role_code());
-			obj.setUser_id(uObj.getUser_id());
+			obj.setUser_type_fk(uObj.getUserTypeFk());
+			obj.setUser_role_code(uObj.getUserRoleNameFk());
+			obj.setUser_id(uObj.getUserId());
 			contractList = contractReportService.getTheListOfExpiringDocs(obj);
-		}catch (Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatDOCContractualLettersReport : " + e.getMessage());
 		}
 		return contractList;
-    }	
-	
-	@RequestMapping(value = "/generate-contract-download/{contract_id}", method = {RequestMethod.GET,RequestMethod.POST})
-	public ModelAndView getContractDownload(@PathVariable("contract_id") String contract_id,@ModelAttribute Contract obj,HttpServletRequest request,HttpServletResponse response,HttpSession session, RedirectAttributes attributes){
+	}
+
+	@RequestMapping(value = "/generate-contract-download/{contract_id}", method = { RequestMethod.GET,
+			RequestMethod.POST })
+	public ModelAndView getContractDownload(@PathVariable("contract_id") String contract_id,
+			@ModelAttribute Contract obj, HttpServletRequest request, HttpServletResponse response, HttpSession session,
+			RedirectAttributes attributes) {
 		ModelAndView model = new ModelAndView("redirect:/bg-contractual-letters");
-		try{
+		try {
 			SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy");
 			SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
 			Date date = new Date();
-            String currentDate = sqlDate.format(date);
-	           
-            obj.setDate(DateParser.parse(obj.getDate()));
-            
-			boolean flag = generatContractBGExpiryLetterReport(response,currentDate,obj);
-		}catch (Exception e) {
+			String currentDate = sqlDate.format(date);
+
+			obj.setDate(DateParser.parse(obj.getDate()));
+
+			boolean flag = generatContractBGExpiryLetterReport(response, currentDate, obj);
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractBGExpiryLetterReport : " + e.getMessage());
 		}
@@ -600,45 +637,43 @@ public class ContractReportController {
 //		}
 //		return model;
 //    }
-	
-	@RequestMapping(value = "/generate-contract-report/{id}", method = {RequestMethod.GET, RequestMethod.POST})
-	public ResponseEntity<?> generateContractReport(@RequestBody Contract obj,
-	                                                HttpServletRequest request,
-	                                                HttpServletResponse response,
-	                                                HttpSession session) {
-	    
-	    Map<String, Object> res = new HashMap<>();
-	            
-	    try {
-	        SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy");
-	        SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
-	        Date date = new Date();
-	        String currentDate = sqlDate.format(date);
-	        
-	        // Parse the date from the request body
-	        obj.setDate(DateParser.parse(obj.getDate()));
-	        
-	        boolean flag;
-	        if (obj.getStatus() == null) {
-	            flag = generatContractReportForAll(response, currentDate, obj);
-	        } else {
-	            flag = generatContractReport(response, currentDate, obj);
-	        }
-	        
-	        // Return success response
-	        res.put("success", flag);
-	        res.put("message", "Report generated successfully");
-	        return ResponseEntity.ok(res);
-	           
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        logger.error("generateContractReport : " + e.getMessage());
-	        
-	        // Return error response
-	        res.put("success", false);
-	        res.put("message", "Error generating report: " + e.getMessage());
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(res);
-	    }
+
+	@RequestMapping(value = "/generate-contract-report/{id}", method = { RequestMethod.GET, RequestMethod.POST })
+	public ResponseEntity<?> generateContractReport(@RequestBody Contract obj, HttpServletRequest request,
+			HttpServletResponse response, HttpSession session) {
+
+		Map<String, Object> res = new HashMap<>();
+
+		try {
+			SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy");
+			SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
+			Date date = new Date();
+			String currentDate = sqlDate.format(date);
+
+			// Parse the date from the request body
+			obj.setDate(DateParser.parse(obj.getDate()));
+
+			boolean flag;
+			if (obj.getStatus() == null) {
+				flag = generatContractReportForAll(response, currentDate, obj);
+			} else {
+				flag = generatContractReport(response, currentDate, obj);
+			}
+
+			// Return success response
+			res.put("success", flag);
+			res.put("message", "Report generated successfully");
+			return ResponseEntity.ok(res);
+
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("generateContractReport : " + e.getMessage());
+
+			// Return error response
+			res.put("success", false);
+			res.put("message", "Error generating report: " + e.getMessage());
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(res);
+		}
 	}
 
 //	@RequestMapping(value = "/generate-bg-insurance-report", method = {RequestMethod.GET,RequestMethod.POST})
@@ -880,7 +915,7 @@ public class ContractReportController {
 //			}
 //	    
 //		}	
-	
+
 //	@RequestMapping(value = "/generate-bg-insurance-report", method = {RequestMethod.GET, RequestMethod.POST})
 //	private void generateContractBgInsuranceReport(HttpServletResponse response, String currentDate, Contract obj) {
 //	    try {
@@ -1040,185 +1075,207 @@ public class ContractReportController {
 //	        logger.error("generateContractBgInsuranceReport : " + e.getMessage());
 //	    }
 //	}
-	
-	
-	@RequestMapping(value = "/generate-bg-insurance-report", method = {RequestMethod.GET, RequestMethod.POST})
+
+	@RequestMapping(value = "/generate-bg-insurance-report", method = { RequestMethod.GET, RequestMethod.POST })
 	private void generateContractBgInsuranceReport(HttpServletResponse response, String currentDate, Contract obj) {
 
-	    // Set CORS headers FIRST — before anything that could fail
-	    response.setHeader("Access-Control-Allow-Origin", "http://localhost:3000");
-	    response.setHeader("Access-Control-Allow-Credentials", "true");
-	    response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-	    response.setHeader("Access-Control-Allow-Headers", "*");
-	    response.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
+		// Set CORS headers FIRST — before anything that could fail
+		response.setHeader("Access-Control-Allow-Origin", "http://localhost:3000");
+		response.setHeader("Access-Control-Allow-Credentials", "true");
+		response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+		response.setHeader("Access-Control-Allow-Headers", "*");
+		response.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
 
-	    try {
-	        Contract reportData = contractReportService.generateContractBgInsuranceReport(obj);
+		try {
+			Contract reportData = contractReportService.generateContractBgInsuranceReport(obj);
 
-	        XSSFWorkbook workBook = new XSSFWorkbook();
+			XSSFWorkbook workBook = new XSSFWorkbook();
 
-	        byte[] blueRGB  = new byte[]{(byte)214, (byte)255, (byte)255};
-	        byte[] yellowRGB = new byte[]{(byte)255, (byte)255, (byte)153};
-	        byte[] greenRGB = new byte[]{(byte)146, (byte)208, (byte)80};
-	        byte[] redRGB   = new byte[]{(byte)255, (byte)0,   (byte)0};
-	        byte[] whiteRGB = new byte[]{(byte)255, (byte)255, (byte)255};
-	        byte[] greyRGB  = new byte[]{(byte)211, (byte)211, (byte)211};
+			byte[] blueRGB = new byte[] { (byte) 214, (byte) 255, (byte) 255 };
+			byte[] yellowRGB = new byte[] { (byte) 255, (byte) 255, (byte) 153 };
+			byte[] greenRGB = new byte[] { (byte) 146, (byte) 208, (byte) 80 };
+			byte[] redRGB = new byte[] { (byte) 255, (byte) 0, (byte) 0 };
+			byte[] whiteRGB = new byte[] { (byte) 255, (byte) 255, (byte) 255 };
+			byte[] greyRGB = new byte[] { (byte) 211, (byte) 211, (byte) 211 };
 
-	        boolean isWrapText = true; boolean isBoldText = true; boolean isItalicText = false;
-	        int fontSize = 11; String fontName = "Calibri";
+			boolean isWrapText = true;
+			boolean isBoldText = true;
+			boolean isItalicText = false;
+			int fontSize = 11;
+			String fontName = "Calibri";
 
-	        CellStyle greenStyle       = cellFormating(workBook, greenRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle greenStyle1      = cellFormating(workBook, greenRGB,  HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle bluetyle         = cellFormating(workBook, blueRGB,   HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle blueGreentyle    = cellFormating(workBook, blueRGB,   HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle whiteStyle       = cellFormating(workBook, whiteRGB,  HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle indexWhiteStyle  = cellFormating(workBook, whiteRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle indexWhiteStyle1 = cellFormating(workBook, whiteRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle indexWhiteStyle2 = cellFormating(workBook, whiteRGB,  HorizontalAlignment.RIGHT,  VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle3 = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle greenStyle = cellFormating(workBook, greenRGB, HorizontalAlignment.LEFT, VerticalAlignment.CENTER,
+					isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle greenStyle1 = cellFormating(workBook, greenRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle bluetyle = cellFormating(workBook, blueRGB, HorizontalAlignment.CENTER, VerticalAlignment.CENTER,
+					isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle blueGreentyle = cellFormating(workBook, blueRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle whiteStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexWhiteStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexWhiteStyle1 = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexWhiteStyle2 = cellFormating(workBook, whiteRGB, HorizontalAlignment.RIGHT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle3 = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
 
-	        isWrapText = true; isBoldText = false; isItalicText = false; fontSize = 11; fontName = "Calibri";
-	        CellStyle numberStyle        = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle  = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle1 = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle2 = cellFormating(workBook, whiteRGB, HorizontalAlignment.RIGHT,  VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle indexShadedStyle   = cellFormating(workBook, greyRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, true, isItalicText, 11, fontName);
+			isWrapText = true;
+			isBoldText = false;
+			isItalicText = false;
+			fontSize = 11;
+			fontName = "Calibri";
+			CellStyle numberStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle1 = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle2 = cellFormating(workBook, whiteRGB, HorizontalAlignment.RIGHT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexShadedStyle = cellFormating(workBook, greyRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, true, isItalicText, 11, fontName);
 
-	        if (!StringUtils.isEmpty(reportData) && reportData.getReport1List() != null && !reportData.getReport1List().isEmpty()) {
+			if (!StringUtils.isEmpty(reportData) && reportData.getReport1List() != null
+					&& !reportData.getReport1List().isEmpty()) {
 
-	            XSSFSheet rrSheet1 = workBook.createSheet(WorkbookUtil.createSafeSheetName("List of Bank Guarantees/Insurances Report"));
+				XSSFSheet rrSheet1 = workBook
+						.createSheet(WorkbookUtil.createSafeSheetName("List of Bank Guarantees/Insurances Report"));
 
-	            // Row 0 - empty spacer
-	            rrSheet1.createRow(0);
+				// Row 0 - empty spacer
+				rrSheet1.createRow(0);
 
-	            // Row 1 - Main heading
-	            XSSFRow mainHeadingRow = rrSheet1.createRow(1);
-	            Cell cell = mainHeadingRow.createCell(0);
-	            cell.setCellStyle(bluetyle);
-	            cell.setCellValue("List of Bank Guarantees/Insurances Report");
-	            for (int i = 1; i <= 12; i++) {
-	                cell = mainHeadingRow.createCell(i);
-	                cell.setCellStyle(bluetyle);
-	                cell.setCellValue("");
-	            }
-	            rrSheet1.addMergedRegion(new CellRangeAddress(1, 1, 0, 12));
+				// Row 1 - Main heading
+				XSSFRow mainHeadingRow = rrSheet1.createRow(1);
+				Cell cell = mainHeadingRow.createCell(0);
+				cell.setCellStyle(bluetyle);
+				cell.setCellValue("List of Bank Guarantees/Insurances Report");
+				for (int i = 1; i <= 12; i++) {
+					cell = mainHeadingRow.createCell(i);
+					cell.setCellStyle(bluetyle);
+					cell.setCellValue("");
+				}
+				rrSheet1.addMergedRegion(new CellRangeAddress(1, 1, 0, 12));
 
-	            // Row 3 - Column headers
-	            int rowNo = 3;
-	            String headerString = "S. No.^Contract ID^Contract Short Name^Contractor Name^BG/Insurance^BG/Insurance Type^Issuing Bank^BG Number^Amount (INR)^Raised Date^Expiry Date^Release Date";
-	            String[] headerStringArr = headerString.split("\\^");
+				// Row 3 - Column headers
+				int rowNo = 3;
+				String headerString = "S. No.^Contract ID^Contract Short Name^Contractor Name^BG/Insurance^BG/Insurance Type^Issuing Bank^BG Number^Amount (INR)^Raised Date^Expiry Date^Release Date";
+				String[] headerStringArr = headerString.split("\\^");
 
-	            XSSFRow headingRow = rrSheet1.createRow(rowNo);
-	            for (int i = 0; i < headerStringArr.length; i++) {
-	                cell = headingRow.createCell(i);
-	                cell.setCellStyle(whiteStyle);
-	                cell.setCellValue(headerStringArr[i]);
-	            }
-	            rowNo++;
+				XSSFRow headingRow = rrSheet1.createRow(rowNo);
+				for (int i = 0; i < headerStringArr.length; i++) {
+					cell = headingRow.createCell(i);
+					cell.setCellStyle(whiteStyle);
+					cell.setCellValue(headerStringArr[i]);
+				}
+				rowNo++;
 
-	            // Data rows
-	            int k = 1;
-	            for (Contract zObj : reportData.getReport1List()) {
-	                XSSFRow row = rrSheet1.createRow(rowNo);
-	                int c = 0;
+				// Data rows
+				int k = 1;
+				for (Contract zObj : reportData.getReport1List()) {
+					XSSFRow row = rrSheet1.createRow(rowNo);
+					int c = 0;
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(k);
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(k);
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getContract_id());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getContract_id());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getContract_name());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getContract_name());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getContractor_name());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getContractor_name());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getBg_insurance());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getBg_insurance());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getBg_insurance_type());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getBg_insurance_type());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getIssuing_bank());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getIssuing_bank());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getBg_insurance_number());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getBg_insurance_number());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getAmount_inr());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getAmount_inr());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getRaised_date());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getRaised_date());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getExpiry_date());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getExpiry_date());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getRelease_date());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getRelease_date());
 
-	                rowNo++;
-	                k++;
-	            }
+					rowNo++;
+					k++;
+				}
 
-	            // Column widths
-	            for (int columnIndex = 0; columnIndex < headerStringArr.length; columnIndex++) {
-	                rrSheet1.setColumnWidth(columnIndex, 25 * 150);
-	            }
-	            rrSheet1.setColumnWidth(4, 35 * 235);
-	            rrSheet1.setColumnWidth(5, 35 * 235);
+				// Column widths
+				for (int columnIndex = 0; columnIndex < headerStringArr.length; columnIndex++) {
+					rrSheet1.setColumnWidth(columnIndex, 25 * 150);
+				}
+				rrSheet1.setColumnWidth(4, 35 * 235);
+				rrSheet1.setColumnWidth(5, 35 * 235);
 
-	            // Write to response — NO response.reset() as it wipes CORS headers
-	            DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
-	            String fileName = "List_of_Bank_Guarantees_Insurances_Report_" + dateFormat.format(new Date());
+				// Write to response — NO response.reset() as it wipes CORS headers
+				DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
+				String fileName = "List_of_Bank_Guarantees_Insurances_Report_" + dateFormat.format(new Date());
 
-	            try {
-	                response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-	                response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName + ".xlsx\"");
+				try {
+					response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+					response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName + ".xlsx\"");
 
-	                try (ServletOutputStream out = response.getOutputStream()) {
-	                    workBook.write(out);
-	                    workBook.close();
-	                    out.flush();
-	                }
-	            } catch (FileNotFoundException e) {
-	                e.printStackTrace();
-	                logger.error("generateContractBgInsuranceReport : " + e.getMessage());
-	            } catch (IOException e) {
-	                e.printStackTrace();
-	                logger.error("generateContractBgInsuranceReport : " + e.getMessage());
-	            }
+					try (ServletOutputStream out = response.getOutputStream()) {
+						workBook.write(out);
+						workBook.close();
+						out.flush();
+					}
+				} catch (FileNotFoundException e) {
+					e.printStackTrace();
+					logger.error("generateContractBgInsuranceReport : " + e.getMessage());
+				} catch (IOException e) {
+					e.printStackTrace();
+					logger.error("generateContractBgInsuranceReport : " + e.getMessage());
+				}
 
-	        } else {
-	            // No data found — send 204 so frontend handles it gracefully
-	            logger.warn("generateContractBgInsuranceReport : No data found for given filters");
-	            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
-	            workBook.close();
-	        }
+			} else {
+				// No data found — send 204 so frontend handles it gracefully
+				logger.warn("generateContractBgInsuranceReport : No data found for given filters");
+				response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+				workBook.close();
+			}
 
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        logger.error("generateContractBgInsuranceReport : " + e.getMessage());
-	        try {
-	            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-	            response.getWriter().write("{\"error\":\"" + e.getMessage() + "\"}");
-	        } catch (IOException ex) {
-	            ex.printStackTrace();
-	        }
-	    }
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("generateContractBgInsuranceReport : " + e.getMessage());
+			try {
+				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+				response.getWriter().write("{\"error\":\"" + e.getMessage() + "\"}");
+			} catch (IOException ex) {
+				ex.printStackTrace();
+			}
+		}
 	}
 //	@RequestMapping(value = "/generate-contract-completion-report", method = {RequestMethod.GET,RequestMethod.POST})
 //	private void generateContractCompletionReport(HttpServletResponse response, String currentDate, Contract obj) {
@@ -1448,223 +1505,243 @@ public class ContractReportController {
 //    
 //	}	
 
-	
-	@RequestMapping(value = "/generate-contract-completion-report", method = {RequestMethod.GET, RequestMethod.POST})
+	@RequestMapping(value = "/generate-contract-completion-report", method = { RequestMethod.GET, RequestMethod.POST })
 	private void generateContractCompletionReport(HttpServletResponse response, String currentDate, Contract obj) {
 
-	    // Set CORS headers FIRST — before anything that could fail
-	    response.setHeader("Access-Control-Allow-Origin", "http://localhost:3000");
-	    response.setHeader("Access-Control-Allow-Credentials", "true");
-	    response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-	    response.setHeader("Access-Control-Allow-Headers", "*");
-	    response.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
+		// Set CORS headers FIRST — before anything that could fail
+		response.setHeader("Access-Control-Allow-Origin", "http://localhost:3000");
+		response.setHeader("Access-Control-Allow-Credentials", "true");
+		response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+		response.setHeader("Access-Control-Allow-Headers", "*");
+		response.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
 
-	    try {
-	        Contract reportData = contractReportService.generateContractCompletionReport(obj);
+		try {
+			Contract reportData = contractReportService.generateContractCompletionReport(obj);
 
-	        XSSFWorkbook workBook = new XSSFWorkbook();
+			XSSFWorkbook workBook = new XSSFWorkbook();
 
-	        byte[] blueRGB   = new byte[]{(byte)214, (byte)255, (byte)255};
-	        byte[] yellowRGB = new byte[]{(byte)255, (byte)255, (byte)153};
-	        byte[] greenRGB  = new byte[]{(byte)146, (byte)208, (byte)80};
-	        byte[] redRGB    = new byte[]{(byte)255, (byte)0,   (byte)0};
-	        byte[] whiteRGB  = new byte[]{(byte)255, (byte)255, (byte)255};
-	        byte[] greyRGB   = new byte[]{(byte)211, (byte)211, (byte)211};
+			byte[] blueRGB = new byte[] { (byte) 214, (byte) 255, (byte) 255 };
+			byte[] yellowRGB = new byte[] { (byte) 255, (byte) 255, (byte) 153 };
+			byte[] greenRGB = new byte[] { (byte) 146, (byte) 208, (byte) 80 };
+			byte[] redRGB = new byte[] { (byte) 255, (byte) 0, (byte) 0 };
+			byte[] whiteRGB = new byte[] { (byte) 255, (byte) 255, (byte) 255 };
+			byte[] greyRGB = new byte[] { (byte) 211, (byte) 211, (byte) 211 };
 
-	        boolean isWrapText = true; boolean isBoldText = true; boolean isItalicText = false;
-	        int fontSize = 11; String fontName = "Calibri";
+			boolean isWrapText = true;
+			boolean isBoldText = true;
+			boolean isItalicText = false;
+			int fontSize = 11;
+			String fontName = "Calibri";
 
-	        CellStyle greenStyle         = cellFormating(workBook, greenRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle greenStyle1        = cellFormating(workBook, greenRGB,  HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle bluetyle           = cellFormating(workBook, blueRGB,   HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle blueGreentyle      = cellFormating(workBook, blueRGB,   HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle whiteStyle         = cellFormating(workBook, whiteRGB,  HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle indexWhiteStyle    = cellFormating(workBook, whiteRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle indexWhiteStyle1   = cellFormating(workBook, whiteRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle indexWhiteStyle2   = cellFormating(workBook, whiteRGB,  HorizontalAlignment.RIGHT,  VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle3 = cellFormating(workBook, whiteRGB,  HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle greenStyle = cellFormating(workBook, greenRGB, HorizontalAlignment.LEFT, VerticalAlignment.CENTER,
+					isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle greenStyle1 = cellFormating(workBook, greenRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle bluetyle = cellFormating(workBook, blueRGB, HorizontalAlignment.CENTER, VerticalAlignment.CENTER,
+					isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle blueGreentyle = cellFormating(workBook, blueRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle whiteStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexWhiteStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexWhiteStyle1 = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexWhiteStyle2 = cellFormating(workBook, whiteRGB, HorizontalAlignment.RIGHT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle3 = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
 
-	        isWrapText = true; isBoldText = false; isItalicText = false; fontSize = 11; fontName = "Calibri";
-	        CellStyle numberStyle        = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle  = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle1 = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle2 = cellFormating(workBook, whiteRGB, HorizontalAlignment.RIGHT,  VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle indexShadedStyle   = cellFormating(workBook, greyRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, true,       isItalicText, 11,       fontName);
+			isWrapText = true;
+			isBoldText = false;
+			isItalicText = false;
+			fontSize = 11;
+			fontName = "Calibri";
+			CellStyle numberStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle1 = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle2 = cellFormating(workBook, whiteRGB, HorizontalAlignment.RIGHT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexShadedStyle = cellFormating(workBook, greyRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, true, isItalicText, 11, fontName);
 
-	        if (!StringUtils.isEmpty(reportData) && reportData.getReport1List() != null && !reportData.getReport1List().isEmpty()) {
+			if (!StringUtils.isEmpty(reportData) && reportData.getReport1List() != null
+					&& !reportData.getReport1List().isEmpty()) {
 
-	            XSSFSheet rrSheet1 = workBook.createSheet(WorkbookUtil.createSafeSheetName("Date of Completion Report"));
+				XSSFSheet rrSheet1 = workBook
+						.createSheet(WorkbookUtil.createSafeSheetName("Date of Completion Report"));
 
-	            // Row 0 - empty spacer
-	            rrSheet1.createRow(0);
+				// Row 0 - empty spacer
+				rrSheet1.createRow(0);
 
-	            // Row 1 - Main heading
-	            XSSFRow mainHeadingRow = rrSheet1.createRow(1);
-	            Cell cell = mainHeadingRow.createCell(0);
-	            cell.setCellStyle(bluetyle);
-	            cell.setCellValue("Date of Completion Report");
-	            for (int i = 1; i <= 14; i++) {
-	                cell = mainHeadingRow.createCell(i);
-	                cell.setCellStyle(bluetyle);
-	                cell.setCellValue("");
-	            }
-	            rrSheet1.addMergedRegion(new CellRangeAddress(1, 1, 0, 14));
+				// Row 1 - Main heading
+				XSSFRow mainHeadingRow = rrSheet1.createRow(1);
+				Cell cell = mainHeadingRow.createCell(0);
+				cell.setCellStyle(bluetyle);
+				cell.setCellValue("Date of Completion Report");
+				for (int i = 1; i <= 14; i++) {
+					cell = mainHeadingRow.createCell(i);
+					cell.setCellStyle(bluetyle);
+					cell.setCellValue("");
+				}
+				rrSheet1.addMergedRegion(new CellRangeAddress(1, 1, 0, 14));
 
-	            // Row 3 - Column headers
-	            int rowNo = 3;
-	            String headerString = "S. No.^Status of Contract^Contract ID^Contract Short Name^Contractor Name^LOA Date^Original Completion Date^Revised Completion Date^Progress %";
-	            String[] headerStringArr = headerString.split("\\^");
+				// Row 3 - Column headers
+				int rowNo = 3;
+				String headerString = "S. No.^Status of Contract^Contract ID^Contract Short Name^Contractor Name^LOA Date^Original Completion Date^Revised Completion Date^Progress %";
+				String[] headerStringArr = headerString.split("\\^");
 
-	            XSSFRow headingRow = rrSheet1.createRow(rowNo);
-	            for (int i = 0; i < headerStringArr.length; i++) {
-	                cell = headingRow.createCell(i);
-	                cell.setCellStyle(whiteStyle);
-	                cell.setCellValue(headerStringArr[i]);
-	            }
-	            rowNo++;
+				XSSFRow headingRow = rrSheet1.createRow(rowNo);
+				for (int i = 0; i < headerStringArr.length; i++) {
+					cell = headingRow.createCell(i);
+					cell.setCellStyle(whiteStyle);
+					cell.setCellValue(headerStringArr[i]);
+				}
+				rowNo++;
 
-	            // Data rows - flat iteration, no WorksList
-	            int k = 1;
-	            for (Contract zObj : reportData.getReport1List()) {
-	                XSSFRow row = rrSheet1.createRow(rowNo);
-	                int c = 0;
+				// Data rows - flat iteration, no WorksList
+				int k = 1;
+				for (Contract zObj : reportData.getReport1List()) {
+					XSSFRow row = rrSheet1.createRow(rowNo);
+					int c = 0;
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(k);
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(k);
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getContract_status());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getContract_status());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getContract_id());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getContract_id());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getContract_name());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getContract_name());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getContractor_name());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getContractor_name());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getLoa_date());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getLoa_date());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getOriginal_completion_date());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getOriginal_completion_date());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getRevised_date_of_completion());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getRevised_date_of_completion());
 
-	                cell = row.createCell(c++);
-	                cell.setCellStyle(activityNameStyle);
-	                cell.setCellValue(zObj.getPercent_progress());
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getPercent_progress());
 
-	                rowNo++;
-	                k++;
-	            }
+					rowNo++;
+					k++;
+				}
 
-	            // Column widths
-	            for (int columnIndex = 0; columnIndex < headerStringArr.length; columnIndex++) {
-	                rrSheet1.setColumnWidth(columnIndex, 25 * 150);
-	            }
-	            rrSheet1.setColumnWidth(4, 35 * 235);
-	            rrSheet1.setColumnWidth(5, 35 * 235);
+				// Column widths
+				for (int columnIndex = 0; columnIndex < headerStringArr.length; columnIndex++) {
+					rrSheet1.setColumnWidth(columnIndex, 25 * 150);
+				}
+				rrSheet1.setColumnWidth(4, 35 * 235);
+				rrSheet1.setColumnWidth(5, 35 * 235);
 
-	            // Write to response
-	            DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
-	            String fileName = "Date_of_Completion_Report_" + dateFormat.format(new Date());
+				// Write to response
+				DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
+				String fileName = "Date_of_Completion_Report_" + dateFormat.format(new Date());
 
-	            try {
-	                response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-	                response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName + ".xlsx\"");
+				try {
+					response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+					response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName + ".xlsx\"");
 
-	                try (ServletOutputStream out = response.getOutputStream()) {
-	                    workBook.write(out);
-	                    workBook.close();
-	                    out.flush();
-	                }
-	            } catch (FileNotFoundException e) {
-	                e.printStackTrace();
-	                logger.error("generateContractCompletionReport : " + e.getMessage());
-	            } catch (IOException e) {
-	                e.printStackTrace();
-	                logger.error("generateContractCompletionReport : " + e.getMessage());
-	            }
+					try (ServletOutputStream out = response.getOutputStream()) {
+						workBook.write(out);
+						workBook.close();
+						out.flush();
+					}
+				} catch (FileNotFoundException e) {
+					e.printStackTrace();
+					logger.error("generateContractCompletionReport : " + e.getMessage());
+				} catch (IOException e) {
+					e.printStackTrace();
+					logger.error("generateContractCompletionReport : " + e.getMessage());
+				}
 
-	        } else {
-	            logger.warn("generateContractCompletionReport : No data found for given filters");
-	            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
-	            workBook.close();
-	        }
+			} else {
+				logger.warn("generateContractCompletionReport : No data found for given filters");
+				response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+				workBook.close();
+			}
 
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        logger.error("generateContractCompletionReport : " + e.getMessage());
-	        try {
-	            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-	            response.getWriter().write("{\"error\":\"" + e.getMessage() + "\"}");
-	        } catch (IOException ex) {
-	            ex.printStackTrace();
-	        }
-	    }
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("generateContractCompletionReport : " + e.getMessage());
+			try {
+				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+				response.getWriter().write("{\"error\":\"" + e.getMessage() + "\"}");
+			} catch (IOException ex) {
+				ex.printStackTrace();
+			}
+		}
 	}
-	
-	
+
 	private boolean generatContractReportForAll(HttpServletResponse response, String currentDate, Contract obj) {
-		//XWPFDocument document = new XWPFDocument(); 
-		//StringBuilder repositoryExcerpts = new StringBuilder(); 
-		byte[] byteArray;        
-        //ObjectFactory objectFactory = new ObjectFactory();
+		// XWPFDocument document = new XWPFDocument();
+		// StringBuilder repositoryExcerpts = new StringBuilder();
+		byte[] byteArray;
+		// ObjectFactory objectFactory = new ObjectFactory();
 		boolean flag = false;
-		try{			
-			//DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm"); 
+		try {
+			// DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm");
 			DateFormat df = new SimpleDateFormat("dd-MM-YYYY hh:mm aa");
-			String report_created_date = df.format(new Date()); 
-			
-			Map<String,List<Contract>> list = contractReportService.getContractsListForReport(obj);
-			
+			String report_created_date = df.format(new Date());
+
+			Map<String, List<Contract>> list = contractReportService.getContractsListForReport(obj);
+
 			boolean landscape = true;
 			WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
-			
+
 			MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 			ObjectFactory factory = Context.getWmlObjectFactory();
-			
-			
-			
-			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_erpmis.png";
+
+			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
 
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
-			
 
 			String headerTextRight = "";
-			
-			String headerTextMiddle = "List of All Contracts";			
 
+			String headerTextMiddle = "List of All Contracts";
 
-			int tabs1 = 8;int tabs2 = 5;
-			
-			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,imagePath,imageAlignment,headerTextMiddle,headerTextRight,tabs1,tabs2);
-			//Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,headerText);			 
+			int tabs1 = 8;
+			int tabs2 = 5;
+
+			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, imagePath, imageAlignment,
+					headerTextMiddle, headerTextRight, tabs1, tabs2);
+			// Relationship relationship = createHeaderPart(wordMLPackage, mp,
+			// factory,headerText);
 			createHeaderReference(wordMLPackage, mp, factory, relationship);
 			relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
 			createFooterReference(wordMLPackage, mp, factory, relationship);
-			 			  
-			DocxTableCreationForContractReport.createTableForContractReportAll(wordMLPackage, mp, factory,list,report_created_date);
-	    	  
-						
-			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()){	
+
+			DocxTableCreationForContractReport.createTableForContractReportAll(wordMLPackage, mp, factory, list,
+					report_created_date);
+
+			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
 				wordMLPackage.save(bos);
 				byteArray = bos.toByteArray();
 				InputStream targetStream = new ByteArrayInputStream(byteArray);
 				String FILE_EXTENSION = ".docx";
 				String fileName = "List of Contracts Report - " + currentDate + FILE_EXTENSION;
-				
+
 				response.setContentType("application/.csv");
 				response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 				response.setContentType("application/vnd.ms-excel");
@@ -1673,39 +1750,40 @@ public class ContractReportController {
 				response.setContentType("application/vnd.ms-word");
 				// add response header
 				response.addHeader("Content-Disposition", "attachment; filename=" + fileName);
-				//copies all bytes from a file to an output stream
+				// copies all bytes from a file to an output stream
 				IOUtils.copy(targetStream, response.getOutputStream());
-				//flushes output stream
+				// flushes output stream
 				response.getOutputStream().flush();
-				
+
 				flag = true;
-		    }catch (Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				logger.error("generatContractReport >> FileNotFoundException occurs.." + e.getMessage());
 				flag = false;
-		    }	
-		 	
+			}
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractReport >> " + e.getMessage());
 			flag = false;
 		}
-		
+
 		return flag;
 	}
 
-
-	private CellStyle cellFormating(XSSFWorkbook workBook,byte[] rgb,HorizontalAlignment hAllign, VerticalAlignment vAllign, boolean isWrapText,boolean isBoldText,boolean isItalicText,int fontSize,String fontName) {
+	private CellStyle cellFormating(XSSFWorkbook workBook, byte[] rgb, HorizontalAlignment hAllign,
+			VerticalAlignment vAllign, boolean isWrapText, boolean isBoldText, boolean isItalicText, int fontSize,
+			String fontName) {
 		CellStyle style = workBook.createCellStyle();
-		//Setting Background color  
-		//style.setFillBackgroundColor(IndexedColors.AQUA.getIndex());
+		// Setting Background color
+		// style.setFillBackgroundColor(IndexedColors.AQUA.getIndex());
 		style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-		
+
 		if (style instanceof XSSFCellStyle) {
-		   XSSFCellStyle xssfcellcolorstyle = (XSSFCellStyle)style;
-		   xssfcellcolorstyle.setFillForegroundColor(new XSSFColor(rgb, null));
+			XSSFCellStyle xssfcellcolorstyle = (XSSFCellStyle) style;
+			xssfcellcolorstyle.setFillForegroundColor(new XSSFColor(rgb, null));
 		}
-		//style.setFillPattern(FillPatternType.ALT_BARS);
+		// style.setFillPattern(FillPatternType.ALT_BARS);
 		style.setBorderBottom(BorderStyle.MEDIUM);
 		style.setBorderTop(BorderStyle.MEDIUM);
 		style.setBorderLeft(BorderStyle.MEDIUM);
@@ -1713,166 +1791,213 @@ public class ContractReportController {
 		style.setAlignment(hAllign);
 		style.setVerticalAlignment(vAllign);
 		style.setWrapText(isWrapText);
-		
+
 		Font font = workBook.createFont();
-        //font.setColor(HSSFColor.HSSFColorPredefined.WHITE.getIndex());
-        font.setFontHeightInPoints((short)fontSize);  
-        font.setFontName(fontName);  //"Calibri"
-        
-        font.setItalic(isItalicText); 
-        font.setBold(isBoldText);
-        // Applying font to the style  
-        style.setFont(font); 
-        
-        return style;
+		// font.setColor(HSSFColor.HSSFColorPredefined.WHITE.getIndex());
+		font.setFontHeightInPoints((short) fontSize);
+		font.setFontName(fontName); // "Calibri"
+
+		font.setItalic(isItalicText);
+		font.setBold(isBoldText);
+		// Applying font to the style
+		style.setFont(font);
+
+		return style;
 	}
-	
-	@RequestMapping(value = "/generate-list-of-contracts-report", method = {RequestMethod.GET, RequestMethod.POST})
-	public void generateListofContractsReport(
-	        @ModelAttribute Contract obj,
-	        HttpServletRequest request,
-	        HttpServletResponse response,
-	        HttpSession session) {
-	    
-	    XSSFWorkbook workBook = null;
-	    ByteArrayOutputStream bos = null;
-	    
-	    try {
-	        Contract reportData = contractReportService.generateListofContractsReport(obj);
 
-	        workBook = new XSSFWorkbook();
+	@RequestMapping(value = "/generate-list-of-contracts-report", method = { RequestMethod.GET, RequestMethod.POST })
+	public void generateListofContractsReport(@ModelAttribute Contract obj, HttpServletRequest request,
+			HttpServletResponse response, HttpSession session) {
 
-	        byte[] blueRGB  = new byte[]{(byte)214, (byte)255, (byte)255};
-	        byte[] yellowRGB = new byte[]{(byte)255, (byte)255, (byte)153};
-	        byte[] greenRGB  = new byte[]{(byte)146, (byte)208, (byte)80};
-	        byte[] redRGB    = new byte[]{(byte)255, (byte)0,   (byte)0};
-	        byte[] whiteRGB  = new byte[]{(byte)255, (byte)255, (byte)255};
-	        byte[] greyRGB   = new byte[]{(byte)211, (byte)211, (byte)211};
+		XSSFWorkbook workBook = null;
+		ByteArrayOutputStream bos = null;
 
-	        boolean isWrapText = true; boolean isBoldText = true; boolean isItalicText = false;
-	        int fontSize = 11; String fontName = "Calibri";
+		try {
+			Contract reportData = contractReportService.generateListofContractsReport(obj);
 
-	        CellStyle greenStyle       = cellFormating(workBook, greenRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText,  isItalicText, fontSize, fontName);
-	        CellStyle greenStyle1      = cellFormating(workBook, greenRGB,  HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText,  isItalicText, fontSize, fontName);
-	        CellStyle bluetyle         = cellFormating(workBook, blueRGB,   HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText,  isItalicText, fontSize, fontName);
-	        CellStyle blueGreentyle    = cellFormating(workBook, blueRGB,   HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText,  isItalicText, fontSize, fontName);
-	        CellStyle whiteStyle       = cellFormating(workBook, whiteRGB,  HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText,  isItalicText, fontSize, fontName);
-	        CellStyle indexWhiteStyle  = cellFormating(workBook, whiteRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText,  isItalicText, fontSize, fontName);
-	        CellStyle indexWhiteStyle1 = cellFormating(workBook, whiteRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText,  isItalicText, fontSize, fontName);
-	        CellStyle indexWhiteStyle2 = cellFormating(workBook, whiteRGB,  HorizontalAlignment.RIGHT,  VerticalAlignment.CENTER, isWrapText, isBoldText,  isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle3 = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			workBook = new XSSFWorkbook();
 
-	        isWrapText = true; isBoldText = false; isItalicText = false; fontSize = 11; fontName = "Calibri";
-	        CellStyle numberStyle        = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle  = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle1 = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle activityNameStyle2 = cellFormating(workBook, whiteRGB, HorizontalAlignment.RIGHT,  VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-	        CellStyle indexShadedStyle   = cellFormating(workBook, greyRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, true,       isItalicText, 11,       fontName);
+			byte[] blueRGB = new byte[] { (byte) 214, (byte) 255, (byte) 255 };
+			byte[] yellowRGB = new byte[] { (byte) 255, (byte) 255, (byte) 153 };
+			byte[] greenRGB = new byte[] { (byte) 146, (byte) 208, (byte) 80 };
+			byte[] redRGB = new byte[] { (byte) 255, (byte) 0, (byte) 0 };
+			byte[] whiteRGB = new byte[] { (byte) 255, (byte) 255, (byte) 255 };
+			byte[] greyRGB = new byte[] { (byte) 211, (byte) 211, (byte) 211 };
 
-	        // ── STEP 1: Build entire workbook in memory first ──────────────────────
-	        if (reportData != null && reportData.getReport1List() != null && !reportData.getReport1List().isEmpty()) {
+			boolean isWrapText = true;
+			boolean isBoldText = true;
+			boolean isItalicText = false;
+			int fontSize = 11;
+			String fontName = "Calibri";
 
-	            XSSFSheet rrSheet1 = workBook.createSheet(WorkbookUtil.createSafeSheetName("List of Contracts Report"));
+			CellStyle greenStyle = cellFormating(workBook, greenRGB, HorizontalAlignment.LEFT, VerticalAlignment.CENTER,
+					isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle greenStyle1 = cellFormating(workBook, greenRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle bluetyle = cellFormating(workBook, blueRGB, HorizontalAlignment.CENTER, VerticalAlignment.CENTER,
+					isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle blueGreentyle = cellFormating(workBook, blueRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle whiteStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexWhiteStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexWhiteStyle1 = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexWhiteStyle2 = cellFormating(workBook, whiteRGB, HorizontalAlignment.RIGHT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle3 = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
 
-	            XSSFRow headRow = rrSheet1.createRow(0);
-	            headRow.createCell(0);
+			isWrapText = true;
+			isBoldText = false;
+			isItalicText = false;
+			fontSize = 11;
+			fontName = "Calibri";
+			CellStyle numberStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle1 = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle activityNameStyle2 = cellFormating(workBook, whiteRGB, HorizontalAlignment.RIGHT,
+					VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
+			CellStyle indexShadedStyle = cellFormating(workBook, greyRGB, HorizontalAlignment.LEFT,
+					VerticalAlignment.CENTER, isWrapText, true, isItalicText, 11, fontName);
 
-	            XSSFRow mainHeadingRow = rrSheet1.createRow(1);
-	            Cell cell = mainHeadingRow.createCell(0);
-	            cell.setCellStyle(bluetyle);
-	            cell.setCellValue("List of Contracts Report");
-	            for (int i = 1; i < 14; i++) {
-	                cell = mainHeadingRow.createCell(i);
-	                cell.setCellStyle(bluetyle);
-	                cell.setCellValue("");
-	            }
-	            rrSheet1.addMergedRegion(new CellRangeAddress(1, 1, 0, 13));
+			// ── STEP 1: Build entire workbook in memory first ──────────────────────
+			if (reportData != null && reportData.getReport1List() != null && !reportData.getReport1List().isEmpty()) {
 
-	            int rowNo = 3;
+				XSSFSheet rrSheet1 = workBook.createSheet(WorkbookUtil.createSafeSheetName("List of Contracts Report"));
 
-	            String headerString = "S. No.^Status of Contract^Contract ID^Contract Short Name^Contractor Name^LOA Date^Original Completion Date^Revised Completion Date^Progress %^Estimated Cost (Cr)^Awarded Cost (Cr)^Revised Cost (Cr)^Expenditure (Cr)";
-	            String[] headerStringArr = headerString.split("\\^");
+				XSSFRow headRow = rrSheet1.createRow(0);
+				headRow.createCell(0);
 
-	            XSSFRow headingRow = rrSheet1.createRow(rowNo);
-	            for (int i = 0; i < headerStringArr.length; i++) {
-	                cell = headingRow.createCell(i);
-	                cell.setCellStyle(whiteStyle);
-	                cell.setCellValue(headerStringArr[i]);
-	            }
-	            rowNo++;
+				XSSFRow mainHeadingRow = rrSheet1.createRow(1);
+				Cell cell = mainHeadingRow.createCell(0);
+				cell.setCellStyle(bluetyle);
+				cell.setCellValue("List of Contracts Report");
+				for (int i = 1; i < 14; i++) {
+					cell = mainHeadingRow.createCell(i);
+					cell.setCellStyle(bluetyle);
+					cell.setCellValue("");
+				}
+				rrSheet1.addMergedRegion(new CellRangeAddress(1, 1, 0, 13));
 
-	            // flat loop — no work grouping
-	            int k = 1;
-	            for (Contract zObj : reportData.getReport1List()) {
-	                XSSFRow row = rrSheet1.createRow(rowNo);
-	                int c = 0;
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(k);
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getContract_status()            != null ? zObj.getContract_status()            : "");
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getContract_id()                != null ? zObj.getContract_id()                : "");
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getContract_name()              != null ? zObj.getContract_name()              : "");
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getContractor_name()            != null ? zObj.getContractor_name()            : "");
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getLoa_date()                  != null ? zObj.getLoa_date()                  : "");
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getOriginal_completion_date()   != null ? zObj.getOriginal_completion_date()   : "");
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getRevised_date_of_completion() != null ? zObj.getRevised_date_of_completion() : "");
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getPercent_progress()           != null ? zObj.getPercent_progress()           : "");
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getEstimated_cost()             != null ? zObj.getEstimated_cost()             : "");
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getAwarded_cost()               != null ? zObj.getAwarded_cost()               : "");
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getRevised_cost()               != null ? zObj.getRevised_cost()               : "");
-	                cell = row.createCell(c++); cell.setCellStyle(activityNameStyle); cell.setCellValue(zObj.getExpenditure()                != null ? zObj.getExpenditure()                : "");
-	                rowNo++;
-	                k++;
-	            }
+				int rowNo = 3;
 
-	            for (int columnIndex = 0; columnIndex < headerStringArr.length; columnIndex++) {
-	                rrSheet1.setColumnWidth(columnIndex, 25 * 150);
-	            }
-	            rrSheet1.setColumnWidth(3, 35 * 235);
-	            rrSheet1.setColumnWidth(4, 35 * 235);
-	        }
+				String headerString = "S. No.^Status of Contract^Contract ID^Contract Short Name^Contractor Name^LOA Date^Original Completion Date^Revised Completion Date^Progress %^Estimated Cost (Cr)^Awarded Cost (Cr)^Revised Cost (Cr)^Expenditure (Cr)";
+				String[] headerStringArr = headerString.split("\\^");
 
-	        // ── STEP 2: Serialize workbook to bytes BEFORE touching response ────────
-	        bos = new ByteArrayOutputStream();
-	        workBook.write(bos);  // ← full workbook serialized here
-	        workBook.close();
-	        bos.close();
-	        byte[] bytes = bos.toByteArray();
+				XSSFRow headingRow = rrSheet1.createRow(rowNo);
+				for (int i = 0; i < headerStringArr.length; i++) {
+					cell = headingRow.createCell(i);
+					cell.setCellStyle(whiteStyle);
+					cell.setCellValue(headerStringArr[i]);
+				}
+				rowNo++;
 
-	        logger.info("Excel bytes size: " + bytes.length); // check this in logs — must be > 0
+				// flat loop — no work grouping
+				int k = 1;
+				for (Contract zObj : reportData.getReport1List()) {
+					XSSFRow row = rrSheet1.createRow(rowNo);
+					int c = 0;
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(k);
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getContract_status() != null ? zObj.getContract_status() : "");
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getContract_id() != null ? zObj.getContract_id() : "");
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getContract_name() != null ? zObj.getContract_name() : "");
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getContractor_name() != null ? zObj.getContractor_name() : "");
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getLoa_date() != null ? zObj.getLoa_date() : "");
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(
+							zObj.getOriginal_completion_date() != null ? zObj.getOriginal_completion_date() : "");
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(
+							zObj.getRevised_date_of_completion() != null ? zObj.getRevised_date_of_completion() : "");
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getPercent_progress() != null ? zObj.getPercent_progress() : "");
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getEstimated_cost() != null ? zObj.getEstimated_cost() : "");
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getAwarded_cost() != null ? zObj.getAwarded_cost() : "");
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getRevised_cost() != null ? zObj.getRevised_cost() : "");
+					cell = row.createCell(c++);
+					cell.setCellStyle(activityNameStyle);
+					cell.setCellValue(zObj.getExpenditure() != null ? zObj.getExpenditure() : "");
+					rowNo++;
+					k++;
+				}
 
-	        // ── STEP 3: Validate bytes — xlsx must start with PK (0x50 0x4B) ───────
-	        if (bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B) {
-	            throw new Exception("Generated Excel file is invalid. Bytes: " + bytes.length);
-	        }
+				for (int columnIndex = 0; columnIndex < headerStringArr.length; columnIndex++) {
+					rrSheet1.setColumnWidth(columnIndex, 25 * 150);
+				}
+				rrSheet1.setColumnWidth(3, 35 * 235);
+				rrSheet1.setColumnWidth(4, 35 * 235);
+			}
 
-	        DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
-	        String fileName = "List_of_Contracts_Report_" + dateFormat.format(new Date()) + ".xlsx";
+			// ── STEP 2: Serialize workbook to bytes BEFORE touching response ────────
+			bos = new ByteArrayOutputStream();
+			workBook.write(bos); // ← full workbook serialized here
+			workBook.close();
+			bos.close();
+			byte[] bytes = bos.toByteArray();
 
-	        // ── STEP 4: Write to response only after bytes are fully ready ──────────
-	        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-	        response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName + "\"");
-	        response.setContentLength(bytes.length);
-	        response.getOutputStream().write(bytes);
-	        response.getOutputStream().flush();
+			logger.info("Excel bytes size: " + bytes.length); // check this in logs — must be > 0
 
-	        logger.info("Excel report written successfully: " + fileName + " (" + bytes.length + " bytes)");
+			// ── STEP 3: Validate bytes — xlsx must start with PK (0x50 0x4B) ───────
+			if (bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B) {
+				throw new Exception("Generated Excel file is invalid. Bytes: " + bytes.length);
+			}
 
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        logger.error("generateListofContractsReport : " + e.getMessage());
-	        try {
-	            if (workBook != null) workBook.close();
-	            if (!response.isCommitted()) {
-	                response.reset();
-	                response.setContentType("application/json");
-	                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-	                response.getWriter().write("{\"message\": \"" + e.getMessage() + "\"}");
-	            }
-	        } catch (Exception ex) {
-	            logger.error("Error writing error response: " + ex.getMessage());
-	        }
-	    }
+			DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
+			String fileName = "List_of_Contracts_Report_" + dateFormat.format(new Date()) + ".xlsx";
+
+			// ── STEP 4: Write to response only after bytes are fully ready ──────────
+			response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+			response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName + "\"");
+			response.setContentLength(bytes.length);
+			response.getOutputStream().write(bytes);
+			response.getOutputStream().flush();
+
+			logger.info("Excel report written successfully: " + fileName + " (" + bytes.length + " bytes)");
+
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("generateListofContractsReport : " + e.getMessage());
+			try {
+				if (workBook != null)
+					workBook.close();
+				if (!response.isCommitted()) {
+					response.reset();
+					response.setContentType("application/json");
+					response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+					response.getWriter().write("{\"message\": \"" + e.getMessage() + "\"}");
+				}
+			} catch (Exception ex) {
+				logger.error("Error writing error response: " + ex.getMessage());
+			}
+		}
 	}
-	
+
 //	
 //	@RequestMapping(value = "/generate-list-of-contracts-report", method = {RequestMethod.GET, RequestMethod.POST})
 //	public void generateListofContractsReport(
@@ -1895,8 +2020,7 @@ public class ContractReportController {
 //	        boolean isWrapText = true; boolean isBoldText = true; boolean isItalicText = false;
 //	        int fontSize = 11; String fontName = "Calibri";
 //
-	
-	
+
 //	        CellStyle greenStyle       = cellFormating(workBook, greenRGB,  HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, isWrapText, isBoldText,  isItalicText, fontSize, fontName);
 //	        CellStyle greenStyle1      = cellFormating(workBook, greenRGB,  HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText,  isItalicText, fontSize, fontName);
 //	        CellStyle bluetyle         = cellFormating(workBook, blueRGB,   HorizontalAlignment.CENTER, VerticalAlignment.CENTER, isWrapText, isBoldText,  isItalicText, fontSize, fontName);
@@ -2252,83 +2376,90 @@ public class ContractReportController {
 //		}
 //    
 //	}
-	
-	@RequestMapping(value = "/generate-contract-doc-report/{id}", method = {RequestMethod.GET,RequestMethod.POST})
-	public ModelAndView generatContractDocReport(@ModelAttribute Contract obj,HttpServletRequest request,HttpServletResponse response,HttpSession session, RedirectAttributes attributes){
+
+	@RequestMapping(value = "/generate-contract-doc-report/{id}", method = { RequestMethod.GET, RequestMethod.POST })
+	public ModelAndView generatContractDocReport(@ModelAttribute Contract obj, HttpServletRequest request,
+			HttpServletResponse response, HttpSession session, RedirectAttributes attributes) {
 		ModelAndView model = new ModelAndView("redirect:/contract-report/{id}");
-		try{
+		try {
 			SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy");
 			SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
 			Date date = new Date();
-            String currentDate = sqlDate.format(date);
-	           
-            obj.setDate(DateParser.parse(obj.getDate()));
-            
-			boolean flag = generatContractDocReport(response,currentDate,obj);
-		}catch (Exception e) {
+			String currentDate = sqlDate.format(date);
+
+			obj.setDate(DateParser.parse(obj.getDate()));
+
+			boolean flag = generatContractDocReport(response, currentDate, obj);
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractDocReport : " + e.getMessage());
 		}
 		return model;
-    }
-	
-	@RequestMapping(value = "/generate-contract-doc-bg-insurance-report/{id}", method = {RequestMethod.GET,RequestMethod.POST})
-	public ModelAndView generatContractDocBgInsuranceReport(@PathVariable("id") String id,@ModelAttribute Contract obj,HttpServletRequest request,HttpServletResponse response,HttpSession session, RedirectAttributes attributes){
-		ModelAndView model = new ModelAndView("redirect:/contract-report/"+id);
-		try{
+	}
+
+	@RequestMapping(value = "/generate-contract-doc-bg-insurance-report/{id}", method = { RequestMethod.GET,
+			RequestMethod.POST })
+	public ModelAndView generatContractDocBgInsuranceReport(@PathVariable("id") String id, @ModelAttribute Contract obj,
+			HttpServletRequest request, HttpServletResponse response, HttpSession session,
+			RedirectAttributes attributes) {
+		ModelAndView model = new ModelAndView("redirect:/contract-report/" + id);
+		try {
 			SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy");
 			SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
 			Date date = new Date();
-            String currentDate = sqlDate.format(date);
-	           
-            obj.setDate(DateParser.parse(obj.getDate()));
-            
-			boolean flag = generatContractDocBGInsuranceReport(response,currentDate,obj);
-		}catch (Exception e) {
+			String currentDate = sqlDate.format(date);
+
+			obj.setDate(DateParser.parse(obj.getDate()));
+
+			boolean flag = generatContractDocBGInsuranceReport(response, currentDate, obj);
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractDocBGInsuranceReport : " + e.getMessage());
 		}
 		return model;
-    }
-	
-	@RequestMapping(value = "/generate-contract-bg-report/{id}", method = {RequestMethod.GET,RequestMethod.POST})
-	public ModelAndView generatContractBankGuaranteeReport(@ModelAttribute Contract obj,HttpServletRequest request,HttpServletResponse response,HttpSession session, RedirectAttributes attributes){
+	}
+
+	@RequestMapping(value = "/generate-contract-bg-report/{id}", method = { RequestMethod.GET, RequestMethod.POST })
+	public ModelAndView generatContractBankGuaranteeReport(@ModelAttribute Contract obj, HttpServletRequest request,
+			HttpServletResponse response, HttpSession session, RedirectAttributes attributes) {
 		ModelAndView model = new ModelAndView("redirect:/contract-report/{id}");
-		try{
+		try {
 			SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy");
 			SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
 			Date date = new Date();
-            String currentDate = sqlDate.format(date);
-	           
-            obj.setDate(DateParser.parse(obj.getDate()));
-            
-			boolean flag = generatContractBankGuaranteeReport(response,currentDate,obj);
-		}catch (Exception e) {
+			String currentDate = sqlDate.format(date);
+
+			obj.setDate(DateParser.parse(obj.getDate()));
+
+			boolean flag = generatContractBankGuaranteeReport(response, currentDate, obj);
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractBankGuaranteeReport : " + e.getMessage());
 		}
 		return model;
-    }
-	
-	@RequestMapping(value = "/generate-contract-insurance-report/{id}", method = {RequestMethod.GET,RequestMethod.POST})
-	public ModelAndView generatContractInsuranceReport(@ModelAttribute Contract obj,HttpServletRequest request,HttpServletResponse response,HttpSession session, RedirectAttributes attributes){
+	}
+
+	@RequestMapping(value = "/generate-contract-insurance-report/{id}", method = { RequestMethod.GET,
+			RequestMethod.POST })
+	public ModelAndView generatContractInsuranceReport(@ModelAttribute Contract obj, HttpServletRequest request,
+			HttpServletResponse response, HttpSession session, RedirectAttributes attributes) {
 		ModelAndView model = new ModelAndView("redirect:/contract-report/{id}");
-		try{
+		try {
 			SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy");
 			SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
 			Date date = new Date();
-            String currentDate = sqlDate.format(date);
-	           
-            obj.setDate(DateParser.parse(obj.getDate()));
-            
-			boolean flag = generatContractInsuranceReport(response,currentDate,obj);
-		}catch (Exception e) {
+			String currentDate = sqlDate.format(date);
+
+			obj.setDate(DateParser.parse(obj.getDate()));
+
+			boolean flag = generatContractInsuranceReport(response, currentDate, obj);
+		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractInsuranceReport : " + e.getMessage());
 		}
 		return model;
-    }
-	
+	}
+
 //	@RequestMapping(value = "/generate-contract-detail-report/{id}", method = {RequestMethod.GET,RequestMethod.POST})
 //	public ModelAndView generatContractDetailReport(@ModelAttribute Contract obj,HttpServletRequest request,HttpServletResponse response,HttpSession session, RedirectAttributes attributes){
 //		ModelAndView model = new ModelAndView("redirect:/contract-report/" + obj.getId());
@@ -2348,119 +2479,121 @@ public class ContractReportController {
 //		return model;
 //    }
 
-	@RequestMapping(value = "/generate-contract-detail-report/{id}", method = {RequestMethod.GET, RequestMethod.POST})
-	public void generateContractDetailReport(
-	        @PathVariable("id") String id,
-	        @ModelAttribute Contract obj,
-	        HttpServletRequest request,
-	        HttpServletResponse response,
-	        HttpSession session) {
+	@RequestMapping(value = "/generate-contract-detail-report/{id}", method = { RequestMethod.GET, RequestMethod.POST })
+	public void generateContractDetailReport(@PathVariable("id") String id, @ModelAttribute Contract obj,
+			HttpServletRequest request, HttpServletResponse response, HttpSession session) {
 
-	    try {
-	        SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
-	        Date date = new Date();
-	        String currentDate = sqlDate.format(date);
+		try {
+			SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
+			Date date = new Date();
+			String currentDate = sqlDate.format(date);
 
-	        obj.setDate(DateParser.parse(obj.getDate()));
+			obj.setDate(DateParser.parse(obj.getDate()));
 
-	        // Set response headers BEFORE writing to the stream
-	     //   response.setContentType("application/msword");
-	      //  response.setHeader("Content-Disposition", "attachment; filename=\"ContractDetailReport_" + id + ".doc\"");
+			// Set response headers BEFORE writing to the stream
+			// response.setContentType("application/msword");
+			// response.setHeader("Content-Disposition", "attachment;
+			// filename=\"ContractDetailReport_" + id + ".doc\"");
 
-	        response.setContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-	        response.addHeader("Content-Disposition", "attachment; filename=\"ContractDetailReport_" + id + ".doc\"");
-	       
-	        
-	        boolean flag = generatContractDetailReport(response, currentDate, obj);
+			response.setContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+			response.addHeader("Content-Disposition", "attachment; filename=\"ContractDetailReport_" + id + ".doc\"");
 
-	        if (!flag) {
-	            // If report generation failed, reset and send JSON error
-	            response.reset();
-	            response.setContentType("application/json");
-	            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-	            response.getWriter().write("{\"message\": \"Failed to generate report\"}");
-	        }
+			boolean flag = generatContractDetailReport(response, currentDate, obj);
 
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        logger.error("generateContractDetailReport : " + e.getMessage());
-	        try {
-	            if (!response.isCommitted()) {
-	                response.reset();
-	                response.setContentType("application/json");
-	                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-	                response.getWriter().write("{\"message\": \"" + e.getMessage() + "\"}");
-	            }
-	        } catch (Exception ex) {
-	            logger.error("Error writing error response: " + ex.getMessage());
-	        }
-	    }
+			if (!flag) {
+				// If report generation failed, reset and send JSON error
+				response.reset();
+				response.setContentType("application/json");
+				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+				response.getWriter().write("{\"message\": \"Failed to generate report\"}");
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("generateContractDetailReport : " + e.getMessage());
+			try {
+				if (!response.isCommitted()) {
+					response.reset();
+					response.setContentType("application/json");
+					response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+					response.getWriter().write("{\"message\": \"" + e.getMessage() + "\"}");
+				}
+			} catch (Exception ex) {
+				logger.error("Error writing error response: " + ex.getMessage());
+			}
+		}
 	}
 
-		private boolean generatContractDetailReport(HttpServletResponse response, String currentDate, Contract obj) {
-		//XWPFDocument document = new XWPFDocument(); 
-		//StringBuilder repositoryExcerpts = new StringBuilder(); 
-		byte[] byteArray;        
-        //ObjectFactory objectFactory = new ObjectFactory();
+	private boolean generatContractDetailReport(HttpServletResponse response, String currentDate, Contract obj) {
+		// XWPFDocument document = new XWPFDocument();
+		// StringBuilder repositoryExcerpts = new StringBuilder();
+		byte[] byteArray;
+		// ObjectFactory objectFactory = new ObjectFactory();
 		boolean flag = false;
-		try{			
-			//DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm"); 
+		try {
+			// DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm");
 			DateFormat df = new SimpleDateFormat("dd-MM-YYYY hh:mm aa");
-			String report_created_date = df.format(new Date()); 
-			
+			String report_created_date = df.format(new Date());
+
 			Contract contractDetails = contractReportService.getContractDetailsForReport(obj);
 			Contract progressDetailsAsOnDate = contractReportService.getProgressDetailsAsOnDate(obj);
 			List<Contract> milestoneDetails = contractReportService.getMilestoneDetailsForReport(obj);
 			List<Contract> bgDetails = contractReportService.getBGDetailsForReport(obj);
-			List<Contract> insuranceDetails = contractReportService.getInsuranceDetailsForReport(obj);			
+			List<Contract> insuranceDetails = contractReportService.getInsuranceDetailsForReport(obj);
 			Contract contractClosureDetails = contractReportService.getContractClosureDetails(obj);
 			Contract contractorDetails = contractReportService.getContractorDetails(obj);
 			List<Contract> keyPersonnels = contractReportService.getKeyPersonnelForReport(obj);
-			
+
 			boolean landscape = false;
 			WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
-			
+
 			MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 			ObjectFactory factory = Context.getWmlObjectFactory();
-			
-			
-			
-//			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_erpmis.png";
-			String imagePath = Paths.get(storageBasePath,
-                    "resources",
-                    "images",
-                    "report_logo_erpmis.png").toString();
-			System.out.println("base_path = " + imagePath);
-			System.out.println("DOCX_LOGO = " + CommonConstants2.DOCX_LOGO);
+
+//			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
+			String basePath = storageBasePath == null ? "" : storageBasePath.trim();
+
+			String imagePath = Paths.get(
+			        basePath,
+			        "resources",
+			        "images",
+			        "report_logo_swrpmis.png"
+			).toString();
+
+			System.out.println("Base Path: [" + basePath + "]");
+			System.out.println("Image Path: [" + imagePath + "]");
+			System.out.println("Logo Exists: " + Files.exists(Paths.get(imagePath)));
 
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
-			
+
 			String headerTextMiddle = "PMIS Report - Contract Detail";
-			
+
 			String headerTextRight = report_created_date;
-			
-			//String headerText = "PMIS Report - Contract Details";
-			
-			int tabs1 = 4;int tabs2 = 2;
-			
-			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,imagePath,imageAlignment,headerTextMiddle,headerTextRight,tabs1,tabs2);
-			//Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,headerText);			 
+
+			// String headerText = "PMIS Report - Contract Details";
+
+			int tabs1 = 4;
+			int tabs2 = 2;
+
+			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, imagePath, imageAlignment,
+					headerTextMiddle, headerTextRight, tabs1, tabs2);
+			// Relationship relationship = createHeaderPart(wordMLPackage, mp,
+			// factory,headerText);
 			createHeaderReference(wordMLPackage, mp, factory, relationship);
 			relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
 			createFooterReference(wordMLPackage, mp, factory, relationship);
-			 			  
+
 			DocxTableCreationForContractReport.createTableForContractDetailsReport(wordMLPackage, mp, factory,
-					contractDetails,progressDetailsAsOnDate,milestoneDetails,bgDetails,insuranceDetails,contractClosureDetails,
-					contractorDetails,keyPersonnels);
-	    	  
-						
-			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()){	
+					contractDetails, progressDetailsAsOnDate, milestoneDetails, bgDetails, insuranceDetails,
+					contractClosureDetails, contractorDetails, keyPersonnels);
+
+			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
 				wordMLPackage.save(bos);
 				byteArray = bos.toByteArray();
 				InputStream targetStream = new ByteArrayInputStream(byteArray);
 				String FILE_EXTENSION = ".docx";
 				String fileName = "Contract Detail Report - " + currentDate + FILE_EXTENSION;
-				
+
 //				response.setContentType("application/.csv");
 //				response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 //				response.setContentType("application/vnd.ms-excel");
@@ -2472,109 +2605,100 @@ public class ContractReportController {
 //				//copies all bytes from a file to an output stream
 				response.setContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
 				IOUtils.copy(targetStream, response.getOutputStream());
-				//flushes output stream
+				// flushes output stream
 				response.getOutputStream().flush();
-				
+
 				flag = true;
-		    }catch (Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				logger.error("generatContractReport >> FileNotFoundException occurs.." + e.getMessage());
 				flag = false;
-		    }	
-		 	
+			}
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractReport >> " + e.getMessage());
 			flag = false;
 		}
-		
+
 		return flag;
 	}
 
-
 	private boolean generatContractReport(HttpServletResponse response, String currentDate, Contract obj) {
-		//XWPFDocument document = new XWPFDocument(); 
-		//StringBuilder repositoryExcerpts = new StringBuilder(); 
-		byte[] byteArray;        
-        //ObjectFactory objectFactory = new ObjectFactory();
+		// XWPFDocument document = new XWPFDocument();
+		// StringBuilder repositoryExcerpts = new StringBuilder();
+		byte[] byteArray;
+		// ObjectFactory objectFactory = new ObjectFactory();
 		boolean flag = false;
-		try{			
-			//DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm"); 
+		try {
+			// DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm");
 			DateFormat df = new SimpleDateFormat("dd-MM-YYYY hh:mm aa");
-			String report_created_date = df.format(new Date()); 
-			
-			Map<String,List<Contract>> list = contractReportService.getContractsListForReport(obj);
-			
+			String report_created_date = df.format(new Date());
+
+			Map<String, List<Contract>> list = contractReportService.getContractsListForReport(obj);
+
 			boolean landscape = true;
 			WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
-			
+
 			MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 			ObjectFactory factory = Context.getWmlObjectFactory();
-			
-			
-			
-			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_erpmis.png";
+
+			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
 
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
-			
 
 			String headerTextRight = "";
 			String appendHeader = "";
-			
-			if(obj.getStatus()==null)
-			{
-				
-				headerTextRight="";
-				appendHeader="All";
+
+			if (obj.getStatus() == null) {
+
+				headerTextRight = "";
+				appendHeader = "All";
 			}
-			if (!StringUtils.isEmpty(obj.getStatus())) 
-			{
-				String Diff=obj.getStatus();
-				String ComVal="Open";
-				String ComValCl="Closed";
-				String ComValYet="Yet to be Awarded";
-				
-				if(Diff.compareTo(ComVal)==0)
-				{
-				
-					headerTextRight="OPEN CONTRACTS";
-					appendHeader="Open";
-				}
-				else if(Diff.compareTo(ComValCl)==0)
-				{
-					
-					headerTextRight="CLOSED CONTRACTS";
-					appendHeader="Closed";
-				}
-				else if(Diff.compareTo(ComValYet)==0)
-				{
-					
-					headerTextRight="YET TO BE AWARDED CONTRACTS";
-					appendHeader="Yet to be Awarded";
+			if (!StringUtils.isEmpty(obj.getStatus())) {
+				String Diff = obj.getStatus();
+				String ComVal = "Open";
+				String ComValCl = "Closed";
+				String ComValYet = "Yet to be Awarded";
+
+				if (Diff.compareTo(ComVal) == 0) {
+
+					headerTextRight = "OPEN CONTRACTS";
+					appendHeader = "Open";
+				} else if (Diff.compareTo(ComValCl) == 0) {
+
+					headerTextRight = "CLOSED CONTRACTS";
+					appendHeader = "Closed";
+				} else if (Diff.compareTo(ComValYet) == 0) {
+
+					headerTextRight = "YET TO BE AWARDED CONTRACTS";
+					appendHeader = "Yet to be Awarded";
 				}
 			}
-			
-			String headerTextMiddle = "List of "+appendHeader+" Contracts";			
 
+			String headerTextMiddle = "List of " + appendHeader + " Contracts";
 
-			int tabs1 = 8;int tabs2 = 5;
-			
-			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,imagePath,imageAlignment,headerTextMiddle,headerTextRight,tabs1,tabs2);
-			//Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,headerText);			 
+			int tabs1 = 8;
+			int tabs2 = 5;
+
+			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, imagePath, imageAlignment,
+					headerTextMiddle, headerTextRight, tabs1, tabs2);
+			// Relationship relationship = createHeaderPart(wordMLPackage, mp,
+			// factory,headerText);
 			createHeaderReference(wordMLPackage, mp, factory, relationship);
 			relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
 			createFooterReference(wordMLPackage, mp, factory, relationship);
-			 			  
-			DocxTableCreationForContractReport.createTableForContractReport(wordMLPackage, mp, factory,list,report_created_date,obj.getStatus());
-	    	  
-						
-			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()){	
+
+			DocxTableCreationForContractReport.createTableForContractReport(wordMLPackage, mp, factory, list,
+					report_created_date, obj.getStatus());
+
+			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
 				wordMLPackage.save(bos);
 				byteArray = bos.toByteArray();
 				InputStream targetStream = new ByteArrayInputStream(byteArray);
 				String FILE_EXTENSION = ".docx";
 				String fileName = "List of Contracts Report - " + currentDate + FILE_EXTENSION;
-				
+
 				response.setContentType("application/.csv");
 				response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 				response.setContentType("application/vnd.ms-excel");
@@ -2583,80 +2707,82 @@ public class ContractReportController {
 				response.setContentType("application/vnd.ms-word");
 				// add response header
 				response.addHeader("Content-Disposition", "attachment; filename=" + fileName);
-				//copies all bytes from a file to an output stream
+				// copies all bytes from a file to an output stream
 				IOUtils.copy(targetStream, response.getOutputStream());
-				//flushes output stream
+				// flushes output stream
 				response.getOutputStream().flush();
-				
+
 				flag = true;
-		    }catch (Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				logger.error("generatContractReport >> FileNotFoundException occurs.." + e.getMessage());
 				flag = false;
-		    }	
-		 	
+			}
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractReport >> " + e.getMessage());
 			flag = false;
 		}
-		
+
 		return flag;
 	}
-	
+
 	private boolean generatContractBankGuaranteeReport(HttpServletResponse response, String currentDate, Contract obj) {
-		//XWPFDocument document = new XWPFDocument(); 
-		//StringBuilder repositoryExcerpts = new StringBuilder(); 
-		byte[] byteArray;        
-        //ObjectFactory objectFactory = new ObjectFactory();
+		// XWPFDocument document = new XWPFDocument();
+		// StringBuilder repositoryExcerpts = new StringBuilder();
+		byte[] byteArray;
+		// ObjectFactory objectFactory = new ObjectFactory();
 		boolean flag = false;
-		try{			
-			//DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm"); 
+		try {
+			// DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm");
 			DateFormat df = new SimpleDateFormat("dd-MM-YYYY hh:mm aa");
-			String report_created_date = df.format(new Date()); 
-			Map<String,List<Contract>> list = contractReportService.getContractsBankGuaranteeForReport(obj);
-			
+			String report_created_date = df.format(new Date());
+			Map<String, List<Contract>> list = contractReportService.getContractsBankGuaranteeForReport(obj);
+
 			boolean landscape = false;
 			WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
-			
+
 			MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 			ObjectFactory factory = Context.getWmlObjectFactory();
-			
-			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_erpmis.png";
+
+			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
 
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
-			
+
 			String headerTextRight = "";
-			if(obj.getDate()!=null && obj.getDate()!="")
-			{
-				
-				headerTextRight="(Expiry by "+DateParser.parseToIndianDateFormatWithDot(obj.getDate())+")";
-			}			
-			
+			if (obj.getDate() != null && obj.getDate() != "") {
+
+				headerTextRight = "(Expiry by " + DateParser.parseToIndianDateFormatWithDot(obj.getDate()) + ")";
+			}
+
 			String headerTextMiddle = "Contract BG Validity Report";
-			
-			//String headerTextRight = report_created_date;
-			
-			//String headerText = "PMIS Report - Status of Contract BG";
-			
-			int tabs1 = 8;int tabs2 = 4;
-			
-			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,imagePath,imageAlignment,headerTextMiddle,headerTextRight,tabs1,tabs2);
-			//Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,headerText);				 
+
+			// String headerTextRight = report_created_date;
+
+			// String headerText = "PMIS Report - Status of Contract BG";
+
+			int tabs1 = 8;
+			int tabs2 = 4;
+
+			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, imagePath, imageAlignment,
+					headerTextMiddle, headerTextRight, tabs1, tabs2);
+			// Relationship relationship = createHeaderPart(wordMLPackage, mp,
+			// factory,headerText);
 			createHeaderReference(wordMLPackage, mp, factory, relationship);
 			relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
 			createFooterReference(wordMLPackage, mp, factory, relationship);
-			 			  
-			DocxTableCreationForContractReport.createTableForContractBGReport(wordMLPackage, mp, factory,list,report_created_date);
-	    	  
-						
-			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()){	
+
+			DocxTableCreationForContractReport.createTableForContractBGReport(wordMLPackage, mp, factory, list,
+					report_created_date);
+
+			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
 				wordMLPackage.save(bos);
 				byteArray = bos.toByteArray();
 				InputStream targetStream = new ByteArrayInputStream(byteArray);
 				String FILE_EXTENSION = ".docx";
 				String fileName = "Contract BG Report - " + currentDate + FILE_EXTENSION;
-				
+
 				response.setContentType("application/.csv");
 				response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 				response.setContentType("application/vnd.ms-excel");
@@ -2665,156 +2791,161 @@ public class ContractReportController {
 				response.setContentType("application/vnd.ms-word");
 				// add response header
 				response.addHeader("Content-Disposition", "attachment; filename=" + fileName);
-				//copies all bytes from a file to an output stream
+				// copies all bytes from a file to an output stream
 				IOUtils.copy(targetStream, response.getOutputStream());
-				//flushes output stream
+				// flushes output stream
 				response.getOutputStream().flush();
-				
+
 				flag = true;
-		    }catch (Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				logger.error("generatContractBankGuaranteeReport >> FileNotFoundException occurs.." + e.getMessage());
 				flag = false;
-		    }	
-		 	
+			}
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractBankGuaranteeReport >> " + e.getMessage());
 			flag = false;
 		}
-		
+
 		return flag;
 	}
-	
-	
-	public boolean generatContractDocBGInsuranceReportAutoEmail(String currentDate, Contract obj, Map<String, List<Contract>> list, String recipients, String report_created_date) throws Exception {
-		//XWPFDocument document = new XWPFDocument(); 
-		//StringBuilder repositoryExcerpts = new StringBuilder(); 
-		byte[] byteArray;        
-        //ObjectFactory objectFactory = new ObjectFactory();
+
+	public boolean generatContractDocBGInsuranceReportAutoEmail(String currentDate, Contract obj,
+			Map<String, List<Contract>> list, String recipients, String report_created_date) throws Exception {
+		// XWPFDocument document = new XWPFDocument();
+		// StringBuilder repositoryExcerpts = new StringBuilder();
+		byte[] byteArray;
+		// ObjectFactory objectFactory = new ObjectFactory();
 		boolean flag = false;
-		try{			           
+		try {
 			boolean landscape = false;
 			WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
-			
+
 			MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 			ObjectFactory factory = Context.getWmlObjectFactory();
-			
-			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_erpmis.png";
+
+			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
 
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
-			
+
 			String headerTextRight = "";
-			if(obj.getDate()!=null && obj.getDate()!="")
-			{
-				
-				headerTextRight="(Expiry by "+DateParser.parseToIndianDateFormatWithDot(obj.getDate())+")";
-			}			
-			
+			if (obj.getDate() != null && obj.getDate() != "") {
+
+				headerTextRight = "(Expiry by " + DateParser.parseToIndianDateFormatWithDot(obj.getDate()) + ")";
+			}
+
 			String headerTextMiddle = "Contract DOC, BG and Insurance Validity Report for Works in Progress";
-			
-			//String headerTextRight = report_created_date;
-			
-			//String headerText = "PMIS Report - Status of Contract BG";
-			
-			int tabs1 = 8;int tabs2 = 4;
-			
-			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,imagePath,imageAlignment,headerTextMiddle,headerTextRight,tabs1,tabs2);
-			//Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,headerText);				 
+
+			// String headerTextRight = report_created_date;
+
+			// String headerText = "PMIS Report - Status of Contract BG";
+
+			int tabs1 = 8;
+			int tabs2 = 4;
+
+			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, imagePath, imageAlignment,
+					headerTextMiddle, headerTextRight, tabs1, tabs2);
+			// Relationship relationship = createHeaderPart(wordMLPackage, mp,
+			// factory,headerText);
 			createHeaderReference(wordMLPackage, mp, factory, relationship);
 			relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
 			createFooterReference(wordMLPackage, mp, factory, relationship);
-			 			  
-			DocxTableCreationForContractReport.createTableForContractDocBGInsuranceReport(wordMLPackage, mp, factory,list,report_created_date);
-	    	  
-						
+
+			DocxTableCreationForContractReport.createTableForContractDocBGInsuranceReport(wordMLPackage, mp, factory,
+					list, report_created_date);
+
 			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
 				wordMLPackage.save(bos);
 				byteArray = bos.toByteArray();
-				
+
 				String file_extention = "docx";
 				String docbginsurance_file_name = "Contract-DOC-BG-and-Insurance-Validity-Report-for-Works-in-Progress";
 
 				String cc = "", bcc = CommonConstants.BCC_MAIL,
-						subject = "PMIS - Contract DOC, BG and Insurance Validity Report for Works in Progress", body = "";
+						subject = "PMIS - Contract DOC, BG and Insurance Validity Report for Works in Progress",
+						body = "";
 
 				if (!StringUtils.isEmpty(recipients)) {
 					EMailSender emailSender = new EMailSender();
 					emailSender.sendEmailWithContractReportsAttachment(recipients, cc, bcc, subject, body,
 							docbginsurance_file_name, file_extention, byteArray);
 				}
-				
+
 				flag = true;
-		    }catch (Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				logger.error("generatContractDocBGInsuranceReport >> FileNotFoundException occurs.." + e.getMessage());
 				flag = false;
-		    }
-		 	
+			}
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractDocBGInsuranceReport >> " + e.getMessage());
 			flag = false;
 			throw new Exception(e);
 		}
-		
+
 		return flag;
 	}
-	
-	
-	private boolean generatContractDocBGInsuranceReport(HttpServletResponse response, String currentDate, Contract obj) throws Exception {
-		//XWPFDocument document = new XWPFDocument(); 
-		//StringBuilder repositoryExcerpts = new StringBuilder(); 
-		byte[] byteArray;        
-        //ObjectFactory objectFactory = new ObjectFactory();
+
+	private boolean generatContractDocBGInsuranceReport(HttpServletResponse response, String currentDate, Contract obj)
+			throws Exception {
+		// XWPFDocument document = new XWPFDocument();
+		// StringBuilder repositoryExcerpts = new StringBuilder();
+		byte[] byteArray;
+		// ObjectFactory objectFactory = new ObjectFactory();
 		boolean flag = false;
-		try{			
-			//DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm"); 
+		try {
+			// DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm");
 			DateFormat df = new SimpleDateFormat("dd-MM-YYYY hh:mm aa");
-			String report_created_date = df.format(new Date()); 
-			Map<String,List<Contract>> list = contractReportService.getContractsDocBGInsuranceForReport(obj);
-			
+			String report_created_date = df.format(new Date());
+			Map<String, List<Contract>> list = contractReportService.getContractsDocBGInsuranceForReport(obj);
+
 			boolean landscape = false;
 			WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
-			
+
 			MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 			ObjectFactory factory = Context.getWmlObjectFactory();
-			
-			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_erpmis.png";
+
+			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
 
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
-			
+
 			String headerTextRight = "";
-			if(obj.getDate()!=null && obj.getDate()!="")
-			{
-				
-				headerTextRight="(Expiry by "+DateParser.parseToIndianDateFormatWithDot(obj.getDate())+")";
-			}			
-			
+			if (obj.getDate() != null && obj.getDate() != "") {
+
+				headerTextRight = "(Expiry by " + DateParser.parseToIndianDateFormatWithDot(obj.getDate()) + ")";
+			}
+
 			String headerTextMiddle = "Contract DOC, BG and Insurance Validity Report";
-			
-			//String headerTextRight = report_created_date;
-			
-			//String headerText = "PMIS Report - Status of Contract BG";
-			
-			int tabs1 = 8;int tabs2 = 4;
-			
-			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,imagePath,imageAlignment,headerTextMiddle,headerTextRight,tabs1,tabs2);
-			//Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,headerText);				 
+
+			// String headerTextRight = report_created_date;
+
+			// String headerText = "PMIS Report - Status of Contract BG";
+
+			int tabs1 = 8;
+			int tabs2 = 4;
+
+			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, imagePath, imageAlignment,
+					headerTextMiddle, headerTextRight, tabs1, tabs2);
+			// Relationship relationship = createHeaderPart(wordMLPackage, mp,
+			// factory,headerText);
 			createHeaderReference(wordMLPackage, mp, factory, relationship);
 			relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
 			createFooterReference(wordMLPackage, mp, factory, relationship);
-			 			  
-			DocxTableCreationForContractReport.createTableForContractDocBGInsuranceReport(wordMLPackage, mp, factory,list,report_created_date);
-	    	  
-						
-			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()){	
+
+			DocxTableCreationForContractReport.createTableForContractDocBGInsuranceReport(wordMLPackage, mp, factory,
+					list, report_created_date);
+
+			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
 				wordMLPackage.save(bos);
 				byteArray = bos.toByteArray();
 				InputStream targetStream = new ByteArrayInputStream(byteArray);
 				String FILE_EXTENSION = ".docx";
 				String fileName = "Contract DOC BG and Insurance Validity Report - " + currentDate + FILE_EXTENSION;
-				
+
 				response.setContentType("application/.csv");
 				response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 				response.setContentType("application/vnd.ms-excel");
@@ -2823,83 +2954,83 @@ public class ContractReportController {
 				response.setContentType("application/vnd.ms-word");
 				// add response header
 				response.addHeader("Content-Disposition", "attachment; filename=" + fileName);
-				//copies all bytes from a file to an output stream
+				// copies all bytes from a file to an output stream
 				IOUtils.copy(targetStream, response.getOutputStream());
-				//flushes output stream
+				// flushes output stream
 				response.getOutputStream().flush();
-				
+
 				flag = true;
-		    }catch (Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				logger.error("generatContractDocBGInsuranceReport >> FileNotFoundException occurs.." + e.getMessage());
 				flag = false;
-		    }	
-		 	
+			}
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractDocBGInsuranceReport >> " + e.getMessage());
 			flag = false;
 			throw new Exception(e);
 		}
-		
+
 		return flag;
 	}
-	
-	
+
 	private boolean generatContractDocReport(HttpServletResponse response, String currentDate, Contract obj) {
-		//XWPFDocument document = new XWPFDocument(); 
-		//StringBuilder repositoryExcerpts = new StringBuilder(); 
-		byte[] byteArray;        
-        //ObjectFactory objectFactory = new ObjectFactory();
+		// XWPFDocument document = new XWPFDocument();
+		// StringBuilder repositoryExcerpts = new StringBuilder();
+		byte[] byteArray;
+		// ObjectFactory objectFactory = new ObjectFactory();
 		boolean flag = false;
-		try{			
-			//DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm"); 
+		try {
+			// DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm");
 			DateFormat df = new SimpleDateFormat("dd-MM-YYYY hh:mm aa");
-			String report_created_date = df.format(new Date()); 
-			Map<String,List<Contract>> list = contractReportService.getContractsDocReport(obj);
-			
+			String report_created_date = df.format(new Date());
+			Map<String, List<Contract>> list = contractReportService.getContractsDocReport(obj);
+
 			boolean landscape = false;
 			WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
-			
+
 			MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 			ObjectFactory factory = Context.getWmlObjectFactory();
-			
-			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_erpmis.png";
+
+			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
 
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
-			
+
 			String headerTextRight = "";
-			if(obj.getDate()!=null && obj.getDate()!="")
-			{
-				
-				headerTextRight="(Expiry by "+DateParser.parseToIndianDateFormatWithDot(obj.getDate())+")";
+			if (obj.getDate() != null && obj.getDate() != "") {
+
+				headerTextRight = "(Expiry by " + DateParser.parseToIndianDateFormatWithDot(obj.getDate()) + ")";
 			}
-			
+
 			String headerTextMiddle = "Contract DOC Validity Report";
-			
-			//String headerTextRight = report_created_date;
-			
-			
-			//String headerText = "PMIS Report - Status of Contract BG";
-			
-			int tabs1 = 8;int tabs2 = 4;
-			
-			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,imagePath,imageAlignment,headerTextMiddle,headerTextRight,tabs1,tabs2);
-			//Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,headerText);				 
+
+			// String headerTextRight = report_created_date;
+
+			// String headerText = "PMIS Report - Status of Contract BG";
+
+			int tabs1 = 8;
+			int tabs2 = 4;
+
+			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, imagePath, imageAlignment,
+					headerTextMiddle, headerTextRight, tabs1, tabs2);
+			// Relationship relationship = createHeaderPart(wordMLPackage, mp,
+			// factory,headerText);
 			createHeaderReference(wordMLPackage, mp, factory, relationship);
 			relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
 			createFooterReference(wordMLPackage, mp, factory, relationship);
-			 			  
-			DocxTableCreationForContractReport.createTableForContractDocReport(wordMLPackage, mp, factory,list,report_created_date);
-	    	  
-						
-			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()){	
+
+			DocxTableCreationForContractReport.createTableForContractDocReport(wordMLPackage, mp, factory, list,
+					report_created_date);
+
+			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
 				wordMLPackage.save(bos);
 				byteArray = bos.toByteArray();
 				InputStream targetStream = new ByteArrayInputStream(byteArray);
 				String FILE_EXTENSION = ".docx";
 				String fileName = "Contract DOC Validity Report - " + currentDate + FILE_EXTENSION;
-				
+
 				response.setContentType("application/.csv");
 				response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 				response.setContentType("application/vnd.ms-excel");
@@ -2908,79 +3039,82 @@ public class ContractReportController {
 				response.setContentType("application/vnd.ms-word");
 				// add response header
 				response.addHeader("Content-Disposition", "attachment; filename=" + fileName);
-				//copies all bytes from a file to an output stream
+				// copies all bytes from a file to an output stream
 				IOUtils.copy(targetStream, response.getOutputStream());
-				//flushes output stream
+				// flushes output stream
 				response.getOutputStream().flush();
-				
+
 				flag = true;
-		    }catch (Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				logger.error("generatContractDocReport >> FileNotFoundException occurs.." + e.getMessage());
 				flag = false;
-		    }	
-		 	
+			}
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractDocReport >> " + e.getMessage());
 			flag = false;
 		}
-		
+
 		return flag;
 	}
-	
-	private boolean generatContractBGExpiryLetterReport(HttpServletResponse response, String currentDate, Contract obj) {
-		//XWPFDocument document = new XWPFDocument(); 
-		//StringBuilder repositoryExcerpts = new StringBuilder(); 
-		byte[] byteArray;        
-        //ObjectFactory objectFactory = new ObjectFactory();
+
+	private boolean generatContractBGExpiryLetterReport(HttpServletResponse response, String currentDate,
+			Contract obj) {
+		// XWPFDocument document = new XWPFDocument();
+		// StringBuilder repositoryExcerpts = new StringBuilder();
+		byte[] byteArray;
+		// ObjectFactory objectFactory = new ObjectFactory();
 		boolean flag = false;
-		try{			
-			//DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm"); 
+		try {
+			// DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm");
 			DateFormat df = new SimpleDateFormat("dd-MM-YYYY hh:mm aa");
-			String report_created_date = df.format(new Date()); 
+			String report_created_date = df.format(new Date());
 			List<Contract> list = contractReportService.getContractDownload(obj);
-			
+
 			boolean landscape = false;
 			WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
-			
+
 			MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 			ObjectFactory factory = Context.getWmlObjectFactory();
-			
-			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_erpmis.png";
+
+			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
 
 			JcEnumeration imageAlignment = JcEnumeration.LEFT;
-			
+
 			String headerTextRight = "";
 
-				
-			headerTextRight=CommonConstants2.DOCX_LOGO + "/" + "logocom.png";
-						
-			
-			String headerTextMiddle = "BG Expiry Letter For "+obj.getContract_id();
-			
-			//String headerTextRight = report_created_date;
-			
-			//String headerText = "PMIS Report - Status of Contract Insurance";
-			
-			int tabs1 = 8;int tabs2 = 3;
-			
-			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,imagePath,imageAlignment,headerTextMiddle,headerTextRight,tabs1,tabs2);
-			//Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,headerText);			 
+			headerTextRight = CommonConstants2.DOCX_LOGO + "/" + "logocom.png";
+
+			String headerTextMiddle = "BG Expiry Letter For " + obj.getContract_id();
+
+			// String headerTextRight = report_created_date;
+
+			// String headerText = "PMIS Report - Status of Contract Insurance";
+
+			int tabs1 = 8;
+			int tabs2 = 3;
+
+			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, imagePath, imageAlignment,
+					headerTextMiddle, headerTextRight, tabs1, tabs2);
+			// Relationship relationship = createHeaderPart(wordMLPackage, mp,
+			// factory,headerText);
 			createHeaderReference(wordMLPackage, mp, factory, relationship);
 			relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
 			createFooterReference(wordMLPackage, mp, factory, relationship);
-			 			  
-			DocxTableCreationForContractReport.createTableForListofContractsClosertoBGExpiryDateReport(wordMLPackage, mp, factory,list,report_created_date);
-	    	  
-						
-			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()){	
+
+			DocxTableCreationForContractReport.createTableForListofContractsClosertoBGExpiryDateReport(wordMLPackage,
+					mp, factory, list, report_created_date);
+
+			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
 				wordMLPackage.save(bos);
 				byteArray = bos.toByteArray();
 				InputStream targetStream = new ByteArrayInputStream(byteArray);
 				String FILE_EXTENSION = ".docx";
-				String fileName = "BG Expiry Letter For - "+obj.getContract_id()+" on " + currentDate + FILE_EXTENSION;
-				
+				String fileName = "BG Expiry Letter For - " + obj.getContract_id() + " on " + currentDate
+						+ FILE_EXTENSION;
+
 				response.setContentType("application/.csv");
 				response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 				response.setContentType("application/vnd.ms-excel");
@@ -2989,80 +3123,82 @@ public class ContractReportController {
 				response.setContentType("application/vnd.ms-word");
 				// add response header
 				response.addHeader("Content-Disposition", "attachment; filename=" + fileName);
-				//copies all bytes from a file to an output stream
+				// copies all bytes from a file to an output stream
 				IOUtils.copy(targetStream, response.getOutputStream());
-				//flushes output stream
+				// flushes output stream
 				response.getOutputStream().flush();
-				
+
 				flag = true;
-		    }catch (Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				logger.error("generatContractBGExpiryLetterReport >> FileNotFoundException occurs.." + e.getMessage());
 				flag = false;
-		    }	
-		 	
+			}
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractBGExpiryLetterReport >> " + e.getMessage());
 			flag = false;
 		}
-		
+
 		return flag;
 	}
-	
+
 	private boolean generatContractInsuranceReport(HttpServletResponse response, String currentDate, Contract obj) {
-		//XWPFDocument document = new XWPFDocument(); 
-		//StringBuilder repositoryExcerpts = new StringBuilder(); 
-		byte[] byteArray;        
-        //ObjectFactory objectFactory = new ObjectFactory();
+		// XWPFDocument document = new XWPFDocument();
+		// StringBuilder repositoryExcerpts = new StringBuilder();
+		byte[] byteArray;
+		// ObjectFactory objectFactory = new ObjectFactory();
 		boolean flag = false;
-		try{			
-			//DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm"); 
+		try {
+			// DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm");
 			DateFormat df = new SimpleDateFormat("dd-MM-YYYY hh:mm aa");
-			String report_created_date = df.format(new Date()); 
-			Map<String,List<Contract>> list = contractReportService.getContractsInsuranceForReport(obj);
-			
+			String report_created_date = df.format(new Date());
+			Map<String, List<Contract>> list = contractReportService.getContractsInsuranceForReport(obj);
+
 			boolean landscape = false;
 			WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
-			
+
 			MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 			ObjectFactory factory = Context.getWmlObjectFactory();
-			
-			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_erpmis.png";
+
+			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
 
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
-			
+
 			String headerTextRight = "";
-			if(obj.getDate()!=null && obj.getDate()!="")
-			{
-				
-				headerTextRight="(Expiry by "+DateParser.parseToIndianDateFormatWithDot(obj.getDate())+")";
-			}			
-			
+			if (obj.getDate() != null && obj.getDate() != "") {
+
+				headerTextRight = "(Expiry by " + DateParser.parseToIndianDateFormatWithDot(obj.getDate()) + ")";
+			}
+
 			String headerTextMiddle = "Contract Insurance Validity Report";
-			
-			//String headerTextRight = report_created_date;
-			
-			//String headerText = "PMIS Report - Status of Contract Insurance";
-			
-			int tabs1 = 8;int tabs2 = 3;
-			
-			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,imagePath,imageAlignment,headerTextMiddle,headerTextRight,tabs1,tabs2);
-			//Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,headerText);			 
+
+			// String headerTextRight = report_created_date;
+
+			// String headerText = "PMIS Report - Status of Contract Insurance";
+
+			int tabs1 = 8;
+			int tabs2 = 3;
+
+			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, imagePath, imageAlignment,
+					headerTextMiddle, headerTextRight, tabs1, tabs2);
+			// Relationship relationship = createHeaderPart(wordMLPackage, mp,
+			// factory,headerText);
 			createHeaderReference(wordMLPackage, mp, factory, relationship);
 			relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
 			createFooterReference(wordMLPackage, mp, factory, relationship);
-			 			  
-			DocxTableCreationForContractReport.createTableForContractInsuranceReport(wordMLPackage, mp, factory,list,report_created_date);
-	    	  
-						
-			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()){	
+
+			DocxTableCreationForContractReport.createTableForContractInsuranceReport(wordMLPackage, mp, factory, list,
+					report_created_date);
+
+			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
 				wordMLPackage.save(bos);
 				byteArray = bos.toByteArray();
 				InputStream targetStream = new ByteArrayInputStream(byteArray);
 				String FILE_EXTENSION = ".docx";
 				String fileName = "Contract Insurance Report - " + currentDate + FILE_EXTENSION;
-				
+
 				response.setContentType("application/.csv");
 				response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 				response.setContentType("application/vnd.ms-excel");
@@ -3071,51 +3207,51 @@ public class ContractReportController {
 				response.setContentType("application/vnd.ms-word");
 				// add response header
 				response.addHeader("Content-Disposition", "attachment; filename=" + fileName);
-				//copies all bytes from a file to an output stream
+				// copies all bytes from a file to an output stream
 				IOUtils.copy(targetStream, response.getOutputStream());
-				//flushes output stream
+				// flushes output stream
 				response.getOutputStream().flush();
-				
+
 				flag = true;
-		    }catch (Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				logger.error("generatContractInsuranceReport >> FileNotFoundException occurs.." + e.getMessage());
 				flag = false;
-		    }	
-		 	
+			}
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractInsuranceReport >> " + e.getMessage());
 			flag = false;
 		}
-		
+
 		return flag;
 	}
-	
+
 	/**
 	 * Creates a WordprocessingMLPackage, using default page size and orientation.
 	 * From 2.7.1, these are read from docx4j.properties, or if not found, default
 	 * to A4 portrait.
 	 * 
-	 * The WordprocessingMLPackage contains a MainDocumentPart (with content), 
+	 * The WordprocessingMLPackage contains a MainDocumentPart (with content),
 	 * Styles part, DocPropsCorePart part, and DocPropsExtendedPart.
 	 */
 	public static WordprocessingMLPackage createPackage() throws InvalidFormatException {
-		
-		String papersize= Docx4jProperties.getProperties().getProperty("docx4j.PageSize", "A4");
+
+		String papersize = Docx4jProperties.getProperties().getProperty("docx4j.PageSize", "A4");
 		logger.info("Using paper size: " + papersize);
-		
-		String landscapeString = Docx4jProperties.getProperties().getProperty("docx4j.PageOrientationLandscape", "false");
-		boolean landscape= Boolean.parseBoolean(landscapeString);
+
+		String landscapeString = Docx4jProperties.getProperties().getProperty("docx4j.PageOrientationLandscape",
+				"false");
+		boolean landscape = Boolean.parseBoolean(landscapeString);
 		logger.info("Landscape orientation: " + landscape);
-		
-		return createPackage(
-				PageSizePaper.valueOf(papersize), landscape); 
+
+		return createPackage(PageSizePaper.valueOf(papersize), landscape);
 	}
-	
+
 	/**
-	 * Creates a WordprocessingMLPackage, containing a MainDocumentPart (with content), 
-	 * Styles part, DocPropsCorePart part, and DocPropsExtendedPart.
+	 * Creates a WordprocessingMLPackage, containing a MainDocumentPart (with
+	 * content), Styles part, DocPropsCorePart part, and DocPropsExtendedPart.
 	 * 
 	 * The content contains sectPr specifying paper size and orientation.
 	 * 
@@ -3124,176 +3260,185 @@ public class ContractReportController {
 	 * @return
 	 * @throws InvalidFormatException
 	 */
-	public static WordprocessingMLPackage createPackage(PageSizePaper sz, boolean landscape ) throws InvalidFormatException {
-		
-				
+	public static WordprocessingMLPackage createPackage(PageSizePaper sz, boolean landscape)
+			throws InvalidFormatException {
+
 		// Create a package
 		WordprocessingMLPackage wmlPack = new WordprocessingMLPackage();
 
 		// Create main document part
-		MainDocumentPart wordDocumentPart = new MainDocumentPart();		
-		
+		MainDocumentPart wordDocumentPart = new MainDocumentPart();
+
 		// Create main document part content
 		org.docx4j.wml.ObjectFactory factory = Context.getWmlObjectFactory();
-		org.docx4j.wml.Body  body = factory.createBody();		
+		org.docx4j.wml.Body body = factory.createBody();
 		org.docx4j.wml.Document wmlDocumentEl = factory.createDocument();
-		
+
 		wmlDocumentEl.setBody(body);
-		
+
 		// Create a basic sectPr using our Page model
 		PageDimensions page = new PageDimensions();
 		page.setPgSize(sz, landscape);
-		
+
 		SectPr sectPr = factory.createSectPr();
 		body.setSectPr(sectPr);
-		sectPr.setPgSz(  page.getPgSz() );
-		sectPr.setPgMar( page.getPgMar() );
-				
+		sectPr.setPgSz(page.getPgSz());
+		sectPr.setPgMar(page.getPgMar());
+
 		// Put the content in the part
 		wordDocumentPart.setJaxbElement(wmlDocumentEl);
-						
+
 		// Add the main document part to the package relationships
 		// (creating it if necessary)
 		wmlPack.addTargetPart(wordDocumentPart);
-				
+
 		// Create a styles part
 		Part stylesPart = new org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart();
 		try {
 			((org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart) stylesPart)
 					.unmarshalDefaultStyles();
-			
+
 			// Add the styles part to the main document part relationships
 			// (creating it if necessary)
-			wordDocumentPart.addTargetPart(stylesPart); // NB - add it to main doc part, not package!			
-			
+			wordDocumentPart.addTargetPart(stylesPart); // NB - add it to main doc part, not package!
+
 		} catch (Exception e) {
 			// TODO: handle exception
-			//e.printStackTrace();	
+			// e.printStackTrace();
 			logger.error(e.getMessage(), e);
 		}
-		
+
 		// Metadata: docx4j 2.7.1 can populate some of this from docx4j.properties
 		// See SaveToZipFile
 		DocPropsCorePart core = new DocPropsCorePart();
 		org.docx4j.docProps.core.ObjectFactory coreFactory = new org.docx4j.docProps.core.ObjectFactory();
-		core.setJaxbElement(coreFactory.createCoreProperties() );
+		core.setJaxbElement(coreFactory.createCoreProperties());
 		wmlPack.addTargetPart(core);
-			
-		
+
 		DocPropsExtendedPart app = new DocPropsExtendedPart();
 		org.docx4j.docProps.extended.ObjectFactory extFactory = new org.docx4j.docProps.extended.ObjectFactory();
-		app.setJaxbElement(extFactory.createProperties() );
-		wmlPack.addTargetPart(app);	
-		
-    	// DocumentSettingsPart (/word/settings.xml)
-        // Set overrideTableStyleFontSizeAndJustification to true,
-        // like Word 2010/2013/2016.  Since v3.3.0
-    	DocumentSettingsPart dsp = new DocumentSettingsPart();
-    	wmlPack.getMainDocumentPart().addTargetPart(dsp);
-    	dsp.setJaxbElement(new CTSettings());
-    	dsp.setOverrideTableStyleFontSizeAndJustification(true);
-				
+		app.setJaxbElement(extFactory.createProperties());
+		wmlPack.addTargetPart(app);
+
+		// DocumentSettingsPart (/word/settings.xml)
+		// Set overrideTableStyleFontSizeAndJustification to true,
+		// like Word 2010/2013/2016. Since v3.3.0
+		DocumentSettingsPart dsp = new DocumentSettingsPart();
+		wmlPack.getMainDocumentPart().addTargetPart(dsp);
+		dsp.setJaxbElement(new CTSettings());
+		dsp.setOverrideTableStyleFontSizeAndJustification(true);
+
 		// Return the new package
 		return wmlPack;
-		
-	}
-	
 
-	public void setDocSectionBreak(WordprocessingMLPackage wordPackage,String orientation){
-	      try{
-	         SectPr sectPr=null;
-	         ObjectFactory objectFactory = new ObjectFactory();
-	         sectPr = objectFactory.createSectPr();
-	    	  
-	    	  
-	         PgSz landscape = new PgSz(); 
-	          
-	         if("landscape".equalsIgnoreCase(orientation)){
-	        	 landscape.setH(BigInteger.valueOf(11906));
-		         landscape.setW(BigInteger.valueOf(16383));		          
-		         /*sectPr = (org.docx4j.wml.SectPr)org.docx4j.XmlUtils.unmarshalString("<w:sectPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
-	                    + "<w:pgSz w:w=\"16839\" w:h=\"11907\" w:orient=\""+temp.orientation+"\"/>"
-	                    + "</w:sectPr>");*/
-	             landscape.setOrient(STPageOrientation.LANDSCAPE);   
-	         }else{
-	             /*sectPr = (org.docx4j.wml.SectPr)org.docx4j.XmlUtils.unmarshalString("<w:sectPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
-	                          + "<w:pgSz w:w=\"16839\" w:h=\"11907\" />"                          + "</w:sectPr>");*/
-	             landscape.setOrient(STPageOrientation.PORTRAIT);
-	         }
-	         sectPr.setPgSz(landscape);
-	         P p = objectFactory.createP();
-	         PPr createPPr = objectFactory.createPPr();
-	         createPPr.setSectPr(sectPr);
-	         p.setPPr(createPPr);
-	         
-	         /*wordPackage.getMainDocumentPart().addAltChunk(
-	               org.docx4j.openpackaging.parts.WordprocessingML.AltChunkType.Html,
-	               sectionContent.toString().getBytes());*/
-	         /*org.docx4j.wml.Br objBr = new org.docx4j.wml.Br();
-	         objBr.setType(org.docx4j.wml.STBrType.PAGE);
-	         wordPackage.getMainDocumentPart().addObject(objBr);*/
-	         
-	         wordPackage.getMainDocumentPart().addObject(p);
-	    }catch (Exception e) {
+	}
+
+	public void setDocSectionBreak(WordprocessingMLPackage wordPackage, String orientation) {
+		try {
+			SectPr sectPr = null;
+			ObjectFactory objectFactory = new ObjectFactory();
+			sectPr = objectFactory.createSectPr();
+
+			PgSz landscape = new PgSz();
+
+			if ("landscape".equalsIgnoreCase(orientation)) {
+				landscape.setH(BigInteger.valueOf(11906));
+				landscape.setW(BigInteger.valueOf(16383));
+				/*
+				 * sectPr = (org.docx4j.wml.SectPr)org.docx4j.XmlUtils.
+				 * unmarshalString("<w:sectPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+				 * + "<w:pgSz w:w=\"16839\" w:h=\"11907\" w:orient=\""+temp.orientation+"\"/>" +
+				 * "</w:sectPr>");
+				 */
+				landscape.setOrient(STPageOrientation.LANDSCAPE);
+			} else {
+				/*
+				 * sectPr = (org.docx4j.wml.SectPr)org.docx4j.XmlUtils.
+				 * unmarshalString("<w:sectPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+				 * + "<w:pgSz w:w=\"16839\" w:h=\"11907\" />" + "</w:sectPr>");
+				 */
+				landscape.setOrient(STPageOrientation.PORTRAIT);
+			}
+			sectPr.setPgSz(landscape);
+			P p = objectFactory.createP();
+			PPr createPPr = objectFactory.createPPr();
+			createPPr.setSectPr(sectPr);
+			p.setPPr(createPPr);
+
+			/*
+			 * wordPackage.getMainDocumentPart().addAltChunk(
+			 * org.docx4j.openpackaging.parts.WordprocessingML.AltChunkType.Html,
+			 * sectionContent.toString().getBytes());
+			 */
+			/*
+			 * org.docx4j.wml.Br objBr = new org.docx4j.wml.Br();
+			 * objBr.setType(org.docx4j.wml.STBrType.PAGE);
+			 * wordPackage.getMainDocumentPart().addObject(objBr);
+			 */
+
+			wordPackage.getMainDocumentPart().addObject(p);
+		} catch (Exception e) {
 			e.printStackTrace();
 		}
-	      
+
 	}
-	
-	 private void changeOrientation(MainDocumentPart mdp, STPageOrientation stPageOrientation) {
-          ObjectFactory objectFactory = new ObjectFactory();
-          SectPr sectionLandscape = objectFactory.createSectPr();
-          SectPr.PgSz landscape = new SectPr.PgSz();
-          landscape.setOrient(stPageOrientation);
-          landscape.setH(BigInteger.valueOf(11906));
-          landscape.setW(BigInteger.valueOf(16383));
-          sectionLandscape.setPgSz(landscape);
-          org.docx4j.wml.P p = objectFactory.createP();
-          PPr createPPr = objectFactory.createPPr();
-          createPPr.setSectPr(sectionLandscape);
-          p.setPPr(createPPr);
-          mdp.addObject(p);
-    }
 
-    public static P newImage( WordprocessingMLPackage wordMLPackage, byte[] bytes, 
-            String filenameHint, String altText, int id1, int id2) throws Exception {
-    	
-    	Integer HEADER_TOP_OFFSET = 0;
-    	
-        BinaryPartAbstractImage imagePart = BinaryPartAbstractImage.createImagePart(wordMLPackage, bytes);
-        Inline inline = imagePart.createImageInline( filenameHint, altText, id1, id2,8500,false);
-        
-        /*String anchorXml = XmlUtils.marshaltoString(inline, true, false, Context.jc, Namespaces.NS_WORD12, "anchor",
-                Inline.class);
-           
-             org.docx4j.dml.ObjectFactory dmlFactory = new org.docx4j.dml.ObjectFactory();
-            org.docx4j.dml.wordprocessingDrawing.ObjectFactory wordDmlFactory = new org.docx4j.dml.wordprocessingDrawing.ObjectFactory();
+	private void changeOrientation(MainDocumentPart mdp, STPageOrientation stPageOrientation) {
+		ObjectFactory objectFactory = new ObjectFactory();
+		SectPr sectionLandscape = objectFactory.createSectPr();
+		SectPr.PgSz landscape = new SectPr.PgSz();
+		landscape.setOrient(stPageOrientation);
+		landscape.setH(BigInteger.valueOf(11906));
+		landscape.setW(BigInteger.valueOf(16383));
+		sectionLandscape.setPgSz(landscape);
+		org.docx4j.wml.P p = objectFactory.createP();
+		PPr createPPr = objectFactory.createPPr();
+		createPPr.setSectPr(sectionLandscape);
+		p.setPPr(createPPr);
+		mdp.addObject(p);
+	}
 
-        
-        Anchor anchor = (Anchor) XmlUtils.unmarshalString(anchorXml, Context.jc, Anchor.class);
-        
-        anchor.setSimplePos(dmlFactory.createCTPoint2D());
-       anchor.getSimplePos().setX(20L);
-       anchor.getSimplePos().setY(50L);
-       anchor.setSimplePosAttr(false);
-       anchor.setPositionH(wordDmlFactory.createCTPosH());
-       anchor.getPositionH().setAlign(STAlignH.CENTER);
-       anchor.getPositionH().setRelativeFrom(STRelFromH.MARGIN);
-       anchor.setPositionV(wordDmlFactory.createCTPosV());
-       anchor.getPositionV().setPosOffset(HEADER_TOP_OFFSET);
-       anchor.getPositionV().setRelativeFrom(STRelFromV.PAGE);
-       anchor.setWrapNone(wordDmlFactory.createCTWrapNone());*/
-       
-        
-        ObjectFactory factory = new ObjectFactory();
-        P  p = factory.createP();
-        R  run = factory.createR();
-        p.getContent().add(run);
-        Drawing drawing = factory.createDrawing();      
-        run.getContent().add(drawing);       
-        drawing.getAnchorOrInline().add(inline);
-        
-        PPr pPr = p.getPPr();
+	public static P newImage(WordprocessingMLPackage wordMLPackage, byte[] bytes, String filenameHint, String altText,
+			int id1, int id2) throws Exception {
+
+		Integer HEADER_TOP_OFFSET = 0;
+
+		BinaryPartAbstractImage imagePart = BinaryPartAbstractImage.createImagePart(wordMLPackage, bytes);
+		Inline inline = imagePart.createImageInline(filenameHint, altText, id1, id2, 8500, false);
+
+		/*
+		 * String anchorXml = XmlUtils.marshaltoString(inline, true, false, Context.jc,
+		 * Namespaces.NS_WORD12, "anchor", Inline.class);
+		 * 
+		 * org.docx4j.dml.ObjectFactory dmlFactory = new org.docx4j.dml.ObjectFactory();
+		 * org.docx4j.dml.wordprocessingDrawing.ObjectFactory wordDmlFactory = new
+		 * org.docx4j.dml.wordprocessingDrawing.ObjectFactory();
+		 * 
+		 * 
+		 * Anchor anchor = (Anchor) XmlUtils.unmarshalString(anchorXml, Context.jc,
+		 * Anchor.class);
+		 * 
+		 * anchor.setSimplePos(dmlFactory.createCTPoint2D());
+		 * anchor.getSimplePos().setX(20L); anchor.getSimplePos().setY(50L);
+		 * anchor.setSimplePosAttr(false);
+		 * anchor.setPositionH(wordDmlFactory.createCTPosH());
+		 * anchor.getPositionH().setAlign(STAlignH.CENTER);
+		 * anchor.getPositionH().setRelativeFrom(STRelFromH.MARGIN);
+		 * anchor.setPositionV(wordDmlFactory.createCTPosV());
+		 * anchor.getPositionV().setPosOffset(HEADER_TOP_OFFSET);
+		 * anchor.getPositionV().setRelativeFrom(STRelFromV.PAGE);
+		 * anchor.setWrapNone(wordDmlFactory.createCTWrapNone());
+		 */
+
+		ObjectFactory factory = new ObjectFactory();
+		P p = factory.createP();
+		R run = factory.createR();
+		p.getContent().add(run);
+		Drawing drawing = factory.createDrawing();
+		run.getContent().add(drawing);
+		drawing.getAnchorOrInline().add(inline);
+
+		PPr pPr = p.getPPr();
 		if (pPr == null) {
 			pPr = factory.createPPr();
 		}
@@ -3305,150 +3450,130 @@ public class ContractReportController {
 		pPr.setJc(jc);
 		p.setPPr(pPr);
 
-        return p;
-    } 
-    
-    private static void addPageBreak(MainDocumentPart documentPart) {
-		 ObjectFactory objectFactory = new ObjectFactory();
-	        P paragraph = objectFactory.createP();
-	        R run = objectFactory.createR();
-	        P p = objectFactory.createP();
-	        // Create object for r
-	        R r = objectFactory.createR();
-	        p.getContent().add(r);
-	        // Create object for br
-	        Br br = objectFactory.createBr();
-	        r.getContent().add(br);
-	        br.setType(org.docx4j.wml.STBrType.PAGE);
-	        documentPart.addObject(p);
+		return p;
+	}
+
+	private static void addPageBreak(MainDocumentPart documentPart) {
+		ObjectFactory objectFactory = new ObjectFactory();
+		P paragraph = objectFactory.createP();
+		R run = objectFactory.createR();
+		P p = objectFactory.createP();
+		// Create object for r
+		R r = objectFactory.createR();
+		p.getContent().add(r);
+		// Create object for br
+		Br br = objectFactory.createBr();
+		r.getContent().add(br);
+		br.setType(org.docx4j.wml.STBrType.PAGE);
+		documentPart.addObject(p);
 	}
 
 	private String getAlphabet(int i) {
-		 return i < 0 ? "" : getAlphabet((i / 26) - 1) + (char)(65 + i % 26);
+		return i < 0 ? "" : getAlphabet((i / 26) - 1) + (char) (65 + i % 26);
 	}
-	
-	
-	
-	public Relationship createHeaderPart(
-			WordprocessingMLPackage wordprocessingMLPackage,
-			MainDocumentPart t, ObjectFactory factory,
-			String imagePath, JcEnumeration imageAlignment, String headerTextMiddle, String headerTextRight,int tabs1,int tabs2) throws Exception {
+
+	public Relationship createHeaderPart(WordprocessingMLPackage wordprocessingMLPackage, MainDocumentPart t,
+			ObjectFactory factory, String imagePath, JcEnumeration imageAlignment, String headerTextMiddle,
+			String headerTextRight, int tabs1, int tabs2) throws Exception {
 		HeaderPart headerPart = new HeaderPart();
 		Relationship rel = t.addTargetPart(headerPart);
 		// After addTargetPart, so image can be added properly
-		headerPart.setJaxbElement(getHdr(wordprocessingMLPackage, factory,
-				headerPart,imagePath,imageAlignment,headerTextMiddle,headerTextRight,tabs1,tabs2));
+		headerPart.setJaxbElement(getHdr(wordprocessingMLPackage, factory, headerPart, imagePath, imageAlignment,
+				headerTextMiddle, headerTextRight, tabs1, tabs2));
 		return rel;
 	}
-	
-	public Relationship createHeaderPart(
-			WordprocessingMLPackage wordprocessingMLPackage,
-			MainDocumentPart t, ObjectFactory factory,String headerText) throws Exception {
+
+	public Relationship createHeaderPart(WordprocessingMLPackage wordprocessingMLPackage, MainDocumentPart t,
+			ObjectFactory factory, String headerText) throws Exception {
 		HeaderPart headerPart = new HeaderPart();
 		Relationship rel = t.addTargetPart(headerPart);
 		// After addTargetPart, so image can be added properly
-		headerPart.setJaxbElement(getHdr(wordprocessingMLPackage, factory,
-				headerPart,headerText));
+		headerPart.setJaxbElement(getHdr(wordprocessingMLPackage, factory, headerPart, headerText));
 		return rel;
 	}
-	
-	public Hdr getHdr(WordprocessingMLPackage wordprocessingMLPackage,
-			ObjectFactory factory, HeaderPart sourcePart,
-			String imagePath, JcEnumeration imageAlignment, String headerTextMiddle, String headerTextRight,int tabs1,int tabs2) throws Exception {
+
+	public Hdr getHdr(WordprocessingMLPackage wordprocessingMLPackage, ObjectFactory factory, HeaderPart sourcePart,
+			String imagePath, JcEnumeration imageAlignment, String headerTextMiddle, String headerTextRight, int tabs1,
+			int tabs2) throws Exception {
 		Hdr hdr = factory.createHdr();
-		//String path = CommonConstants.DOCX_LOGO+"/docx-logo.png";
-		//String path = CommonConstants.DOCX_LOGO+"/"+"ircon-report-header.png";
+		// String path = CommonConstants.DOCX_LOGO+"/docx-logo.png";
+		// String path = CommonConstants.DOCX_LOGO+"/"+"ircon-report-header.png";
 		P p = factory.createP();
 		R r = factory.createR();
-		if(!StringUtils.isEmpty(imagePath)) {
+		if (!StringUtils.isEmpty(imagePath)) {
 			File file = new File(imagePath);
 			java.io.InputStream is = new java.io.FileInputStream(file);
-			
-			String filenameHint = null;
-	        String altText = null;
 
-	        int id1 = 0;
-	        int id2 = 1;
-			p = newImage(wordprocessingMLPackage, factory, sourcePart,
-					BufferUtil.getBytesFromInputStream(is), altText,
+			String filenameHint = null;
+			String altText = null;
+
+			int id1 = 0;
+			int id2 = 1;
+			p = newImage(wordprocessingMLPackage, factory, sourcePart, BufferUtil.getBytesFromInputStream(is), altText,
 					filenameHint, id1, id2, imageAlignment);
 		}
 		hdr.getContent().add(p);
-		
+
 		/********************************************/
-		
-		/*p = factory.createP();
-		r = factory.createR();
-		
-		RPr boldRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA,
-				true, false, false, false);
-		
-		
-		if(!StringUtils.isEmpty(headerTextMiddle)) {
-			for (int i = 0; i < tabs1; i++) {
-				R.Tab rtab = factory.createRTab();
-		        JAXBElement<org.docx4j.wml.R.Tab> rtabWrapped = factory.createRTab(rtab);
-		        r.getContent().add( rtabWrapped);
-			}			
-			p.getContent().add(r);
-		
-			Text txt = factory.createText();
-			txt.setValue(headerTextMiddle);
-			r = factory.createR();
-			r.getContent().add(txt);
-			r.setRPr(boldRPr);
-			p.getContent().add(r);
-		}
-		
-		if(!StringUtils.isEmpty(headerTextRight)) {
-			for (int i = 0; i < tabs2; i++) {
-				R.Tab rtab = factory.createRTab();
-		        JAXBElement<org.docx4j.wml.R.Tab> rtabWrapped = factory.createRTab(rtab);
-		        r.getContent().add( rtabWrapped);
-			}
-			Text txt = factory.createText();
-			txt.setValue(headerTextRight);
-			r = factory.createR();
-			r.getContent().add(txt);
-			r.setRPr(boldRPr);
-			p.getContent().add(r);
-		}
-		
-		hdr.getContent().add(p);*/	
-		
+
+		/*
+		 * p = factory.createP(); r = factory.createR();
+		 * 
+		 * RPr boldRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA,
+		 * true, false, false, false);
+		 * 
+		 * 
+		 * if(!StringUtils.isEmpty(headerTextMiddle)) { for (int i = 0; i < tabs1; i++)
+		 * { R.Tab rtab = factory.createRTab(); JAXBElement<org.docx4j.wml.R.Tab>
+		 * rtabWrapped = factory.createRTab(rtab); r.getContent().add( rtabWrapped); }
+		 * p.getContent().add(r);
+		 * 
+		 * Text txt = factory.createText(); txt.setValue(headerTextMiddle); r =
+		 * factory.createR(); r.getContent().add(txt); r.setRPr(boldRPr);
+		 * p.getContent().add(r); }
+		 * 
+		 * if(!StringUtils.isEmpty(headerTextRight)) { for (int i = 0; i < tabs2; i++) {
+		 * R.Tab rtab = factory.createRTab(); JAXBElement<org.docx4j.wml.R.Tab>
+		 * rtabWrapped = factory.createRTab(rtab); r.getContent().add( rtabWrapped); }
+		 * Text txt = factory.createText(); txt.setValue(headerTextRight); r =
+		 * factory.createR(); r.getContent().add(txt); r.setRPr(boldRPr);
+		 * p.getContent().add(r); }
+		 * 
+		 * hdr.getContent().add(p);
+		 */
+
 		/*******************************************************************************/
 
-		/*RPr titleRpr = getRPr(factory, "Calibri", "000000", "22", STHint.EAST_ASIA, true, false, false, false);
-		
-		Tbl table = factory.createTbl();
-		
-		TblPr tableProps = new TblPr();
-		CTTblLayoutType tblLayoutType = new CTTblLayoutType();
-		STTblLayoutType stTblLayoutType = STTblLayoutType.FIXED;
-		tblLayoutType.setType(stTblLayoutType);
-		tableProps.setTblLayout(tblLayoutType);
-		table.setTblPr(tableProps);
-		
-		Tr titleRow = factory.createTr();
-		addTableCell(factory, wordprocessingMLPackage, titleRow, "", titleRpr, JcEnumeration.CENTER, true, "ffffff");
-		addTableCell(factory, wordprocessingMLPackage, titleRow, headerTextMiddle, titleRpr, JcEnumeration.CENTER, true,
-				"ffffff");
-		addTableCell(factory, wordprocessingMLPackage, titleRow, headerTextRight, titleRpr, JcEnumeration.RIGHT, true,
-				"ffffff");
-		table.getContent().add(titleRow);
-		setTableAlign(factory, table, JcEnumeration.CENTER);
-		
-		hdr.getContent().add(table);*/
-		
+		/*
+		 * RPr titleRpr = getRPr(factory, "Calibri", "000000", "22", STHint.EAST_ASIA,
+		 * true, false, false, false);
+		 * 
+		 * Tbl table = factory.createTbl();
+		 * 
+		 * TblPr tableProps = new TblPr(); CTTblLayoutType tblLayoutType = new
+		 * CTTblLayoutType(); STTblLayoutType stTblLayoutType = STTblLayoutType.FIXED;
+		 * tblLayoutType.setType(stTblLayoutType);
+		 * tableProps.setTblLayout(tblLayoutType); table.setTblPr(tableProps);
+		 * 
+		 * Tr titleRow = factory.createTr(); addTableCell(factory,
+		 * wordprocessingMLPackage, titleRow, "", titleRpr, JcEnumeration.CENTER, true,
+		 * "ffffff"); addTableCell(factory, wordprocessingMLPackage, titleRow,
+		 * headerTextMiddle, titleRpr, JcEnumeration.CENTER, true, "ffffff");
+		 * addTableCell(factory, wordprocessingMLPackage, titleRow, headerTextRight,
+		 * titleRpr, JcEnumeration.RIGHT, true, "ffffff");
+		 * table.getContent().add(titleRow); setTableAlign(factory, table,
+		 * JcEnumeration.CENTER);
+		 * 
+		 * hdr.getContent().add(table);
+		 */
+
 		/*******************************************************************************/
-		
+
 		p = factory.createP();
 		r = factory.createR();
-		RPr garamondBoldRPr = getRPr(factory, "Garamond", "000000", "28", STHint.EAST_ASIA,
-				true, false, false, false);
-		
-		
-		if(!StringUtils.isEmpty(headerTextMiddle)) {
+		RPr garamondBoldRPr = getRPr(factory, "Garamond", "000000", "28", STHint.EAST_ASIA, true, false, false, false);
+
+		if (!StringUtils.isEmpty(headerTextMiddle)) {
 			PPr pPr = p.getPPr();
 			if (pPr == null) {
 				pPr = factory.createPPr();
@@ -3460,22 +3585,22 @@ public class ContractReportController {
 			jc.setVal(JcEnumeration.CENTER);
 			pPr.setJc(jc);
 			p.setPPr(pPr);
-			
+
 			Text txt = factory.createText();
 			txt.setValue(headerTextMiddle);
 			r = factory.createR();
 			r.getContent().add(txt);
 			r.setRPr(garamondBoldRPr);
 			p.getContent().add(r);
-		}		
+		}
 		hdr.getContent().add(p);
 		/**************************************************************/
-		
-		RPr calibriBoldRPr = getRPr(factory, "Calibri (Body)", "000000", "20", STHint.EAST_ASIA,
-				true, false, false, false);
+
+		RPr calibriBoldRPr = getRPr(factory, "Calibri (Body)", "000000", "20", STHint.EAST_ASIA, true, false, false,
+				false);
 		p = factory.createP();
 		r = factory.createR();
-		if(!StringUtils.isEmpty(headerTextRight)) {
+		if (!StringUtils.isEmpty(headerTextRight)) {
 			PPr pPr = p.getPPr();
 			if (pPr == null) {
 				pPr = factory.createPPr();
@@ -3487,7 +3612,7 @@ public class ContractReportController {
 			jc.setVal(JcEnumeration.CENTER);
 			pPr.setJc(jc);
 			p.setPPr(pPr);
-			
+
 			Text txt = factory.createText();
 			txt.setValue(headerTextRight);
 			r = factory.createR();
@@ -3496,23 +3621,23 @@ public class ContractReportController {
 			p.getContent().add(r);
 		}
 		hdr.getContent().add(p);
-		
+
 		/*******************************************************************************/
-		
+
 		return hdr;
 	}
-	
+
 	public void addTableCell(ObjectFactory factory, WordprocessingMLPackage wordMLPackage, Tr tableRow, String content,
 			RPr rpr, JcEnumeration jcEnumeration, boolean hasBgColor, String backgroudColor) {
 		Tc tableCell = factory.createTc();
 		P p = factory.createP();
 		setParagraphAlign(factory, p, jcEnumeration);
-		//Text t = factory.createText();
-		//t.setValue(content);
+		// Text t = factory.createText();
+		// t.setValue(content);
 		R run = factory.createR();
 		run.setRPr(rpr);
 
-		//run.getContent().add(t);
+		// run.getContent().add(t);
 
 		p.getContent().add(run);
 		if (content != null) {
@@ -3541,13 +3666,13 @@ public class ContractReportController {
 		valign.setVal(STVerticalJc.CENTER);
 		tcPr.setVAlign(valign);
 
-		//Removing space in cells
+		// Removing space in cells
 		PPr pPr = factory.createPPr();
 		Spacing spacing = new Spacing();
 		spacing.setBefore(BigInteger.TWO);
 		spacing.setAfter(BigInteger.TWO);
-		//spacing.setAfterLines(BigInteger.TEN);
-		//spacing.setBeforeLines(BigInteger.TEN);
+		// spacing.setAfterLines(BigInteger.TEN);
+		// spacing.setBeforeLines(BigInteger.TEN);
 		pPr.setSpacing(spacing);
 
 		Jc justification = factory.createJc();
@@ -3601,19 +3726,17 @@ public class ContractReportController {
 
 		table.setTblPr(tablePr);
 	}
-	
-	public Hdr getHdr(WordprocessingMLPackage wordprocessingMLPackage,
-			ObjectFactory factory, HeaderPart sourcePart,String headerText) throws Exception {
+
+	public Hdr getHdr(WordprocessingMLPackage wordprocessingMLPackage, ObjectFactory factory, HeaderPart sourcePart,
+			String headerText) throws Exception {
 		Hdr hdr = factory.createHdr();
-		
+
 		P p = factory.createP();
-		R r = factory.createR();		
-		
-		RPr boldRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA,
-				true, false, false, false);
-		
-		
-		if(!StringUtils.isEmpty(headerText)) {			
+		R r = factory.createR();
+
+		RPr boldRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA, true, false, false, false);
+
+		if (!StringUtils.isEmpty(headerText)) {
 			PPr pPr = p.getPPr();
 			if (pPr == null) {
 				pPr = factory.createPPr();
@@ -3633,21 +3756,16 @@ public class ContractReportController {
 			r.setRPr(boldRPr);
 			p.getContent().add(r);
 		}
-		
-		
-		
-		hdr.getContent().add(p);	
-		
+
+		hdr.getContent().add(p);
+
 		return hdr;
 	}
-	
-	public P newImage(WordprocessingMLPackage wordMLPackage,
-			ObjectFactory factory, HeaderPart sourcePart, byte[] bytes,
-			String filenameHint, String altText, int id1, int id2,
-			JcEnumeration jcEnumeration) throws Exception {
-		BinaryPartAbstractImage imagePart = BinaryPartAbstractImage.createImagePart(wordMLPackage,sourcePart, bytes);
-		Inline inline = imagePart.createImageInline(filenameHint, altText, id1,
-				id2, false);
+
+	public P newImage(WordprocessingMLPackage wordMLPackage, ObjectFactory factory, HeaderPart sourcePart, byte[] bytes,
+			String filenameHint, String altText, int id1, int id2, JcEnumeration jcEnumeration) throws Exception {
+		BinaryPartAbstractImage imagePart = BinaryPartAbstractImage.createImagePart(wordMLPackage, sourcePart, bytes);
+		Inline inline = imagePart.createImageInline(filenameHint, altText, id1, id2, false);
 		P p = factory.createP();
 		R run = factory.createR();
 		p.getContent().add(run);
@@ -3667,13 +3785,10 @@ public class ContractReportController {
 		p.setPPr(pPr);
 		return p;
 	}
-	
-	public void createHeaderReference(
-			WordprocessingMLPackage wordprocessingMLPackage,
-			MainDocumentPart t, ObjectFactory factory, Relationship relationship)
-			throws InvalidFormatException {
-		List<SectionWrapper> sections = wordprocessingMLPackage
-				.getDocumentModel().getSections();
+
+	public void createHeaderReference(WordprocessingMLPackage wordprocessingMLPackage, MainDocumentPart t,
+			ObjectFactory factory, Relationship relationship) throws InvalidFormatException {
+		List<SectionWrapper> sections = wordprocessingMLPackage.getDocumentModel().getSections();
 		SectPr sectPr = sections.get(sections.size() - 1).getSectPr();
 		// There is always a section wrapper, but it might not contain a sectPr
 		if (sectPr == null) {
@@ -3681,35 +3796,36 @@ public class ContractReportController {
 			t.addObject(sectPr);
 			sections.get(sections.size() - 1).setSectPr(sectPr);
 		}
-		/*HeaderReference headerReference = factory.createHeaderReference();
-		headerReference.setId(relationship.getId());
-		headerReference.setType(HdrFtrRef.FIRST);
-		sectPr.getEGHdrFtrReferences().add(headerReference);*/
-		
+		/*
+		 * HeaderReference headerReference = factory.createHeaderReference();
+		 * headerReference.setId(relationship.getId());
+		 * headerReference.setType(HdrFtrRef.FIRST);
+		 * sectPr.getEGHdrFtrReferences().add(headerReference);
+		 */
+
 		HeaderReference headerReference = factory.createHeaderReference();
 		headerReference = factory.createHeaderReference();
 		headerReference.setId(relationship.getId());
-		//headerReference.setType(HdrFtrRef.DEFAULT);
+		// headerReference.setType(HdrFtrRef.DEFAULT);
 		headerReference.setType(HdrFtrRef.FIRST);
 		sectPr.getEGHdrFtrReferences().add(headerReference);
-		
-		/*headerReference = factory.createHeaderReference();
-		headerReference.setId(relationship.getId());
-		//headerReference.setType(HdrFtrRef.DEFAULT);
-		headerReference.setType(HdrFtrRef.FIRST);
-		sectPr.getEGHdrFtrReferences().add(headerReference);*/
-		
+
+		/*
+		 * headerReference = factory.createHeaderReference();
+		 * headerReference.setId(relationship.getId());
+		 * //headerReference.setType(HdrFtrRef.DEFAULT);
+		 * headerReference.setType(HdrFtrRef.FIRST);
+		 * sectPr.getEGHdrFtrReferences().add(headerReference);
+		 */
+
 		BooleanDefaultTrue value = new BooleanDefaultTrue();
-        value.setVal(Boolean.TRUE);
-        sectPr.setTitlePg(value);        
+		value.setVal(Boolean.TRUE);
+		sectPr.setTitlePg(value);
 	}
-	
-	public void createHeaderReferenceRepeatHeader(
-			WordprocessingMLPackage wordprocessingMLPackage,
-			MainDocumentPart t, ObjectFactory factory, Relationship relationship)
-			throws InvalidFormatException {
-		List<SectionWrapper> sections = wordprocessingMLPackage
-				.getDocumentModel().getSections();
+
+	public void createHeaderReferenceRepeatHeader(WordprocessingMLPackage wordprocessingMLPackage, MainDocumentPart t,
+			ObjectFactory factory, Relationship relationship) throws InvalidFormatException {
+		List<SectionWrapper> sections = wordprocessingMLPackage.getDocumentModel().getSections();
 		SectPr sectPr = sections.get(sections.size() - 1).getSectPr();
 		// There is always a section wrapper, but it might not contain a sectPr
 		if (sectPr == null) {
@@ -3717,27 +3833,26 @@ public class ContractReportController {
 			t.addObject(sectPr);
 			sections.get(sections.size() - 1).setSectPr(sectPr);
 		}
-		/*HeaderReference headerReference = factory.createHeaderReference();
+		/*
+		 * HeaderReference headerReference = factory.createHeaderReference();
+		 * headerReference.setId(relationship.getId());
+		 * headerReference.setType(HdrFtrRef.FIRST);
+		 * sectPr.getEGHdrFtrReferences().add(headerReference);
+		 */
+
+		HeaderReference headerReference = factory.createHeaderReference();
+		headerReference = factory.createHeaderReference();
 		headerReference.setId(relationship.getId());
-		headerReference.setType(HdrFtrRef.FIRST);
-		sectPr.getEGHdrFtrReferences().add(headerReference);*/
-		
-		
-		  HeaderReference headerReference = factory.createHeaderReference();
-		  headerReference = factory.createHeaderReference();
-		  headerReference.setId(relationship.getId());
-		  headerReference.setType(HdrFtrRef.DEFAULT);
-		  //headerReference.setType(HdrFtrRef.FIRST);
-		  sectPr.getEGHdrFtrReferences().add(headerReference);
-		 
-		
+		headerReference.setType(HdrFtrRef.DEFAULT);
+		// headerReference.setType(HdrFtrRef.FIRST);
+		sectPr.getEGHdrFtrReferences().add(headerReference);
+
 		BooleanDefaultTrue value = new BooleanDefaultTrue();
-        value.setVal(Boolean.TRUE);
-        sectPr.setTitlePg(value);        
+		value.setVal(Boolean.TRUE);
+		sectPr.setTitlePg(value);
 	}
-	
-	public void addPageBreak(WordprocessingMLPackage wordMLPackage,
-			ObjectFactory factory) {
+
+	public void addPageBreak(WordprocessingMLPackage wordMLPackage, ObjectFactory factory) {
 		MainDocumentPart documentPart = wordMLPackage.getMainDocumentPart();
 		Br breakObj = new Br();
 		breakObj.setType(STBrType.PAGE);
@@ -3745,12 +3860,10 @@ public class ContractReportController {
 		paragraph.getContent().add(breakObj);
 		documentPart.addObject(paragraph);
 	}
-	
-	
-	public void addEmptyParagraph(WordprocessingMLPackage wordMLPackage,
-			MainDocumentPart t, ObjectFactory factory) throws Exception {
-		RPr titleRPr = getRPr(factory, "Calibri", "000000", "28", STHint.EAST_ASIA,
-				true, false, false, false);
+
+	public void addEmptyParagraph(WordprocessingMLPackage wordMLPackage, MainDocumentPart t, ObjectFactory factory)
+			throws Exception {
+		RPr titleRPr = getRPr(factory, "Calibri", "000000", "28", STHint.EAST_ASIA, true, false, false, false);
 		P paragraph = factory.createP();
 		setParagraphAlign(factory, paragraph, JcEnumeration.CENTER);
 		Text txt = factory.createText();
@@ -3761,17 +3874,13 @@ public class ContractReportController {
 		paragraph.getContent().add(run);
 		t.addObject(paragraph);
 	}
-	
-	
-	public void addHeading(WordprocessingMLPackage wordMLPackage,
-			MainDocumentPart t, ObjectFactory factory,String contentValue) throws Exception {
-		RPr titleRPr = getRPr(factory, "Calibri", "000000", "28", STHint.EAST_ASIA,
-				true, true, false, false);
-		RPr boldRPr = getRPr(factory, "Calibri", "000000", "22", STHint.EAST_ASIA,
-				true, false, false, false);
-		RPr fontRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA,
-				false, false, false, false);		
-		
+
+	public void addHeading(WordprocessingMLPackage wordMLPackage, MainDocumentPart t, ObjectFactory factory,
+			String contentValue) throws Exception {
+		RPr titleRPr = getRPr(factory, "Calibri", "000000", "28", STHint.EAST_ASIA, true, true, false, false);
+		RPr boldRPr = getRPr(factory, "Calibri", "000000", "22", STHint.EAST_ASIA, true, false, false, false);
+		RPr fontRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA, false, false, false, false);
+
 		P paragraph = factory.createP();
 		setParagraphAlign(factory, paragraph, JcEnumeration.CENTER);
 		Text txt = factory.createText();
@@ -3780,13 +3889,11 @@ public class ContractReportController {
 		run.getContent().add(txt);
 		run.setRPr(titleRPr);
 		paragraph.getContent().add(run);
-		t.addObject(paragraph);		
+		t.addObject(paragraph);
 	}
-	
-	
-	public RPr getRPr(ObjectFactory factory, String fontFamily,
-			String colorVal, String fontSize, STHint sTHint, boolean isBlod,
-			boolean isUnderLine, boolean isItalic, boolean isStrike) {
+
+	public RPr getRPr(ObjectFactory factory, String fontFamily, String colorVal, String fontSize, STHint sTHint,
+			boolean isBlod, boolean isUnderLine, boolean isItalic, boolean isStrike) {
 		RPr rPr = factory.createRPr();
 		RFonts rf = new RFonts();
 		rf.setHint(sTHint);
@@ -3821,9 +3928,8 @@ public class ContractReportController {
 		rPr.setSzCs(sz);
 		return rPr;
 	}
-	
-	public void setParagraphAlign(ObjectFactory factory, P p,
-			JcEnumeration jcEnumeration) {
+
+	public void setParagraphAlign(ObjectFactory factory, P p, JcEnumeration jcEnumeration) {
 		PPr pPr = p.getPPr();
 		if (pPr == null) {
 			pPr = factory.createPPr();
@@ -3836,10 +3942,9 @@ public class ContractReportController {
 		pPr.setJc(jc);
 		p.setPPr(pPr);
 	}
-	
-	public Relationship createFooterPageNumPart(
-			WordprocessingMLPackage wordprocessingMLPackage,
-			MainDocumentPart t, ObjectFactory factory) throws Exception {
+
+	public Relationship createFooterPageNumPart(WordprocessingMLPackage wordprocessingMLPackage, MainDocumentPart t,
+			ObjectFactory factory) throws Exception {
 		FooterPart footerPart = new FooterPart();
 		footerPart.setPackage(wordprocessingMLPackage);
 		footerPart.setJaxbElement(createFooterWithPageNr(factory));
@@ -3849,8 +3954,7 @@ public class ContractReportController {
 	public Ftr createFooterWithPageNr(ObjectFactory factory) {
 		Ftr ftr = factory.createFtr();
 		P paragraph = factory.createP();
-		RPr fontRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA,
-				false, false, false, false);
+		RPr fontRPr = getRPr(factory, "Calibri", "000000", "20", STHint.EAST_ASIA, false, false, false, false);
 		R run = factory.createR();
 		run.setRPr(fontRPr);
 		paragraph.getContent().add(run);
@@ -3861,17 +3965,16 @@ public class ContractReportController {
 		addFieldEnd(factory, paragraph);
 		addPageTextField(factory, paragraph, " of ");
 
-		//addPageTextField(factory, paragraph, "Test");
+		// addPageTextField(factory, paragraph, "Test");
 		addFieldBegin(factory, paragraph);
 		addTotalPageNumberField(factory, paragraph);
 		addFieldEnd(factory, paragraph);
-		//addPageTextField(factory, paragraph, "Test");
+		// addPageTextField(factory, paragraph, "Test");
 		setParagraphAlign(factory, paragraph, JcEnumeration.CENTER);
 		ftr.getContent().add(paragraph);
 		return ftr;
 	}
-	
-	
+
 	public void addFieldBegin(ObjectFactory factory, P paragraph) {
 		R run = factory.createR();
 		FldChar fldchar = factory.createFldChar();
@@ -3906,8 +4009,7 @@ public class ContractReportController {
 		paragraph.getContent().add(run);
 	}
 
-	private void addPageTextField(ObjectFactory factory, P paragraph,
-			String value) {
+	private void addPageTextField(ObjectFactory factory, P paragraph, String value) {
 		R run = factory.createR();
 		Text txt = new Text();
 		txt.setSpace("preserve");
@@ -3915,14 +4017,10 @@ public class ContractReportController {
 		run.getContent().add(txt);
 		paragraph.getContent().add(run);
 	}
-	
-	
-	public void createFooterReference(
-			WordprocessingMLPackage wordprocessingMLPackage,
-			MainDocumentPart t, ObjectFactory factory, Relationship relationship)
-			throws InvalidFormatException {
-		List<SectionWrapper> sections = wordprocessingMLPackage
-				.getDocumentModel().getSections();
+
+	public void createFooterReference(WordprocessingMLPackage wordprocessingMLPackage, MainDocumentPart t,
+			ObjectFactory factory, Relationship relationship) throws InvalidFormatException {
+		List<SectionWrapper> sections = wordprocessingMLPackage.getDocumentModel().getSections();
 		SectPr sectPr = sections.get(sections.size() - 1).getSectPr();
 		// There is always a section wrapper, but it might not contain a sectPr
 		if (sectPr == null) {
@@ -3934,16 +4032,15 @@ public class ContractReportController {
 		footerReference.setId(relationship.getId());
 		footerReference.setType(HdrFtrRef.FIRST);
 		sectPr.getEGHdrFtrReferences().add(footerReference);
-		
+
 		footerReference = factory.createFooterReference();
 		footerReference.setId(relationship.getId());
 		footerReference.setType(HdrFtrRef.DEFAULT);
 		sectPr.getEGHdrFtrReferences().add(footerReference);
 	}
 
-	public Hdr getTextHdr(WordprocessingMLPackage wordprocessingMLPackage,
-			ObjectFactory factory, Part sourcePart, String content,
-			JcEnumeration jcEnumeration) throws Exception {
+	public Hdr getTextHdr(WordprocessingMLPackage wordprocessingMLPackage, ObjectFactory factory, Part sourcePart,
+			String content, JcEnumeration jcEnumeration) throws Exception {
 		Hdr hdr = factory.createHdr();
 		P headP = factory.createP();
 		Text text = factory.createText();
@@ -3967,9 +4064,8 @@ public class ContractReportController {
 		return hdr;
 	}
 
-	public Ftr getTextFtr(WordprocessingMLPackage wordprocessingMLPackage,
-			ObjectFactory factory, Part sourcePart, String content,
-			JcEnumeration jcEnumeration) throws Exception {
+	public Ftr getTextFtr(WordprocessingMLPackage wordprocessingMLPackage, ObjectFactory factory, Part sourcePart,
+			String content, JcEnumeration jcEnumeration) throws Exception {
 		Ftr ftr = factory.createFtr();
 		P footerP = factory.createP();
 		Text text = factory.createText();
@@ -3992,7 +4088,7 @@ public class ContractReportController {
 		ftr.getContent().add(footerP);
 		return ftr;
 	}
-	
+
 //	
 //	@RequestMapping(value="/contractorslist",method={RequestMethod.GET,RequestMethod.POST})
 //	public ModelAndView ContractorsList(HttpServletRequest request,HttpServletResponse response,HttpSession session, RedirectAttributes attributes){
@@ -4011,94 +4107,92 @@ public class ContractReportController {
 //		}		
 //		return model;
 //	}
-	
-	
-	@RequestMapping(value="/contractorslist", method={RequestMethod.GET, RequestMethod.POST})
+
+	@RequestMapping(value = "/contractorslist", method = { RequestMethod.GET, RequestMethod.POST })
 	public void ContractorsList(HttpServletRequest request, HttpServletResponse response, HttpSession session) {
-	    try {
-	        SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
-	        String currentDate = sqlDate.format(new Date());
+		try {
+			SimpleDateFormat sqlDate = new SimpleDateFormat("yyyy-MM-dd");
+			String currentDate = sqlDate.format(new Date());
 
-	        String fileName = "List of Contractors Report - " + currentDate + ".docx";
-	        response.setContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-	        response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName + "\"");
+			String fileName = "List of Contractors Report - " + currentDate + ".docx";
+			response.setContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+			response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName + "\"");
 
-	        boolean flag = generatContractorsListReport(response, currentDate);
+			boolean flag = generatContractorsListReport(response, currentDate);
 
-	        if (!flag) {
-	            response.reset();
-	            response.setContentType("application/json");
-	            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-	            response.getWriter().write("{\"message\": \"Failed to generate report\"}");
-	        }
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        logger.error("ContractorsList : " + e.getMessage());
-	        try {
-	            if (!response.isCommitted()) {
-	                response.reset();
-	                response.setContentType("application/json");
-	                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-	                response.getWriter().write("{\"message\": \"" + e.getMessage() + "\"}");
-	            }
-	        } catch (Exception ex) {
-	            logger.error("Error writing error response: " + ex.getMessage());
-	        }
-	    }}
-	private boolean generatContractorsListReport(HttpServletResponse response,String currentDate) {
-		//XWPFDocument document = new XWPFDocument(); 
-		//StringBuilder repositoryExcerpts = new StringBuilder(); 
-		byte[] byteArray;        
-        //ObjectFactory objectFactory = new ObjectFactory();
+			if (!flag) {
+				response.reset();
+				response.setContentType("application/json");
+				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+				response.getWriter().write("{\"message\": \"Failed to generate report\"}");
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("ContractorsList : " + e.getMessage());
+			try {
+				if (!response.isCommitted()) {
+					response.reset();
+					response.setContentType("application/json");
+					response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+					response.getWriter().write("{\"message\": \"" + e.getMessage() + "\"}");
+				}
+			} catch (Exception ex) {
+				logger.error("Error writing error response: " + ex.getMessage());
+			}
+		}
+	}
+
+	private boolean generatContractorsListReport(HttpServletResponse response, String currentDate) {
+		// XWPFDocument document = new XWPFDocument();
+		// StringBuilder repositoryExcerpts = new StringBuilder();
+		byte[] byteArray;
+		// ObjectFactory objectFactory = new ObjectFactory();
 		boolean flag = false;
-		try{			
-			//DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm"); 
-			Contractor obj=new Contractor();
+		try {
+			// DateFormat df = new SimpleDateFormat("dd-MMM-YYYY HH:mm");
+			Contractor obj = new Contractor();
 			DateFormat df = new SimpleDateFormat("dd-MM-YYYY hh:mm aa");
-			String report_created_date = df.format(new Date()); 
-			
+			String report_created_date = df.format(new Date());
+
 			List<Contractor> list = contractorService.getContractorsList(obj);
-			
+
 			boolean landscape = true;
 			WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage(PageSizePaper.A4, landscape);
-			
+
 			MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 			ObjectFactory factory = Context.getWmlObjectFactory();
-			
-			
-			
-			String imagePath = Paths.get(storageBasePath,
-                    "resources",
-                    "images",
-                    "report_logo_erpmis.png").toString();			
+
+			String imagePath = Paths.get(storageBasePath, "resources", "images", "report_logo_swrpmis.png").toString();
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
-			
+
 			String headerTextMiddle = "List of Contractors";
-			
-			//String headerTextRight = report_created_date;
+
+			// String headerTextRight = report_created_date;
 			String headerTextRight = null;
-			
-			//String headerText = "PMIS Report - Contract Details";
-			
-			int tabs1 = 8;int tabs2 = 5;
-			
-			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,imagePath,imageAlignment,headerTextMiddle,headerTextRight,tabs1,tabs2);
-			//Relationship relationship = createHeaderPart(wordMLPackage, mp, factory,headerText);			 
+
+			// String headerText = "PMIS Report - Contract Details";
+
+			int tabs1 = 8;
+			int tabs2 = 5;
+
+			Relationship relationship = createHeaderPart(wordMLPackage, mp, factory, imagePath, imageAlignment,
+					headerTextMiddle, headerTextRight, tabs1, tabs2);
+			// Relationship relationship = createHeaderPart(wordMLPackage, mp,
+			// factory,headerText);
 			createHeaderReference(wordMLPackage, mp, factory, relationship);
 			relationship = createFooterPageNumPart(wordMLPackage, mp, factory);
 			createFooterReference(wordMLPackage, mp, factory, relationship);
-			 			  
-			
-			DocxTableCreationForContractorReport.createTableForContractorListReport(wordMLPackage, mp, factory, list, report_created_date);
-	    	  
-						
-			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()){	
+
+			DocxTableCreationForContractorReport.createTableForContractorListReport(wordMLPackage, mp, factory, list,
+					report_created_date);
+
+			try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
 				wordMLPackage.save(bos);
 				byteArray = bos.toByteArray();
 				InputStream targetStream = new ByteArrayInputStream(byteArray);
 				String FILE_EXTENSION = ".docx";
 				String fileName = "List of Contractors Report - " + currentDate + FILE_EXTENSION;
-				
+
 				response.setContentType("application/.csv");
 //				response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 //				response.setContentType("application/vnd.ms-excel");
@@ -4107,25 +4201,38 @@ public class ContractReportController {
 //				response.setContentType("application/vnd.ms-word");
 //				// add response header
 //				response.addHeader("Content-Disposition", "attachment; filename=" + fileName);
-				//copies all bytes from a file to an output stream
+				// copies all bytes from a file to an output stream
 				IOUtils.copy(targetStream, response.getOutputStream());
-				//flushes output stream
+				// flushes output stream
 				response.getOutputStream().flush();
-				
+
 				flag = true;
-		    }catch (Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				logger.error("generatContractorListReport >> FileNotFoundException occurs.." + e.getMessage());
 				flag = false;
-		    }	
-		 	
+			}
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("generatContractorListReport >> " + e.getMessage());
 			flag = false;
 		}
-		
+
 		return flag;
+	}
+
+	private boolean hasFullAccess(User user) {
+
+		if (user == null) {
+			return false;
+		}
+
+		String role = user.getUserRoleNameFk();
+		String userType = user.getUserTypeFk();
+
+		return "IT Admin".equalsIgnoreCase(role != null ? role.trim() : "")
+				|| "CAO".equalsIgnoreCase(userType != null ? userType.trim() : "");
 	}	
 	
 }
