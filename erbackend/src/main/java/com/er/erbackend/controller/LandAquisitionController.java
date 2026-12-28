@@ -779,6 +779,9 @@ public class LandAquisitionController {
 		obj.setPublication_in_gazette_20f(DateParser.parse(obj.getPublication_in_gazette_20f()));
 		obj.setPublication_of_notice_in_2_local_news_papers_20f(
 				DateParser.parse(obj.getPublication_of_notice_in_2_local_news_papers_20f()));
+		System.out.println("FOREST DBG: " + obj.getProposal_submission_date() + " | " + obj.getStc_date()
+	    + " | " + obj.getValuation_amount_forest() + " | " + obj.getPayment_date_forest()
+	    + " | " + obj.getPayment_amount_forest() + " | " + obj.getPossession_date_forest());
 		return landAquisitionService.updateLandAcquisition(obj);
 
 	}
@@ -806,6 +809,77 @@ public class LandAquisitionController {
 			logger.error("downloadLaFile error: " + e.getMessage());
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 		}
+	}
+	
+	private void formatSurveyColumnsAsText(XSSFWorkbook wb) {
+	    DataFormatter f = new DataFormatter();
+	    short text = wb.createDataFormat().getFormat("@");
+	    final int LAST_ROW = 5000;
+
+	    for (int s = 0; s < wb.getNumberOfSheets(); s++) {
+	        XSSFSheet sheet = wb.getSheetAt(s);
+
+	        int col = -1, headerRow = -1;
+	        outer:
+	        for (int r = 0; r <= 7; r++) {
+	            XSSFRow hr = sheet.getRow(r);
+	            if (hr == null) continue;
+	            for (Cell c : hr) {
+	            	String t = f.formatCellValue(c).trim().toLowerCase();
+	            	if (t.equals("survey number") || t.equals("survey no.") || t.equals("survey no")) {
+	            	    col = c.getColumnIndex(); headerRow = r; break outer;
+	            	}
+	            }
+	        }
+	        if (col < 0) continue;
+	        System.out.println("Survey column set to Text: sheet=" + sheet.getSheetName() + ", col=" + col);
+
+	        XSSFCellStyle base = wb.createCellStyle();
+	        base.setDataFormat(text);
+	        sheet.setDefaultColumnStyle(col, base);
+
+	        Map<Short, XSSFCellStyle> cache = new HashMap<>();
+	        for (int r = headerRow + 1; r <= LAST_ROW; r++) {
+	            XSSFRow row = sheet.getRow(r);
+	            if (row == null) row = sheet.createRow(r);
+	            XSSFCell cell = row.getCell(col);
+	            if (cell == null) {                      
+	                cell = row.createCell(col);
+	                cell.setCellStyle(base);
+	                continue;
+	            }
+	            XSSFCellStyle old = cell.getCellStyle();  
+	            XSSFCellStyle ns = cache.computeIfAbsent(old.getIndex(), k -> {
+	                XSSFCellStyle st = wb.createCellStyle();
+	                st.cloneStyleFrom(old);
+	                st.setDataFormat(text);
+	                return st;
+	            });
+	            cell.setCellStyle(ns);
+	        }
+	    }
+	}
+	
+	private String getSurveyNumberByHeader(Map<String, Integer> h, DataFormatter fmt, XSSFRow row) {
+	    Integer idx = h.get("Survey Number");
+	    if (idx == null) idx = h.get("Survey No.");
+	    if (idx == null || row == null) return null;
+	    XSSFCell cell = row.getCell(idx);
+	    if (cell == null) return null;
+
+	    String val;
+	    if (cell.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
+	        LocalDate d = cell.getLocalDateTimeCellValue().toLocalDate();
+	        if (d.getDayOfMonth() == 1 && d.getYear() != LocalDate.now().getYear()) {
+	            val = d.getMonthValue() + "/" + (d.getYear() % 100);   // typed "3/14" -> Excel made it Mar-2014
+	        } else {
+	            val = d.getDayOfMonth() + "/" + d.getMonthValue();     // typed "3/12" -> 3-Dec (day/month)
+	        }
+	    } else {
+	        val = fmt.formatCellValue(cell);
+	    }
+	    val = (val == null) ? "" : val.trim();
+	    return val.isEmpty() ? null : val;
 	}
 	
 	//template 
@@ -1023,6 +1097,11 @@ public class LandAquisitionController {
 	            // ---- stream to response ----
 	            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 	            response.addHeader("Content-Disposition", "attachment; filename=Land_Acquisition_Template.xlsx");
+	            for (String sn : new String[]{ "Land Details_Pvt_Survey Nos.", "Land Details_Govt_Survey Nos.",
+                        "Land Details_Forest_Survey Nos.", "Land Details_Pvt_Trees" }) {
+					XSSFSheet s = workbook.getSheet(sn);
+					if (s != null) formatSurveyColumnsAsText(workbook);
+					}
 	            workbook.write(response.getOutputStream());
 	            workbook.close();
 	            response.getOutputStream().flush();
@@ -5961,7 +6040,7 @@ public class LandAquisitionController {
             XSSFRow row = sheet.getRow(i);
             if (row == null) continue;
 
-            String surveyNumber = getByHeader(h, formatter, row, "Survey No.");
+            String surveyNumber = getSurveyNumberByHeader(h, formatter, row);
             String project = getByHeader(h, formatter, row, "Project");
             if (StringUtils.isEmpty(surveyNumber) && StringUtils.isEmpty(project)) continue;
 

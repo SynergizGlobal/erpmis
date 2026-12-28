@@ -18,20 +18,20 @@ import { RiAttachment2 } from 'react-icons/ri';
 // ─────────────────────────────────────────────
 function ForestAdditionalSection({ register, control, watch }) {
   const forestStages = [
-    { label: "Proposal Submission",                     dateName: "Proposal_Submission_date",   amountName: null,           amountLabel: null },
+    { label: "Proposal Submission", dateName: "proposal_submission_date", amountName: null, amountLabel: null },
     { label: "Submission to Dy. CFO",                   dateName: "STD_date",                   amountName: null,           amountLabel: null },
-    { label: "Submission to CCF",                       dateName: "STC_date",                   amountName: null,           amountLabel: null },
+    { label: "Submission to CCF",   dateName: "stc_date", amountName: null, amountLabel: null },
     { label: "Submission to Nodal Officer",             dateName: "STN_date",                   amountName: null,           amountLabel: null },
-    { label: "Submission to Revenue Secretary Mantralaya", dateName: "STR_date",               amountName: null,           amountLabel: null },
+    { label: "Submission to Revenue Secretary", dateName: "STR_date",               amountName: null,           amountLabel: null },
     { label: "Transfer",                                dateName: "TR_date",                    amountName: null,           amountLabel: null },
     { label: "Regional Office Submission",              dateName: "ROB_date",                   amountName: null,           amountLabel: null },
     { label: "Regional Office Approval",                dateName: "RO_date",                    amountName: null,           amountLabel: null },
-    { label: "Valuation by CFO",                        dateName: "CFO_valuation_date",         amountName: "Valuation_Amount",   amountLabel: "Valuation Amount" },
+	{ label: "Valuation by CFO",    dateName: "CFO_valuation_date", amountName: "valuation_amount_forest", amountLabel: "Valuation Amount" },
     { label: "Verification",                            dateName: "Verification_date",          amountName: "demanded_amount_forest", amountLabel: "Demanded Amount" },
     { label: "Clearance",                               dateName: "Clearance_date",             amountName: null,           amountLabel: null },
     { label: "Payment Approval",                        dateName: "payment_approval",            amountName: null,           amountLabel: null },
-    { label: "Payment",                                 dateName: "Payment_date",               amountName: "forest_payment_amount", amountLabel: "Payment Amount" },
-    { label: "Possession",                              dateName: "Possession_date",            amountName: null,           amountLabel: null },
+	{ label: "Payment",            dateName: "payment_date_forest", amountName: "payment_amount_forest", amountLabel: "Payment Amount" },
+	{ label: "Possession",         dateName: "possession_date_forest", amountName: null, amountLabel: null },
   ];
 
   return (
@@ -708,12 +708,12 @@ export default function LandAcquisitionForm() {
       longitude:               "",
 
       // forest
-      Proposal_Submission_date: "", STD_date: "", STC_date: "", STN_date: "",
-      STR_date: "", TR_date: "", ROB_date: "", RO_date: "",
-      CFO_valuation_date: "", Valuation_Amount: "",
-      Verification_date: "", demanded_amount_forest: "",
-      Clearance_date: "", payment_approval: "", Payment_date: "",
-      forest_payment_amount: "", Possession_date: "",
+	  proposal_submission_date: "", STD_date: "", stc_date: "", STN_date: "",
+	  STR_date: "", TR_date: "", ROB_date: "", RO_date: "",
+	  CFO_valuation_date: "", valuation_amount_forest: "",
+	  Verification_date: "", demanded_amount_forest: "",
+	  Clearance_date: "", payment_approval: "", payment_date_forest: "",
+	  payment_amount_forest: "", possession_date_forest: "",
 
       // government
       ProposalSubmission_date: "", NOC_date: "",
@@ -910,18 +910,17 @@ export default function LandAcquisitionForm() {
   const FIELD_KEY_REMAP = {
     // Forest
     std_date: "STD_date",
-    stc_date: "STC_date",
+   
     stn_date: "STN_date",
     str_date: "STR_date",
     tr_date: "TR_date",
     rob_date: "ROB_date",
     ro_date: "RO_date",
     cfo_valuation_date: "CFO_valuation_date",
-    valuation_amount_forest: "Valuation_Amount",
+    
     verification_date: "Verification_date",
     clearance_date: "Clearance_date",
-    payment_date_forest: "Payment_date",
-    possession_date_forest: "Possession_date",
+   
 
     // Government
     noc_date: "NOC_date",
@@ -970,6 +969,26 @@ export default function LandAcquisitionForm() {
     load();
   }, []);
 
+  useEffect(() => {
+    const loadStatus = async () => {
+      try {
+        const res = await api.get(
+          `${API_BASE_URL}/land-acquisition/form/ajax/getLaLandStatus`,
+          { withCredentials: true }
+        );
+        console.log("land status response:", res.data);
+        const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+        setStatusOptions(
+          list.filter(s => s.la_land_status)
+              .map(s => ({ value: s.la_land_status, label: s.la_land_status }))
+        );
+      } catch (err) {
+        console.error("Land status load error:", err);
+      }
+    };
+    loadStatus();
+  }, []);
+  
   // ── prefill in edit mode ──
   useEffect(() => {
     if (!isEdit || !laId || !projectOptions.length || !typeOptions.length) return;
@@ -1034,7 +1053,7 @@ export default function LandAcquisitionForm() {
 	      setTimeout(() => { isPrefillingRef.current = false; }, 1000); }
     };
     prefill();
-  }, [isEdit, laId, projectOptions, typeOptions]);
+ }, [isEdit, laId, projectOptions, typeOptions, statusOptions]);
   
 
   const onSubmit = async (data) => {
@@ -1368,8 +1387,18 @@ export default function LandAcquisitionForm() {
                 <input {...register("issue_id")} type="text" maxLength={50} placeholder="Enter Value" />
               </div>
 
-              {/* spacer — keeps Final Handover + Issue ID from stretching full row */}
-              <div className="form-field" style={{ visibility: "hidden" }} aria-hidden="true" />
+			  {/* Land Status */}
+			  <div className="form-field">
+			    <label>Land Status</label>
+			    <Controller name="la_land_status_fk" control={control}
+			      render={({ field }) => (
+			        <Select classNamePrefix="react-select"
+			          options={statusOptions}
+			          placeholder="Select Land Status" isSearchable isClearable
+			          value={statusOptions.find(s => s.value === (field.value?.value ?? field.value)) || null}
+			          onChange={opt => field.onChange(opt?.value || "")} />
+			      )} />
+			  </div>
 
             </div>{/* end top form-row */}
 

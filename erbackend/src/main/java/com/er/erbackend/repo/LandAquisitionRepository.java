@@ -673,7 +673,7 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 					            + "FROM private_land_trees pt "
 					            + "WHERE pt.private_land_fk = (SELECT pr.id FROM la_private_land_acquisition pr WHERE pr.la_id_fk = ? "
 					            + "   ORDER BY EXISTS (SELECT 1 FROM private_land_trees t WHERE t.private_land_fk = pr.id) DESC, pr.id DESC LIMIT 1) "
-					            + "ORDER BY pt.id";
+					            + "ORDER BY pt.ctid";
 					           
 					    try {
 					        List<TreeRow> treeList = jdbcTemplate.query(treeQry,
@@ -758,7 +758,7 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 	                + "area_to_be_acquired, area_acquired, "
 	                + "length_to_be_acquired, length_acquired, "
 	                + "row_width, width_to_be_acquired, width_acquired, "                   
-	                + "final_handover_date, issue_id, category_fk, land_category, "
+	                + "final_handover_date, issue_id, la_land_status_fk, category_fk, land_category, "
 	                + "remarks, issues, created_by, created_date) "
 	                + "VALUES "
 	                + "(:la_id, :project_id_fk, :survey_number, :special_feature, "
@@ -776,6 +776,7 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 	                + ":width_acquired, "                                         
 	                + "CAST(NULLIF(:final_handover_date, '') AS DATE), "
 	                + "NULLIF(:issue_id, ''), "
+	                + "NULLIF(:la_land_status_fk, ''), "
 	                + ":type_of_land, :land_category, "
 	                + ":remarks, :issues, :created_by_user_id_fk, CURRENT_TIMESTAMP)";
 
@@ -1453,6 +1454,7 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 	        	    + "row_width=:row_width, "
 	        	    + "final_handover_date=CAST(NULLIF(:final_handover_date, '') AS DATE), "
 	        	    + "issue_id=CAST(NULLIF(:issue_id, '') AS INTEGER), "
+	        	    + "la_land_status_fk=NULLIF(:la_land_status_fk, ''), "
 	        	    + "category_fk=:type_of_land, land_category=:land_category, "
 	        	    + "remarks=:remarks, issues=:issues, "
 	        	    + "modified_by=:created_by_user_id_fk, modified_date=CURRENT_TIMESTAMP "

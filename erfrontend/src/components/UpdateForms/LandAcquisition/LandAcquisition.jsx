@@ -14,7 +14,7 @@ import { MdEditNote } from 'react-icons/md';
 export default function LandAcquisition() {
   const location = useLocation();
   const navigate = useNavigate();
-    const { refresh } = useContext(RefreshContext);
+  const { refresh } = useContext(RefreshContext);
 
   // Filters — new order/set: project, type of land, sub category, village
   const [project, setProject] = useState(null);
@@ -33,7 +33,7 @@ export default function LandAcquisition() {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
   const [loading, setLoading] = useState(false);
-
+  const [exportLoader, setExportLoader] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
 
@@ -71,7 +71,7 @@ export default function LandAcquisition() {
     setSelectedFile(file);
   };
 
-  
+
   const cleanBackendMessage = (raw) => {
     // Strip HTML and decode entities
     let msg = raw
@@ -81,7 +81,7 @@ export default function LandAcquisition() {
       .replace(/&lt;/g, "<")
       .replace(/&gt;/g, ">")
       .replace(/\s+/g, " ")
-	  .replace(/\s*Example:.*$/i, ".")  
+      .replace(/\s*Example:.*$/i, ".")
       .trim();
 
     // Extract row number
@@ -103,7 +103,7 @@ export default function LandAcquisition() {
     // Otherwise show the backend message as-is (already well written)
     return msg;
   };
-  
+
   const showMessage = (type, text) => setMessageModal({ show: true, type, text });
 
   // ✅ Submit upload form
@@ -207,7 +207,7 @@ export default function LandAcquisition() {
   };
 
   //  Fetch filter options
- 
+
   const fetchFilters = async (
     currentProject = project,
     currentType = typeOfLand,
@@ -216,10 +216,10 @@ export default function LandAcquisition() {
   ) => {
     try {
       const params = {
-        project_id_fk:        currentProject?.value || "",
-        type_of_land:         currentType?.value    || "",
-        sub_category_of_land: currentSub?.value     || "",
-        village:              currentVillage?.value || "",
+        project_id_fk: currentProject?.value || "",
+        type_of_land: currentType?.value || "",
+        sub_category_of_land: currentSub?.value || "",
+        village: currentVillage?.value || "",
       };
 
       const calls = {};
@@ -283,7 +283,7 @@ export default function LandAcquisition() {
       console.error("Error fetching filters:", err);
     }
   };
-  
+
   const fetchData = async (
     pageNum = page,
     length = perPage,
@@ -296,10 +296,10 @@ export default function LandAcquisition() {
     setLoading(true);
     try {
       const params = {
-        project_id_fk:        currentProject?.value || "",
-        type_of_land:         currentType?.value    || "",
-        sub_category_of_land: currentSub?.value     || "",
-        village:              currentVillage?.value || "",
+        project_id_fk: currentProject?.value || "",
+        type_of_land: currentType?.value || "",
+        sub_category_of_land: currentSub?.value || "",
+        village: currentVillage?.value || "",
       };
 
       const res = await api.post(
@@ -319,20 +319,20 @@ export default function LandAcquisition() {
       setLoading(false);
     }
   };
-  
- 
+
+
   useEffect(() => {
     fetchFilters(null, null, null, null);
     fetchData(1, perPage, null, null, null, null, "");
-  }, []); 
+  }, []);
 
-  
+
   useEffect(() => {
     fetchFilters(project, typeOfLand, subCategory, village);
     fetchData(1, perPage, project, typeOfLand, subCategory, village, search);
   }, [project, typeOfLand, subCategory, village]);
 
- 
+
   // Debounced search — fires 400ms after typing pauses, no length restriction
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -345,19 +345,19 @@ export default function LandAcquisition() {
   useEffect(() => {
     fetchData(page, perPage, project, typeOfLand, subCategory, village, search);
   }, [page, perPage]);
-  
+
   useEffect(() => {
     if (typeOfLand === null) return;
     setSubCategory(null);
   }, [typeOfLand]);
 
- 
+
   useEffect(() => {
     fetchFilters(project, typeOfLand, subCategory, village);
     fetchData(page, perPage, project, typeOfLand, subCategory, village, search);
   }, [refresh, location]);
 
- 
+
 
   const clearFilters = () => {
     setProject(null);
@@ -403,6 +403,7 @@ export default function LandAcquisition() {
   const exportLA = async () => {
     try {
       setLoading(true);
+      setExportLoader(true);
 
       const params = {
         project_id_fk: project?.value || "",
@@ -451,9 +452,10 @@ export default function LandAcquisition() {
       showMessage("error", "Export failed. Please try again.");
     } finally {
       setLoading(false);
+      setExportLoader(false);
     }
   };
-  
+
   return (
     <div className={styles.container}>
       {/* Page Heading */}
@@ -461,21 +463,22 @@ export default function LandAcquisition() {
         <div className="pageHeading">
           <h2>Land Acquisition</h2>
           <div className="rightBtns">
-		  <button className="btn btn-primary" onClick={handleDownloadTemplate}>
-		    <LuDownload size={16} /> Download Template
-		  </button>
+            <button className="btn btn-primary" onClick={handleDownloadTemplate}>
+              <LuDownload size={16} /> Download Template
+            </button>
             <button className="btn btn-primary" onClick={openModal}>
               <LuUpload size={16} /> Upload
             </button>
             <button className="btn btn-primary" onClick={handleAdd}>
               <CirclePlus size={16} /> Add
             </button>
-			<button
-			  className="btn btn-primary"
-			  onClick={exportLA}
-			>
-			  <LuCloudDownload size={16} /> Export
-			</button>
+            <button
+              className="btn btn-primary"
+              onClick={exportLA}
+              disabled={exportLoader}
+            >
+              <LuCloudDownload size={16} />{exportLoader ? 'Exporting...' : 'Export'}
+            </button>
           </div>
         </div>
       )}
@@ -483,233 +486,235 @@ export default function LandAcquisition() {
       {/* Filters */}
       {!isFormPage && (
         <>
-        <div className="innerPage">
-          {/* export hidden form */}
-          <form
-            id="exportLandAcquisitionForm"
-            action={`${API_BASE_URL}/land-acquisition/export-land`}
-            method="POST"
-            target="_blank"
-            style={{ display: "none" }}
-          >
-            <input type="hidden" name="project_id_fk" id="exportProject_id_fk" />
-            <input type="hidden" name="village" id="exportVillage" />
-            <input type="hidden" name="type_of_land" id="exportType_of_land" />
-            <input type="hidden" name="sub_category_of_land" id="exportSub_category_of_land" />
-            <input type="hidden" name="searchStr" id="exportsearchStr" />
-          </form>
+          <div className="innerPage">
+            {/* export hidden form */}
+            <form
+              id="exportLandAcquisitionForm"
+              action={`${API_BASE_URL}/land-acquisition/export-land`}
+              method="POST"
+              target="_blank"
+              style={{ display: "none" }}
+            >
+              <input type="hidden" name="project_id_fk" id="exportProject_id_fk" />
+              <input type="hidden" name="village" id="exportVillage" />
+              <input type="hidden" name="type_of_land" id="exportType_of_land" />
+              <input type="hidden" name="sub_category_of_land" id="exportSub_category_of_land" />
+              <input type="hidden" name="searchStr" id="exportsearchStr" />
+            </form>
 
-          {/* export hidden form */}
-          
-          <div className="filterRow">
-            <div className="filterOptions">
-              <Select
-                value={project}
-                onChange={setProject}
-                options={projectOptions}
-                placeholder="Select Project"
-                isClearable
-                isSearchable
-              />
-            </div>
-            <div className="filterOptions">
-              <Select value={typeOfLand} 
-                onChange={setTypeOfLand} 
-                options={typeOptions} 
-                placeholder="Select Type of Land" 
-                isClearable 
-                isSearchable 
-            />
-            </div>
-            <div className="filterOptions">
-              <Select 
-                value={subCategory} 
-                onChange={setSubCategory} 
-                options={subOptions} 
-                placeholder="Select Sub Category" 
-                isClearable isSearchable 
-            />
-            </div>
-            <div className="filterOptions">
-              <Select
-                value={village}
-                onChange={setVillage}
-                options={villageOptions}
-                placeholder="Select Village"
-                isClearable
-                isSearchable
-              />
-            </div>
+            {/* export hidden form */}
+
+            <div className="filterRow">
+              <div className="filterOptions">
+                <Select
+                  value={project}
+                  onChange={setProject}
+                  options={projectOptions}
+                  placeholder="Select Project"
+                  isClearable
+                  isSearchable
+                />
+              </div>
+              <div className="filterOptions">
+                <Select value={typeOfLand}
+                  onChange={setTypeOfLand}
+                  options={typeOptions}
+                  placeholder="Select Type of Land"
+                  isClearable
+                  isSearchable
+                />
+              </div>
+              <div className="filterOptions">
+                <Select
+                  value={subCategory}
+                  onChange={setSubCategory}
+                  options={subOptions}
+                  placeholder="Select Sub Category"
+                  isClearable isSearchable
+                />
+              </div>
+              <div className="filterOptions">
+                <Select
+                  value={village}
+                  onChange={setVillage}
+                  options={villageOptions}
+                  placeholder="Select Village"
+                  isClearable
+                  isSearchable
+                />
+              </div>
               <button className="btn btn-2 btn-primary" onClick={clearFilters}>Clear Filters</button>
-          </div>
-          
-          {/* Search Bar */}
-          <div className="searchBar">
-            <div className="showEntriesCount">
-              <label>Show </label>
-			  <select
-			    value={perPage}
-			    onChange={(e) => {
-			      const newPerPage = Number(e.target.value);
-			      setPerPage(newPerPage);
-			      setPage(1);
-			      fetchData(1, newPerPage, project, typeOfLand, subCategory, village, search);
-			    }}
-			  >
-                {[5, 10, 20, 50, 100].map((size) => (
-                  <option key={size} value={size}>{size}</option>
-                ))}
-              </select>
-              <span> entries</span>
-            </div>
-			<div className={styles.searchBox}>
-			  <input
-			    type="text"
-			    className={`form-control ${styles.searchInputSmall}`}
-			    placeholder="Search..."
-			    value={search}
-			    onChange={(e) => setSearch(e.target.value)}
-			    onKeyDown={(e) => {
-			      if (e.key === "Enter") fetchData(1, perPage, project, typeOfLand, subCategory, village, search);
-			    }}
-			  />
-			  <button
-			    type="button"
-			    className="transparent-btn search-btn"
-			    onClick={() => fetchData(1, perPage, project, typeOfLand, subCategory, village, search)}
-			  >
-			    <FaSearch size="14" />
-			  </button>
-			</div>
             </div>
 
-          {/* Table */}
-          <div className={`dataTable ${styles.tableWrapper}`}>
-            <table className={styles.projectTable}>
-              <thead>
-                <tr>
-                  <th>Survey No</th>
-                  <th>Project</th>
-                  <th>Village</th>
-                  <th>Type of Land</th>
-                  <th>Sub Category</th>
-                  <th>Area to be Acquired (Ha)</th>
-                  <th>Area Acquired (Ha)</th>
-                  <th>Last Update</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
+            {/* Search Bar */}
+            <div className="searchBar">
+              <div className="showEntriesCount">
+                <label>Show </label>
+                <select
+                  value={perPage}
+                  onChange={(e) => {
+                    const newPerPage = Number(e.target.value);
+                    setPerPage(newPerPage);
+                    setPage(1);
+                    fetchData(1, newPerPage, project, typeOfLand, subCategory, village, search);
+                  }}
+                >
+                  {[5, 10, 20, 50, 100].map((size) => (
+                    <option key={size} value={size}>{size}</option>
+                  ))}
+                </select>
+                <span> entries</span>
+              </div>
+              <div className={styles.searchBox}>
+                <input
+                  type="text"
+                  className={`form-control ${styles.searchInputSmall}`}
+                  placeholder="Search..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") fetchData(1, perPage, project, typeOfLand, subCategory, village, search);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="transparent-btn search-btn"
+                  onClick={() => fetchData(1, perPage, project, typeOfLand, subCategory, village, search)}
+                >
+                  <FaSearch size="14" />
+                </button>
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className={`dataTable ${styles.tableWrapper}`}>
+              <table className={styles.projectTable}>
+                <thead>
                   <tr>
-                    <td colSpan="9" style={{ textAlign: "center" }}>Loading...</td>
+				    <th>LA ID</th>
+                    <th>Survey No</th>
+                    <th>Project</th>
+                    <th>Village</th>
+                    <th>Type of Land</th>
+                    <th>Sub Category</th>
+                    <th>Area to be Acquired (Ha)</th>
+                    <th>Area Acquired (Ha)</th>
+                    <th>Last Update</th>
+                    <th>Action</th>
                   </tr>
-                ) : data.length > 0 ? (
-                  data.map((row, i) => (
-                    <tr key={i}>
-                      <td>{row.survey_number || "-"}</td>
-                      <td>{row.project_name || "-"}</td>
-                      <td>{row.village || "-"}</td>
-                      <td>{row.type_of_land || "-"}</td>
-                      <td>{row.sub_category_of_land || "-"}</td>
-                      <td>{row.area_to_be_acquired || "-"}</td>
-                      <td>{row.area_acquired || "-"}</td>
-                      <td>{row.modified_date || "-"}</td>
-                      <td>
-                        <button
-                          className="btn btn-sm btn-outline-primary"
-                          onClick={() => navigate("landacquisitionform", { state: { la_id: row.la_id } })}
-                        >
-                          <MdEditNote
-                            size="22"
-                          />
-                        </button>
-                      </td>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan="10" style={{ textAlign: "center" }}>Loading...</td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan="9" style={{ textAlign: "center" }}>No records found</td>
-                  </tr>
+                  ) : data.length > 0 ? (
+                    data.map((row, i) => (
+                      <tr key={i}>
+					    <td>{row.la_id || "-"}</td>
+                        <td>{row.survey_number || "-"}</td>
+                        <td>{row.project_name || "-"}</td>
+                        <td>{row.village || "-"}</td>
+                        <td>{row.type_of_land || "-"}</td>
+                        <td>{row.sub_category_of_land || "-"}</td>
+                        <td>{row.area_to_be_acquired || "-"}</td>
+                        <td>{row.area_acquired || "-"}</td>
+                        <td>{row.modified_date || "-"}</td>
+                        <td>
+                          <button
+                            className="btn btn-sm btn-outline-primary"
+                            onClick={() => navigate("landacquisitionform", { state: { la_id: row.la_id } })}
+                          >
+                            <MdEditNote
+                              size="22"
+                            />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="10" style={{ textAlign: "center" }}>No records found</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            <div className="paginationRow">
+              <div className="entryCount">
+                Showing {Math.min((page - 1) * perPage + 1, totalRows)}–
+                {Math.min(page * perPage, totalRows)} of {totalRows} entries
+              </div>
+              <div className="pagination">
+                {totalPages > 1 && (
+                  <>
+                    {/* Previous Button */}
+                    <button
+                      disabled={page === 1}
+                      onClick={() => {
+                        setPage(page - 1);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className="pageBtn"
+                    >
+                      ‹
+                    </button>
+
+                    {/* Page Numbers */}
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter((pageNumber) => {
+                        // Always show first 2 and last 2 pages
+                        if (pageNumber <= 2 || pageNumber > totalPages - 2) return true;
+
+                        // Show nearby pages (current -1, current, current +1)
+                        if (pageNumber >= page - 1 && pageNumber <= page + 1) return true;
+
+                        return false;
+                      })
+                      .reduce((acc, pageNumber, index, arr) => {
+                        // Insert "..." where gaps exist
+                        if (index > 0 && pageNumber - arr[index - 1] > 1) acc.push("...");
+                        acc.push(pageNumber);
+                        return acc;
+                      }, [])
+                      .map((item, idx) =>
+                        item === "..." ? (
+                          <span key={idx} className="ellipsis">
+                            ...
+                          </span>
+                        ) : (
+                          <button
+                            key={idx}
+                            onClick={() => {
+                              setPage(item);
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            }}
+                            className={`pageBtn ${item === page ? "activePage" : ""}`}
+                          >
+                            {item}
+                          </button>
+                        )
+                      )}
+
+                    {/* Next Button */}
+                    <button
+                      disabled={page === totalPages}
+                      onClick={() => {
+                        setPage(page + 1);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className="pageBtn"
+                    >
+                      ›
+                    </button>
+                  </>
                 )}
-              </tbody>
-            </table>
-          </div>
+              </div>
 
-          {/* Pagination */}
-          <div className="paginationRow">
-            <div className="entryCount">
-              Showing {Math.min((page - 1) * perPage + 1, totalRows)}–
-              {Math.min(page * perPage, totalRows)} of {totalRows} entries
             </div>
-            <div className="pagination">
-              {totalPages > 1 && (
-                <>
-                  {/* Previous Button */}
-                  <button
-                    disabled={page === 1}
-                    onClick={() => {
-                      setPage(page - 1);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                    className="pageBtn"
-                  >
-                    ‹
-                  </button>
-
-                  {/* Page Numbers */}
-                  {Array.from({ length: totalPages }, (_, i) => i + 1)
-                    .filter((pageNumber) => {
-                      // Always show first 2 and last 2 pages
-                      if (pageNumber <= 2 || pageNumber > totalPages - 2) return true;
-
-                      // Show nearby pages (current -1, current, current +1)
-                      if (pageNumber >= page - 1 && pageNumber <= page + 1) return true;
-
-                      return false;
-                    })
-                    .reduce((acc, pageNumber, index, arr) => {
-                      // Insert "..." where gaps exist
-                      if (index > 0 && pageNumber - arr[index - 1] > 1) acc.push("...");
-                      acc.push(pageNumber);
-                      return acc;
-                    }, [])
-                    .map((item, idx) =>
-                      item === "..." ? (
-                        <span key={idx} className="ellipsis">
-                          ...
-                        </span>
-                      ) : (
-                        <button
-                          key={idx}
-                          onClick={() => {
-                            setPage(item);
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }}
-                          className={`pageBtn ${item === page ? "activePage" : ""}`}
-                        >
-                          {item}
-                        </button>
-                      )
-                    )}
-
-                  {/* Next Button */}
-                  <button
-                    disabled={page === totalPages}
-                    onClick={() => {
-                      setPage(page + 1);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                    className="pageBtn"
-                  >
-                    ›
-                  </button>
-                </>
-              )}
-            </div>
-
           </div>
-        </div>
         </>
       )}
       {/* Modal */}
@@ -743,15 +748,15 @@ export default function LandAcquisition() {
               <div className="form-group mb-3 center-align">
                 <label className="form-label fw-bold mb-2">Attachment</label>
 
-				<input
-				  type="file"
-				  id="laUploadFile"
-				  name="laUploadFile"
-				  accept=".xlsx,.xls"
-				  onChange={handleFileChange}
-				  required
-				  className="form-control"
-				/>
+                <input
+                  type="file"
+                  id="laUploadFile"
+                  name="laUploadFile"
+                  accept=".xlsx,.xls"
+                  onChange={handleFileChange}
+                  required
+                  className="form-control"
+                />
 
                 {selectedFile && (
                   <p style={{ marginTop: "10px", color: "#475569" }}>
@@ -790,105 +795,105 @@ export default function LandAcquisition() {
           </div>
         </div>
       )}
-	  {messageModal.show && (
-	    <div
-	      style={{
-	        position: "fixed", inset: 0,
-	        background: "rgba(0,0,0,0.45)",
-	        display: "flex", alignItems: "center", justifyContent: "center",
-	        zIndex: 10000,
-	      }}
-	    >
-	      <div
-	        style={{
-	          background: "#fff",
-	          borderRadius: "12px",
-	          width: "420px",
-	          maxWidth: "90%",
-	          padding: "2rem 1.75rem 1.5rem",
-	          boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
-	          textAlign: "center",
-	          position: "relative",
-	        }}
-	      >
-	        {/* Icon */}
-	        <div style={{ marginBottom: "1rem" }}>
-	          {messageModal.type === "success" && (
-	            <div style={{
-	              width: 56, height: 56, borderRadius: "50%",
-	              background: "#d1fae5", display: "flex",
-	              alignItems: "center", justifyContent: "center",
-	              margin: "0 auto",
-	            }}>
-	              <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-	                <circle cx="12" cy="12" r="12" fill="#10b981"/>
-	                <path d="M7 12.5l3.5 3.5 6.5-7" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
-	              </svg>
-	            </div>
-	          )}
-	          {messageModal.type === "error" && (
-	            <div style={{
-	              width: 56, height: 56, borderRadius: "50%",
-	              background: "#fee2e2", display: "flex",
-	              alignItems: "center", justifyContent: "center",
-	              margin: "0 auto",
-	            }}>
-	              <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-	                <circle cx="12" cy="12" r="12" fill="#ef4444"/>
-	                <path d="M8 8l8 8M16 8l-8 8" stroke="#fff" strokeWidth="2.2" strokeLinecap="round"/>
-	              </svg>
-	            </div>
-	          )}
-	          {messageModal.type === "warning" && (
-	            <div style={{
-	              width: 56, height: 56, borderRadius: "50%",
-	              background: "#fef3c7", display: "flex",
-	              alignItems: "center", justifyContent: "center",
-	              margin: "0 auto",
-	            }}>
-	              <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-	                <circle cx="12" cy="16" r="1.2" fill="#fff"/>
-	                <path d="M12 7v5" stroke="#fff" strokeWidth="2.2" strokeLinecap="round"/>
-	                <circle cx="12" cy="16" r="1.2" fill="#fff"/>
-	              </svg>
-	            </div>
-	          )}
-	        </div>
+      {messageModal.show && (
+        <div
+          style={{
+            position: "fixed", inset: 0,
+            background: "rgba(0,0,0,0.45)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            zIndex: 10000,
+          }}
+        >
+          <div
+            style={{
+              background: "#fff",
+              borderRadius: "12px",
+              width: "420px",
+              maxWidth: "90%",
+              padding: "2rem 1.75rem 1.5rem",
+              boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
+              textAlign: "center",
+              position: "relative",
+            }}
+          >
+            {/* Icon */}
+            <div style={{ marginBottom: "1rem" }}>
+              {messageModal.type === "success" && (
+                <div style={{
+                  width: 56, height: 56, borderRadius: "50%",
+                  background: "#d1fae5", display: "flex",
+                  alignItems: "center", justifyContent: "center",
+                  margin: "0 auto",
+                }}>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="12" fill="#10b981" />
+                    <path d="M7 12.5l3.5 3.5 6.5-7" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </div>
+              )}
+              {messageModal.type === "error" && (
+                <div style={{
+                  width: 56, height: 56, borderRadius: "50%",
+                  background: "#fee2e2", display: "flex",
+                  alignItems: "center", justifyContent: "center",
+                  margin: "0 auto",
+                }}>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="12" fill="#ef4444" />
+                    <path d="M8 8l8 8M16 8l-8 8" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+                  </svg>
+                </div>
+              )}
+              {messageModal.type === "warning" && (
+                <div style={{
+                  width: 56, height: 56, borderRadius: "50%",
+                  background: "#fef3c7", display: "flex",
+                  alignItems: "center", justifyContent: "center",
+                  margin: "0 auto",
+                }}>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="16" r="1.2" fill="#fff" />
+                    <path d="M12 7v5" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+                    <circle cx="12" cy="16" r="1.2" fill="#fff" />
+                  </svg>
+                </div>
+              )}
+            </div>
 
-	        {/* Title */}
-	        <h3 style={{
-	          margin: "0 0 0.5rem",
-	          fontSize: "1.1rem",
-	          fontWeight: 700,
-	          color: messageModal.type === "success" ? "#065f46"
-	               : messageModal.type === "error"   ? "#991b1b"
-	               : "#92400e",
-	        }}>
-	          {messageModal.type === "success" ? "Upload Successful"
-	         : messageModal.type === "error"   ? "Upload Failed"
-	         : "Warning"}
-	        </h3>
+            {/* Title */}
+            <h3 style={{
+              margin: "0 0 0.5rem",
+              fontSize: "1.1rem",
+              fontWeight: 700,
+              color: messageModal.type === "success" ? "#065f46"
+                : messageModal.type === "error" ? "#991b1b"
+                  : "#92400e",
+            }}>
+              {messageModal.type === "success" ? "Upload Successful"
+                : messageModal.type === "error" ? "Upload Failed"
+                  : "Warning"}
+            </h3>
 
-	        {/* Message */}
-	        <p style={{
-	          color: "#475569", fontSize: "0.93rem",
-	          lineHeight: 1.6, margin: "0 0 1.5rem",
-	          whiteSpace: "pre-wrap",
-	        }}>
-	          {messageModal.text}
-	        </p>
+            {/* Message */}
+            <p style={{
+              color: "#475569", fontSize: "0.93rem",
+              lineHeight: 1.6, margin: "0 0 1.5rem",
+              whiteSpace: "pre-wrap",
+            }}>
+              {messageModal.text}
+            </p>
 
-	        {/* OK Button */}
-	        <button
-	          className="btn btn-primary"
-	          style={{ minWidth: 100 }}
-	          onClick={() => setMessageModal({ show: false, type: "", text: "" })}
-	        >
-	          OK
-	        </button>
-	      </div>
-	    </div>
-	  )}
+            {/* OK Button */}
+            <button
+              className="btn btn-primary"
+              style={{ minWidth: 100 }}
+              onClick={() => setMessageModal({ show: false, type: "", text: "" })}
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
       <Outlet />
     </div>
   );
