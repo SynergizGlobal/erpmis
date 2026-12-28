@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -27,27 +28,17 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 
 import javax.sql.DataSource;
 import org.apache.log4j.Logger;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.BeanPropertyRowMapper;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.PreparedStatementCreator;
-import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.jdbc.core.namedparam.SqlParameterSource;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.support.KeyHolder;
-import org.springframework.stereotype.Repository;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.DefaultTransactionDefinition;
-import org.springframework.util.StringUtils;
-import org.springframework.web.multipart.MultipartFile;
 
 import com.er.erbackend.DTO.LandAcquisition;
 import com.er.erbackend.common.CommonConstants;
@@ -57,6 +48,7 @@ import com.er.erbackend.DTO.LandAcquisitionProcess;
 import com.er.erbackend.DTO.PrivateLand;
 import com.er.erbackend.common.DateParser;
 import com.er.erbackend.entity.Project;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 
 @Repository
@@ -174,6 +166,7 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	               ===================================================== */
 
 	            insertForestLands(con, process);
+	            saveDeletedSections(con, process.getLapId(), process.getDeletedSections());
 
 	            /* =====================================================
 	               8. COMMIT
@@ -287,7 +280,8 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	        	    "  stage_19_date, stage_19_status, stage_19_remarks," +          // NEW
 	        	    "  stage_21_date, stage_21_status, stage_21_remarks," +          // NEW
 	        	    "  stage_23_date, stage_23_status, stage_23_remarks," +          // NEW
-	        	    "  stage_25_date, stage_25_status, stage_25_remarks" +           // NEW
+	        	    "  stage_25_date, stage_25_status, stage_25_remarks," +
+	        	    "  land_plan_file_name, jm_sheet_file_name" +           
 	        	    ") VALUES (" +
 	        	    "  ?," +                                              // lap_id_fk
 	        	    "  ?,CAST(NULLIF(?, '') AS DOUBLE PRECISION),CAST(NULLIF(?, '') AS DATE),?,?," +
@@ -310,7 +304,8 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // stage_19
 	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // stage_21
 	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // stage_23
-	        	    "  CAST(NULLIF(?, '') AS DATE),?,?" +                 // stage_25
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                 // stage_25
+	        	    "  ?,?" +                                              // land_plan_file_name, jm_sheet_file_name	        	    
 	        	    ")";
 
 	        	try (PreparedStatement ps = con.prepareStatement(sql)) {
@@ -417,6 +412,11 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	        	        ps.setString(i++, convertDate(pl.getStage25Date()));
 	        	        ps.setString(i++, pl.getStage25Status());
 	        	        ps.setString(i++, pl.getStage25Remarks());
+	        	        
+	        	        String lp = saveLandPdf(process, pl.getLandPlanFileKey(), "PRIVATE_LP");
+	        	        String jm = saveLandPdf(process, pl.getJmSheetFileKey(), "PRIVATE_JM");
+	        	        ps.setString(i++, lp != null ? lp : keepSavedName(pl.getLandPlanFileName()));
+	        	        ps.setString(i++, jm != null ? jm : keepSavedName(pl.getJmSheetFileName()));
 
 	        	        ps.addBatch();
 	        	    }
@@ -445,7 +445,8 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            "  chainage_from, chainage_to, proposal_submission_length, proposal_submission_area, survey_numbers," +
 	            "  cala_name, cala_designation, cala_appointment_date," +
 	            "  proposal_submission, letter_of_payment, amount_demanded," +
-	            "  noc, valuation_date, payment, payment_date, land_transfer" +
+	            "  noc, valuation_date, payment, payment_date, land_transfer," +
+	            "  land_plan_file_name, jm_sheet_file_name" +
 	            ") VALUES (" +
 	            "  ?," +                                              // lap_id_fk
 	            "  ?,CAST(NULLIF(?, '') AS DOUBLE PRECISION),CAST(NULLIF(?, '') AS DATE),?,?," + // section, section_length_km, section_tdc, station_start, station_end
@@ -454,7 +455,8 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            "  ?,?,?,?,?," +                                      // chainage_from, chainage_to, proposal_submission_length/area, survey_numbers
 	            "  ?,?,CAST(NULLIF(?, '') AS DATE)," +                // CALA
 	            "  CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE),?," + // proposal_submission, letter_of_payment, amount_demanded
-	            "  ?,CAST(NULLIF(?, '') AS DATE),?,CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE)" + // noc, valuation_date, payment, payment_date, land_transfer
+	            "  ?,CAST(NULLIF(?, '') AS DATE),?,CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE)," + // noc, valuation_date, payment, payment_date, land_transfer
+	            "  ?,?" +                                              // land_plan_file_name, jm_sheet_file_name
 	            ")";
 
 	        try (PreparedStatement ps = con.prepareStatement(sql)) {
@@ -522,6 +524,10 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 
 	                ps.setString(i++, convertDate(gl.getPaymentDate()));               // payment_date (cast in SQL)
 	                ps.setString(i++, convertDate(gl.getLandTransfer()));              // land_transfer (cast in SQL)
+	                String lp = saveLandPdf(process, gl.getLandPlanFileKey(), "GOVT_LP");
+	                String jm = saveLandPdf(process, gl.getJmSheetFileKey(), "GOVT_JM");
+	                ps.setString(i++, lp != null ? lp : keepSavedName(gl.getLandPlanFileName()));
+	                ps.setString(i++, jm != null ? jm : keepSavedName(gl.getJmSheetFileName()));
 
 	                ps.addBatch();
 	            }
@@ -550,7 +556,8 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            "  chainage_from, chainage_to, proposal_submission_length, proposal_submission_area, survey_numbers," +
 	            "  cala_name, cala_designation, cala_appointment_date," +
 	            "  submission_of_proposal, physical_verification, first_stage_clearance," +
-	            "  valuation, payment, payment_date, possession" +
+	            "  valuation, payment, payment_date, possession," +
+	            "  land_plan_file_name, jm_sheet_file_name" +
 	            ") VALUES (" +
 	            "  ?," +                                              // lap_id_fk
 	            "  ?,CAST(NULLIF(?, '') AS DOUBLE PRECISION),CAST(NULLIF(?, '') AS DATE),?,?," + // section, section_length_km, section_tdc, station_start, station_end
@@ -559,7 +566,8 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            "  ?,?,?,?,?," +                                      // chainage_from, chainage_to, proposal_submission_length/area, survey_numbers
 	            "  ?,?,CAST(NULLIF(?, '') AS DATE)," +                // CALA
 	            "  CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE)," + // submission_of_proposal, physical_verification, first_stage_clearance
-	            "  ?,?,CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE)" +  // valuation, payment, payment_date, possession
+	            "  ?,?,CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE)," +  // valuation, payment, payment_date, possession
+	            "  ?,?" +                                              // land_plan_file_name, jm_sheet_file_name
 	            ")";
 
 	        try (PreparedStatement ps = con.prepareStatement(sql)) {
@@ -624,7 +632,12 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                else ps.setNull(i++, java.sql.Types.DOUBLE);
 
 	                ps.setString(i++, convertDate(fl.getPaymentDate()));               
-	                ps.setString(i++, convertDate(fl.getPossession()));                
+	                ps.setString(i++, convertDate(fl.getPossession()));
+	                
+	                String lp = saveLandPdf(process, fl.getLandPlanFileKey(), "FOREST_LP");
+	                String jm = saveLandPdf(process, fl.getJmSheetFileKey(), "FOREST_JM");
+	                ps.setString(i++, lp != null ? lp : keepSavedName(fl.getLandPlanFileName()));
+	                ps.setString(i++, jm != null ? jm : keepSavedName(fl.getJmSheetFileName()));
 
 	                ps.addBatch();
 	            }
@@ -676,7 +689,8 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
                 "date_of_approval_of_construction_rp=?, " +
                 "date_of_uploading_of_gazette_notification_rp=?, " +
                 "publication_in_gazette_rp=?, " +
-                "la_file_type=? " +
+                "la_file_type=?, " +
+                "updated_date=CURRENT_TIMESTAMP " +
                 "WHERE id=?";
 
 	            try (PreparedStatement ps = con.prepareStatement(updateMain)) {
@@ -698,6 +712,7 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            insertPrivateLands(con, process);
 	            insertGovernmentLands(con, process);
 	            insertForestLands(con, process);
+	            saveDeletedSections(con, process.getLapId(), process.getDeletedSections());
 
 	            con.commit();
 	            flag = true;
@@ -727,6 +742,16 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 
 	            ps3.setString(1, laId);
 	            ps3.executeUpdate();
+	        }
+	    }
+	    
+	    private void saveDeletedSections(Connection con, String lapId, List<String> sections) throws Exception {
+	        String json = new ObjectMapper().writeValueAsString(sections == null ? new ArrayList<String>() : sections);
+	        try (PreparedStatement ps = con.prepareStatement(
+	                "UPDATE land_acquisition_process SET deleted_sections=? WHERE lap_id=?")) {
+	            ps.setString(1, json);
+	            ps.setString(2, lapId);
+	            ps.executeUpdate();
 	        }
 	    }
 
@@ -1072,6 +1097,11 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                result.setDateOfUploadingOfGazetteNotificationRP(rs.getString("date_of_uploading_of_gazette_notification_rp"));
 	                result.setPublicationInGazetteRP(rs.getString("publication_in_gazette_rp"));
 	                result.setLaFileType(rs.getString("la_file_type"));
+	                
+	                String ds = rs.getString("deleted_sections");
+	                if (ds != null && !ds.isBlank()) {
+	                    result.setDeletedSections(Arrays.asList(new ObjectMapper().readValue(ds, String[].class)));
+	                }
 
 	                String lapId = result.getLapId();
 
@@ -1156,6 +1186,9 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                        pl.setStage25Date(rs2.getString("stage_25_date"));
 	                        pl.setStage25Status(rs2.getString("stage_25_status"));
 	                        pl.setStage25Remarks(rs2.getString("stage_25_remarks"));
+	                        
+	                        pl.setLandPlanFileName(rs2.getString("land_plan_file_name"));
+	                        pl.setJmSheetFileName(rs2.getString("jm_sheet_file_name"));
 	                        privateList.add(pl);
 	                    }
 	                }
@@ -1200,6 +1233,8 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                        gl.setPayment(rs3.getDouble("payment"));
 	                        gl.setPaymentDate(rs3.getString("payment_date"));
 	                        gl.setLandTransfer(rs3.getString("land_transfer"));
+	                        gl.setLandPlanFileName(rs3.getString("land_plan_file_name"));
+	                        gl.setJmSheetFileName(rs3.getString("jm_sheet_file_name"));
 	                        govList.add(gl);
 	                    }
 	                }
@@ -1243,6 +1278,8 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                        fl.setCalaName(rs4.getString("CALA_Name"));
 	                        fl.setCalaDesignation(rs4.getString("CALA_Designation"));
 	                        fl.setCalaAppointmentDate(rs4.getString("CALA_Appointment_Date"));
+	                        fl.setLandPlanFileName(rs4.getString("land_plan_file_name"));
+	                        fl.setJmSheetFileName(rs4.getString("jm_sheet_file_name"));
 	                        forestList.add(fl);
 	                    }
 	                }
@@ -1273,5 +1310,44 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            throw new Exception(e);
 	        }
 	        return list;
+	    }
+	    
+	    @Value("${land.process.files.path:${user.home}/git/swrpmis/Storage/LandProcess}")
+	    private String landProcessFilesPath;
+
+	    /** Saves the PDF uploaded under fileKey; returns the stored file name, or null if none was uploaded. */
+	    private String saveLandPdf(LandAcquisitionProcess process, String fileKey, String tag) throws Exception {
+	        if (!StringUtils.hasText(fileKey) || process.getUploadFiles() == null) return null;
+	        MultipartFile file = process.getUploadFiles().get(fileKey);
+	        if (file == null || file.isEmpty()) return null;
+
+	        String original = file.getOriginalFilename() == null ? "file.pdf" : file.getOriginalFilename();
+	        if (!original.toLowerCase().endsWith(".pdf"))
+	            throw new IllegalArgumentException("Only PDF files are allowed: " + original);
+
+	        try (InputStream in = file.getInputStream()) {            // make sure it really is a PDF
+	            byte[] head = in.readNBytes(5);
+	            if (head.length < 5 || !"%PDF-".equals(new String(head, StandardCharsets.US_ASCII)))
+	                throw new IllegalArgumentException("Not a valid PDF file: " + original);
+	        }
+
+	        String safe = original.replaceAll("[^A-Za-z0-9._-]", "_");
+	        if (safe.length() > 100) safe = safe.substring(safe.length() - 100);
+	        String stored = process.getLapId() + "_" + tag + "_"
+	                + UUID.randomUUID().toString().substring(0, 8) + "_" + safe;
+
+	        Path dir = Paths.get(landProcessFilesPath);
+	        Files.createDirectories(dir);
+	        try (InputStream in = file.getInputStream()) {
+	            Files.copy(in, dir.resolve(stored), StandardCopyOption.REPLACE_EXISTING);
+	        }
+	        return stored;
+	    }
+
+	    /** Keeps a previously saved file name sent back by the form; empty or suspicious names become null. */
+	    private String keepSavedName(String name) {
+	        if (!StringUtils.hasText(name)) return null;
+	        if (name.contains("/") || name.contains("\\") || name.contains("..")) return null;
+	        return name;
 	    }
 }

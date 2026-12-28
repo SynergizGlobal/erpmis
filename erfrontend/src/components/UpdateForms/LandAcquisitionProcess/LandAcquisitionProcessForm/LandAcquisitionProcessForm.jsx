@@ -6,7 +6,96 @@ import api from "../../../../api/axiosInstance";
 import { API_BASE_URL } from "../../../../config";
 import { BiListPlus } from 'react-icons/bi';
 import { MdOutlineDeleteSweep } from 'react-icons/md';
+import { RiAttachment2 } from 'react-icons/ri';
 import styles from "./LandAcquisitionProcessForm.module.css";
+
+const docBtnStyle = {
+	display: "inline-flex", alignItems: "center", gap: "6px", cursor: "pointer",
+	background: "var(--primary-color, #1a3c6e)", color: "#fff", padding: "6px 14px",
+	borderRadius: "4px", fontSize: "12px", whiteSpace: "nowrap", margin: 0,
+};
+
+function LandPdfUpload({ label, inputId, file, savedName, onPick, onClear }) {
+	const inputRef = useRef(null);
+	const handleChange = (e) => {
+		const f = e.target.files?.[0];
+		e.target.value = "";
+		if (!f) return;
+		const isPdf = f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
+		if (!isPdf) { alert("Only PDF files are allowed."); return; }
+		onPick(f);
+	};
+	const downloadUrl = savedName
+		? `${API_BASE_URL}/land-acquisition/download-la-process-file?filename=${encodeURIComponent(savedName)}`
+		: null;
+
+	return (
+		<div>
+			<div style={{ fontSize: "13px", color: "#000", fontWeight: 600, marginBottom: "6px" }}>{label}</div>
+			<div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+			<button
+				type="button"
+				className="btn btn-primary"
+				style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 14px", fontSize: "12px", width: "auto" }}
+				onClick={() => inputRef.current?.click()}
+			>
+			<RiAttachment2 size={16} />
+			{file || savedName ? "Replace File" : "Upload File"}
+			</button>
+			<input ref={inputRef} id={inputId} type="file" accept=".pdf,application/pdf"
+				onChange={handleChange} style={{ display: "none" }} />
+				{file ? (
+					<span style={{ fontSize: "12px", color: "#475569", wordBreak: "break-all" }}>{file.name}</span>
+				) : savedName ? (
+					<a href={downloadUrl} target="_blank" rel="noopener noreferrer" title="Click to download"
+						style={{ fontSize: "12px", color: "#2563eb", textDecoration: "underline", wordBreak: "break-all" }}>
+						{savedName}
+					</a>
+				) : (
+					<span style={{ fontSize: "12px", color: "#999" }}>No file chosen</span>
+				)}
+				{(file || savedName) && (
+					<button type="button" title="Remove" onClick={onClear}
+						style={{ border: "none", background: "#e53935", color: "#fff", borderRadius: "4px",
+							width: "22px", height: "22px", lineHeight: "20px", cursor: "pointer", padding: 0 }}>
+						×
+					</button>
+				)}
+			</div>
+		</div>
+	);
+}
+
+function LandDocumentsBlock({ type, sectionIndex, ri, row, patchLandRow }) {
+	const idBase = `${type}-${sectionIndex}-${ri}`;
+	return (
+		<div className={styles.detailsBlock}>
+			<div className={styles.detailsBlockTitle}>Documents</div>
+			<div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "15px", padding: "12px" }}>
+				<LandPdfUpload
+					label="Land Plan"
+					inputId={`${idBase}-landplan`}
+					file={row.landPlanFile}
+					savedName={row.landPlanFileName}
+					onPick={(f) => patchLandRow(sectionIndex, type, ri, { landPlanFile: f })}
+					onClear={() => row.landPlanFile
+						? patchLandRow(sectionIndex, type, ri, { landPlanFile: null })
+						: patchLandRow(sectionIndex, type, ri, { landPlanFileName: "" })}
+				/>
+				<LandPdfUpload
+					label="JM Sheet"
+					inputId={`${idBase}-jmsheet`}
+					file={row.jmSheetFile}
+					savedName={row.jmSheetFileName}
+					onPick={(f) => patchLandRow(sectionIndex, type, ri, { jmSheetFile: f })}
+					onClear={() => row.jmSheetFile
+						? patchLandRow(sectionIndex, type, ri, { jmSheetFile: null })
+						: patchLandRow(sectionIndex, type, ri, { jmSheetFileName: "" })}
+				/>
+			</div>
+		</div>
+	);
+}
 
 export default function LandAcquisitionProcessForm() {
 	const { id } = useParams();
@@ -23,6 +112,7 @@ export default function LandAcquisitionProcessForm() {
 
 	const [projects, setProjects] = useState([]);
 	const [laId, setLaId] = useState("");
+	const [deletedSections, setDeletedSections] = useState([]);
 
 	const {
 		register,
@@ -104,7 +194,6 @@ export default function LandAcquisitionProcessForm() {
 
 	const loadEdit = async () => {
 		if (!id) return;
-		console.log("loadEdit() called at", new Date().toISOString()); // ← ADD THIS
 		try {
 			const res = await api.get(
 				`${API_BASE_URL}/land-acquisition/get-land-acquisition-process/${id}`
@@ -112,41 +201,75 @@ export default function LandAcquisitionProcessForm() {
 			const data = res.data.LADetails;
 			setLaId(data?.lapId || "");
 
-			// Rebuild unique sections from all land types
-			const allLands = [
-				...(data.privateLands || []).map(l => ({ ...l, _type: "PRIVATE" })),
-				...(data.governmentLands || []).map(l => ({ ...l, _type: "GOVT" })),
-				...(data.forestLands || []).map(l => ({ ...l, _type: "FOREST" })),
-			];
+			const privateLands = data.privateLands || [];
+			const governmentLands = data.governmentLands || [];
+			const forestLands = data.forestLands || [];
 
-			const sectionMap = {};
-			allLands.forEach(l => {
-				const key = l.section || "";
-				if (!sectionMap[key]) {
-					sectionMap[key] = {
+			// Saved section info (TDC/length) lives only on the land rows
+			const savedMap = {};
+			[...privateLands, ...governmentLands, ...forestLands].forEach(l => {
+				const key = (l.section || "").trim();
+				if (!savedMap[key]) {
+					savedMap[key] = {
 						section: l.section || "",
 						tdc: l.sectionTdc || "",
 						length: l.sectionLengthKm || "",
 						stationStart: l.stationStart || "",
 						stationEnd: l.stationEnd || "",
-						fromProject: true,
 					};
 				}
 			});
 
-			const builtSections = Object.values(sectionMap);
+			// All block sections of the project (includes sections with no land rows)
+			let blockSections = [];
+			try {
+				const bsRes = await api.get(
+					`${API_BASE_URL}/land-acquisition/get-block-sections/${data.projectId}`
+				);
+				blockSections = bsRes.data?.blockSections || [];
+			} catch (e) {
+				console.error("Error loading block sections:", e);
+			}
 
-			// Rebuild sectionLandData keyed by section index + type
-			const landMap = {};
-			builtSections.forEach((sec, i) => {
-				landMap[`${i}_PRIVATE`] = (data.privateLands || [])
-					.filter(l => (l.section || "") === (sec.section || ""));
-				landMap[`${i}_GOVT`] = (data.governmentLands || [])
-					.filter(l => (l.section || "") === (sec.section || ""));
-				landMap[`${i}_FOREST`] = (data.forestLands || [])
-					.filter(l => (l.section || "") === (sec.section || ""));
+			const builtSections = [];
+			const usedKeys = new Set();
+			
+			const deletedSet = new Set((data.deletedSections || []).map(s => (s || "").trim()));
+			setDeletedSections([...deletedSet]);
+			blockSections = blockSections.filter(bs => !deletedSet.has((bs.section || "").trim()));
+
+			// 1) every block section, overlaid with saved TDC/length if present
+			blockSections.forEach(bs => {
+				const key = (bs.section || "").trim();
+				const saved = savedMap[key] || {};
+				usedKeys.add(key);
+				builtSections.push({
+					section: bs.section || "",
+					tdc: saved.tdc || "",
+					length: saved.length || "",
+					stationStart: bs.from_chainage ?? saved.stationStart ?? "",
+					stationEnd: bs.to_chainage ?? saved.stationEnd ?? "",
+					fromProject: true,
+				});
 			});
 
+			// 2) manually added sections that are saved but not in block sections
+			Object.entries(savedMap).forEach(([key, s]) => {
+				if (!usedKeys.has(key)) {
+					builtSections.push({ ...s, fromProject: false });
+				}
+			});
+
+			// Rebuild sectionLandData keyed by section index + type
+			const sameSection = (l, sec) =>
+				(l.section || "").trim() === (sec.section || "").trim();
+
+			const landMap = {};
+			builtSections.forEach((sec, i) => {
+				landMap[`${i}_PRIVATE`] = privateLands.filter(l => sameSection(l, sec));
+				landMap[`${i}_GOVT`] = governmentLands.filter(l => sameSection(l, sec));
+				landMap[`${i}_FOREST`] = forestLands.filter(l => sameSection(l, sec));
+			});
 			setSectionLandData(landMap);
 
 			reset({
@@ -154,18 +277,12 @@ export default function LandAcquisitionProcessForm() {
 				project: projects.find(p => p.value === data.projectId),
 				sections: builtSections.length > 0
 					? builtSections
-					: [{ section: "", tdc: "", length: "", stationStart: "", stationEnd: "" }],
+					: [{ section: "", tdc: "", length: "", stationStart: "", stationEnd: "", fromProject: false }],
 			});
-			console.log("builtSections:", builtSections);
-			console.log("sectionMap:", sectionMap);
-
 		} catch (err) {
 			console.error("API Error:", err);
 		}
 	};
-	useEffect(() => {
-		if (projects.length && id) loadEdit();
-	}, [id, projects.length]);
 
 	const handleProjectChange = async (selected) => {
 		if (!selected?.value) return;
@@ -255,10 +372,65 @@ export default function LandAcquisitionProcessForm() {
 		const updated = rows.map((r, i) => i === rowIndex ? { ...r, [field]: value } : r);
 		setLandRows(sectionIndex, type, updated);
 	};
+	
+	const patchLandRow = (sectionIndex, type, rowIndex, patch) => {
+		const key = `${sectionIndex}_${type}`;
+		setSectionLandData(prev => ({
+			...prev,
+			[key]: (prev[key] || []).map((r, i) => i === rowIndex ? { ...r, ...patch } : r),
+		}));
+	};
+	
+	const handleRemoveSection = (i) => {
+		const name = ((watch("sections") || [])[i]?.section || "").trim();
+		if (!window.confirm(`Delete ${name || "this section"} and all its Private / Government / Forest land records?`)) return;
+
+		if (name) setDeletedSections(prev => (prev.includes(name) ? prev : [...prev, name]));
+
+		// re-key land data so later sections keep their own rows
+		setSectionLandData(prev => {
+			const next = {};
+			Object.entries(prev).forEach(([k, rows]) => {
+				const [idx, type] = k.split("_");
+				const n = Number(idx);
+				if (n === i) return;                       // drop the deleted section's rows
+				next[`${n > i ? n - 1 : n}_${type}`] = rows;
+			});
+			return next;
+		});
+
+		setActiveLandPopup(null);
+		sectionArr.remove(i);
+	};
 
 	const onSubmit = async (data) => {
-		// collect all land data
 		const allPrivate = [], allGovt = [], allForest = [];
+		const fileParts = [];   // [key, File]
+		let rowCounter = 0;
+
+		const collectRows = (sectionIndex, type, target, sectionInfo) => {
+			getLandRows(sectionIndex, type).forEach(r => {
+				const { _showDetails, landPlanFile, jmSheetFile, ...cleanRow } = r;
+				const hasData =
+					Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined) ||
+					!!landPlanFile || !!jmSheetFile;
+				if (!hasData) return;
+
+				rowCounter += 1;
+				const rowId = `${type}_${rowCounter}`;
+				const out = { ...cleanRow, ...sectionInfo };
+				if (landPlanFile) {
+					out.landPlanFileKey = `landPlan_${rowId}`;
+					fileParts.push([out.landPlanFileKey, landPlanFile]);
+				}
+				if (jmSheetFile) {
+					out.jmSheetFileKey = `jmSheet_${rowId}`;
+					fileParts.push([out.jmSheetFileKey, jmSheetFile]);
+				}
+				target.push(out);
+			});
+		};
+
 		(data.sections || []).forEach((sec, i) => {
 			const sectionInfo = {
 				section: sec.section,
@@ -267,30 +439,10 @@ export default function LandAcquisitionProcessForm() {
 				stationStart: sec.stationStart,
 				stationEnd: sec.stationEnd,
 			};
-			getLandRows(i, "PRIVATE").forEach(r => {
-				const { _showDetails, ...cleanRow } = r;
-				// only push if at least one field has data
-				const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
-				if (hasData) allPrivate.push({ ...cleanRow, ...sectionInfo });
-			});
-
-			getLandRows(i, "GOVT").forEach(r => {
-				const { _showDetails, ...cleanRow } = r;
-				const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
-				if (hasData) allGovt.push({ ...cleanRow, ...sectionInfo });
-			});
-
-			getLandRows(i, "FOREST").forEach(r => {
-				const { _showDetails, ...cleanRow } = r;
-				const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
-				if (hasData) allForest.push({ ...cleanRow, ...sectionInfo });
-			});
+			collectRows(i, "PRIVATE", allPrivate, sectionInfo);
+			collectRows(i, "GOVT", allGovt, sectionInfo);
+			collectRows(i, "FOREST", allForest, sectionInfo);
 		});
-
-		if (!allPrivate.length && !allGovt.length && !allForest.length) {
-			alert("Enter at least one land record");
-			return;
-		}
 
 		const formData = new FormData();
 		formData.append("projectId", data.project?.value);
@@ -303,6 +455,13 @@ export default function LandAcquisitionProcessForm() {
 		formData.append("privateLandsJson", JSON.stringify(allPrivate));
 		formData.append("governmentLandsJson", JSON.stringify(allGovt));
 		formData.append("forestLandsJson", JSON.stringify(allForest));
+		fileParts.forEach(([key, file]) => formData.append(key, file));
+		
+		const stillPresent = new Set((data.sections || []).map(s => (s.section || "").trim()));
+		formData.append(
+			"deletedSectionsJson",
+			JSON.stringify(deletedSections.filter(n => !stillPresent.has(n)))
+		);
 
 		try {
 			if (id) {
@@ -491,7 +650,7 @@ export default function LandAcquisitionProcessForm() {
 													<button
 														type="button"
 														className="btn btn-outline-danger"
-														onClick={() => sectionArr.remove(i)}
+														onClick={() => handleRemoveSection(i)}
 													>
 														<MdOutlineDeleteSweep size="22" />
 													</button>
@@ -748,6 +907,13 @@ export default function LandAcquisitionProcessForm() {
 																		</tbody>
 																	</table>
 																</div>
+																<LandDocumentsBlock
+																	type="PRIVATE"
+																	sectionIndex={activeLandPopup.sectionIndex}
+																	ri={ri}
+																	row={row}
+																	patchLandRow={patchLandRow}
+																/>
 
 															</td>
 														</tr>
@@ -888,6 +1054,13 @@ export default function LandAcquisitionProcessForm() {
 																		</tbody>
 																	</table>
 																</div>
+																<LandDocumentsBlock
+																	type="GOVT"
+																	sectionIndex={activeLandPopup.sectionIndex}
+																	ri={ri}
+																	row={row}
+																	patchLandRow={patchLandRow}
+																/>
 
 															</td>
 														</tr>
@@ -1033,6 +1206,13 @@ export default function LandAcquisitionProcessForm() {
 																		</tbody>
 																	</table>
 																</div>
+																<LandDocumentsBlock
+																	type="FOREST"
+																	sectionIndex={activeLandPopup.sectionIndex}
+																	ri={ri}
+																	row={row}
+																	patchLandRow={patchLandRow}
+																/>
 
 															</td>
 														</tr>
