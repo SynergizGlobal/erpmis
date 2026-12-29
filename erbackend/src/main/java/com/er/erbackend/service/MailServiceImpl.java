@@ -1865,7 +1865,7 @@ public class MailServiceImpl implements MailService {
 //	 */
 //	private String findContractorCodeForUser(String userId) {
 //
-//	    List<com.er.erbackend.DTO.Contract> contracts =
+//	    List<com.swr.swrbackend.DTO.Contract> contracts =
 //	            contractRepository.findContractsByResponsibleUser(userId);
 //
 //	    if (contracts == null || contracts.isEmpty()) {
@@ -1876,7 +1876,7 @@ public class MailServiceImpl implements MailService {
 //	    }
 //
 //	    Set<String> codes = contracts.stream()
-//	            .map(com.er.erbackend.DTO.Contract::getContractor_id_fk)
+//	            .map(com.swr.swrbackend.DTO.Contract::getContractor_id_fk)
 //	            .filter(Objects::nonNull)
 //	            .map(String::trim)
 //	            .filter(id -> !id.isBlank())

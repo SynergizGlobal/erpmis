@@ -1833,30 +1833,35 @@ export default function ComposeMail() {
 			// CLEAR FORM
 			// =================================================
 
-			setMailData(prev => ({
+			// =================================================
+			// CLEAR FORM AFTER SUCCESSFUL SEND
+			// =================================================
 
+			setMailData((prev) => ({
 				...prev,
 
-				contractId: prev.contractId,
+				// Clear Project and Contract
+				projectId: "",
+				contractId: "",
+				contractName: "",
+				contractShortName: "",
+				correspondenceLetterNo: "",
 
-				contractShortName: prev.contractShortName,
 
+				// Clear mail fields
 				to: "",
-
 				cc: "",
-
 				bcc: "",
-
 				subject: "",
-
 				body: "",
-
 				responseDate: "",
-
 				referenceId: ""
-
 			}));
 
+			// Clear contract dropdown data
+			setContracts([]);
+			setContractRecipients([]);
+			setRecipientSuggestions([]);
 			setRequiredResponse(true);
 
 			setAttachments([]);

@@ -19,268 +19,257 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class EpcBillBankImportService {
-	
-	
-	    private final EpcBillBankRepository repository;
 
-	    @Transactional
-	    public Map<String, Object> importExcel(
-	            MultipartFile file,
-	            String projectId,
-	            String contractId,
-	            String contractShortName,
-	            String userId) throws Exception {
+	private final EpcBillBankRepository repository;
 
-	        int inserted = 0;
-	        int skipped = 0;
-	        int invalid = 0;
+	@Transactional
+	public Map<String, Object> importExcel(MultipartFile file, String projectId, String contractId,
+			String contractShortName, String userId) throws Exception {
 
-	        List<String> errors = new ArrayList<>();
+		int inserted = 0;
+		int skipped = 0;
+		int invalid = 0;
 
-	        try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
+		List<String> errors = new ArrayList<>();
 
-	            Sheet sheet = workbook.getSheetAt(0);
+		try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
 
-	            // Excel row 4 is the first data row
-	            for (int rowIndex = 4; rowIndex <= sheet.getLastRowNum(); rowIndex++) {
+			Sheet sheet = workbook.getSheetAt(0);
 
-	                Row row = sheet.getRow(rowIndex);
+			// Excel row 4 is the first data row
+			// Start from the first Excel row and automatically identify bill records.
+			for (int rowIndex = 0; rowIndex <= sheet.getLastRowNum(); rowIndex++) {
 
-	                if (row == null || isEmptyRow(row)) {
-	                    continue;
-	                }
+				Row row = sheet.getRow(rowIndex);
 
-	                try {
-	                    EpcBillBank bill = parseRow(
-	                        row,
-	                        projectId,
-	                        contractId,
-	                        contractShortName,
-	                        file.getOriginalFilename(),
-	                        userId
-	                    );
+				if (row == null || isEmptyRow(row) || !isBillDataRow(row)) {
+					continue;
+				}
 
-	                    if (bill.getBillNo() == null || bill.getBillNo().isBlank()) {
-	                        invalid++;
-	                        errors.add("Excel row " + (rowIndex + 1)
-	                                   + ": Bill Number is missing");
-	                        continue;
-	                    }
+				try {
+					EpcBillBank bill = parseRow(row, projectId, contractId, contractShortName,
+							file.getOriginalFilename(), userId);
 
-	                    // Existing bill = skip, do not update
-	                    if (repository.existsByContractIdAndBillNo(
-	                            contractId, bill.getBillNo())) {
-	                        skipped++;
-	                        continue;
-	                    }
+					if (bill.getBillNo() == null || bill.getBillNo().isBlank()) {
+						invalid++;
+						errors.add("Excel row " + (rowIndex + 1) + ": Bill Number is missing");
+						continue;
+					}
 
-	                    repository.save(bill);
-	                    inserted++;
+					// Existing bill = skip, do not update
+					if (repository.existsByContractIdAndBillNo(contractId, bill.getBillNo())) {
+						skipped++;
+						continue;
+					}
 
-	                } catch (Exception ex) {
-	                    invalid++;
-	                    errors.add(
-	                        "Excel row " + (rowIndex + 1) + ": " + ex.getMessage()
-	                    );
-	                }
-	            }
-	        }
+					repository.save(bill);
+					inserted++;
 
-	        Map<String, Object> result = new LinkedHashMap<>();
-	        result.put("totalRows", inserted + skipped + invalid);
-	        result.put("inserted", inserted);
-	        result.put("skippedDuplicates", skipped);
-	        result.put("invalidRows", invalid);
-	        result.put("errors", errors);
+				} catch (Exception ex) {
+					invalid++;
+					errors.add("Excel row " + (rowIndex + 1) + ": " + ex.getMessage());
+				}
+			}
+		}
 
-	        return result;
-	    }
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("totalRows", inserted + skipped + invalid);
+		result.put("inserted", inserted);
+		result.put("skippedDuplicates", skipped);
+		result.put("invalidRows", invalid);
+		result.put("errors", errors);
 
-	    private boolean isEmptyRow(Row row) {
-	        for (int i = 0; i < 12; i++) {
-	            Cell cell = row.getCell(i);
-	            if (cell != null && cell.getCellType() != CellType.BLANK
-	                    && !cell.toString().trim().isEmpty()) {
-	                return false;
-	            }
-	        }
-	        return true;
-	    }
+		return result;
+	}
 
-	    private EpcBillBank parseRow(
-	            Row row,
-	            String projectId,
-	            String contractId,
-	            String contractShortName,
-	            String sourceFile,
-	            String userId) {
+	private boolean isBillDataRow(Row row) {
 
-	        EpcBillBank b = new EpcBillBank();
+		// Column B contains Bill Number, according to your Excel mapping.
+		String billValue = cell(row, 1);
 
-	        b.setProjectId(projectId);
-	        b.setContractId(contractId);
-	        b.setContractShortName(contractShortName);
+		if (billValue == null || billValue.isBlank()) {
+			return false;
+		}
 
-	        // B - Bill Number, Bill Date, Bill Type
-	        parseBillCell(cell(row, 1), b);
+		String normalized = billValue.toLowerCase().replaceAll("[^a-z0-9]", "").trim();
 
-	        // C - IPC number and period
-	        parseIpcCell(cell(row, 2), b);
+		// Skip header rows.
+		if (normalized.contains("billno") || normalized.contains("billnumber") || normalized.equals("bill")
+				|| normalized.equals("total")) {
+			return false;
+		}
 
-	        // D - LOA number
-	        b.setLoaNo(cell(row, 3));
+		return true;
+	}
 
-	        // E - Agreement Number
-	        b.setAgreementNo(cell(row, 4));
+	private boolean isEmptyRow(Row row) {
+		for (int i = 0; i < 12; i++) {
+			Cell cell = row.getCell(i);
+			if (cell != null && cell.getCellType() != CellType.BLANK && !cell.toString().trim().isEmpty()) {
+				return false;
+			}
+		}
+		return true;
+	}
 
-	        // F - Work Name
-	        b.setWorkName(cell(row, 5));
+	private EpcBillBank parseRow(Row row, String projectId, String contractId, String contractShortName,
+			String sourceFile, String userId) {
 
-	        // G - Current stage
-	        b.setCurrentStage(cell(row, 6));
+		EpcBillBank b = new EpcBillBank();
 
-	        // H - Certified by
-	        b.setCertifiedBy(cell(row, 7));
+		b.setProjectId(projectId);
+		b.setContractId(contractId);
+		b.setContractShortName(contractShortName);
 
-	        // I - CO6 Number and date
-	        parseNumberDate(cell(row, 8),
-	                b::setCo6Number, b::setCo6Date);
+		// B - Bill Number, Bill Date, Bill Type
+		parseBillCell(cell(row, 1), b);
 
-	        // J - Paid Amount and date
-	        parseAmountDate(cell(row, 9),
-	                b::setPaidAmount, b::setPaidDate);
+		// C - IPC number and period
+		parseIpcCell(cell(row, 2), b);
 
-	        // K - Return Reason and Return Date
-	        parseReasonDate(cell(row, 10),
-	                b::setReturnReason, b::setReturnDate);
+		// D - LOA number
+		b.setLoaNo(cell(row, 3));
 
-	        // L - Mode of processing
-	        b.setProcessingMode(cell(row, 11));
+		// E - Agreement Number
+		b.setAgreementNo(cell(row, 4));
 
-	        b.setSourceFile(sourceFile);
-	        b.setUploadedBy(userId);
+		// F - Work Name
+		b.setWorkName(cell(row, 5));
 
-	        return b;
-	    }
+		// G - Current stage
+		b.setCurrentStage(cell(row, 6));
 
-	    private String cell(Row row, int index) {
-	        if (row.getCell(index) == null) return "";
-	        return new DataFormatter().formatCellValue(row.getCell(index)).trim();
-	    }
+		// H - Certified by
+		b.setCertifiedBy(cell(row, 7));
 
-	    private static final Pattern BILL_PATTERN = Pattern.compile(
-	    	    "^(.+?)\\s*\\((\\d{2}/\\d{2}/\\d{4})\\)\\s*\\((.+)\\)$"
-	    	);
+		// I - CO6 Number and date
+		parseNumberDate(cell(row, 8), b::setCo6Number, b::setCo6Date);
 
-	    	private static final Pattern NUMBER_DATE_PATTERN = Pattern.compile(
-	    	    "^(.+?)\\s*\\((\\d{2}/\\d{2}/\\d{4})\\)$"
-	    	);
+		// J - Paid Amount and date
+		parseAmountDate(cell(row, 9), b::setPaidAmount, b::setPaidDate);
 
-	    	private static final Pattern IPC_PATTERN = Pattern.compile(
-	    	    "^(.+?)\\s*\\((.+)\\)$"
-	    	);
+		// K - Return Reason and Return Date
+		parseReasonDate(cell(row, 10), b::setReturnReason, b::setReturnDate);
 
-	    	private static final DateTimeFormatter DATE_FORMAT =
-	    	    DateTimeFormatter.ofPattern("dd/MM/yyyy");
+		// L - Mode of processing
+		b.setProcessingMode(cell(row, 11));
 
-	    	private LocalDate parseDate(String value) {
-	    	    if (value == null || value.isBlank()) return null;
+		b.setSourceFile(sourceFile);
+		b.setUploadedBy(userId);
 
-	    	    try {
-	    	        return LocalDate.parse(value.trim(), DATE_FORMAT);
-	    	    } catch (Exception e) {
-	    	        return null;
-	    	    }
-	    	}
+		return b;
+	}
 
-	    	private void parseBillCell(String value, EpcBillBank b) {
-	    	    if (value == null || value.isBlank()) return;
+	private String cell(Row row, int index) {
+		if (row.getCell(index) == null)
+			return "";
+		return new DataFormatter().formatCellValue(row.getCell(index)).trim();
+	}
 
-	    	    Matcher m = BILL_PATTERN.matcher(value.trim());
+	private static final Pattern BILL_PATTERN = Pattern
+			.compile("^(.+?)\\s*\\((\\d{2}/\\d{2}/\\d{4})\\)\\s*\\((.+)\\)$");
 
-	    	    if (m.matches()) {
-	    	        b.setBillNo(m.group(1).trim());
-	    	        b.setBillDate(parseDate(m.group(2)));
-	    	        b.setBillType(m.group(3).trim());
-	    	    } else {
-	    	        // Keep bill number if the format differs
-	    	        b.setBillNo(value.trim());
-	    	    }
-	    	}
+	private static final Pattern NUMBER_DATE_PATTERN = Pattern.compile("^(.+?)\\s*\\((\\d{2}/\\d{2}/\\d{4})\\)$");
 
-	    	private void parseIpcCell(String value, EpcBillBank b) {
-	    	    if (value == null || value.isBlank()) return;
+	private static final Pattern IPC_PATTERN = Pattern.compile("^(.+?)\\s*\\((.+)\\)$");
 
-	    	    Matcher m = IPC_PATTERN.matcher(value.trim());
+	private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-	    	    if (m.matches()) {
-	    	        b.setIpcNo(m.group(1).trim());
-	    	        b.setIpcPeriod(m.group(2).trim());
-	    	    } else {
-	    	        b.setIpcNo(value.trim());
-	    	    }
-	    	}
+	private LocalDate parseDate(String value) {
+		if (value == null || value.isBlank())
+			return null;
 
-	    	private void parseNumberDate(
-	    	        String value,
-	    	        Consumer<String> numberSetter,
-	    	        Consumer<LocalDate> dateSetter) {
+		try {
+			return LocalDate.parse(value.trim(), DATE_FORMAT);
+		} catch (Exception e) {
+			return null;
+		}
+	}
 
-	    	    if (value == null || value.isBlank()) return;
+	private void parseBillCell(String value, EpcBillBank b) {
+		if (value == null || value.isBlank())
+			return;
 
-	    	    Matcher m = NUMBER_DATE_PATTERN.matcher(value.trim());
+		Matcher m = BILL_PATTERN.matcher(value.trim());
 
-	    	    if (m.matches()) {
-	    	        numberSetter.accept(m.group(1).trim());
-	    	        dateSetter.accept(parseDate(m.group(2)));
-	    	    } else {
-	    	        numberSetter.accept(value.trim());
-	    	    }
-	    	}
+		if (m.matches()) {
+			b.setBillNo(m.group(1).trim());
+			b.setBillDate(parseDate(m.group(2)));
+			b.setBillType(m.group(3).trim());
+		} else {
+			// Keep bill number if the format differs
+			b.setBillNo(value.trim());
+		}
+	}
 
-	    	private void parseAmountDate(
-	    	        String value,
-	    	        Consumer<BigDecimal> amountSetter,
-	    	        Consumer<LocalDate> dateSetter) {
+	private void parseIpcCell(String value, EpcBillBank b) {
+		if (value == null || value.isBlank())
+			return;
 
-	    	    if (value == null || value.isBlank()) return;
+		Matcher m = IPC_PATTERN.matcher(value.trim());
 
-	    	    Matcher m = NUMBER_DATE_PATTERN.matcher(value.trim());
+		if (m.matches()) {
+			b.setIpcNo(m.group(1).trim());
+			b.setIpcPeriod(m.group(2).trim());
+		} else {
+			b.setIpcNo(value.trim());
+		}
+	}
 
-	    	    String amount = value.trim();
-	    	    String date = null;
+	private void parseNumberDate(String value, Consumer<String> numberSetter, Consumer<LocalDate> dateSetter) {
 
-	    	    if (m.matches()) {
-	    	        amount = m.group(1).trim();
-	    	        date = m.group(2).trim();
-	    	    }
+		if (value == null || value.isBlank())
+			return;
 
-	    	    amount = amount.replace(",", "").replace("₹", "").trim();
+		Matcher m = NUMBER_DATE_PATTERN.matcher(value.trim());
 
-	    	    try {
-	    	        amountSetter.accept(new BigDecimal(amount));
-	    	    } catch (Exception ignored) {
-	    	        amountSetter.accept(null);
-	    	    }
+		if (m.matches()) {
+			numberSetter.accept(m.group(1).trim());
+			dateSetter.accept(parseDate(m.group(2)));
+		} else {
+			numberSetter.accept(value.trim());
+		}
+	}
 
-	    	    dateSetter.accept(parseDate(date));
-	    	}
+	private void parseAmountDate(String value, Consumer<BigDecimal> amountSetter, Consumer<LocalDate> dateSetter) {
 
-	    	private void parseReasonDate(
-	    	        String value,
-	    	        Consumer<String> reasonSetter,
-	    	        Consumer<LocalDate> dateSetter) {
+		if (value == null || value.isBlank())
+			return;
 
-	    	    if (value == null || value.isBlank()) return;
+		Matcher m = NUMBER_DATE_PATTERN.matcher(value.trim());
 
-	    	    Matcher m = NUMBER_DATE_PATTERN.matcher(value.trim());
+		String amount = value.trim();
+		String date = null;
 
-	    	    if (m.matches()) {
-	    	        reasonSetter.accept(m.group(1).trim());
-	    	        dateSetter.accept(parseDate(m.group(2)));
-	    	    } else {
-	    	        reasonSetter.accept(value.trim());
-	    	    }
-	    	}	}
+		if (m.matches()) {
+			amount = m.group(1).trim();
+			date = m.group(2).trim();
+		}
 
+		amount = amount.replace(",", "").replace("₹", "").trim();
 
+		try {
+			amountSetter.accept(new BigDecimal(amount));
+		} catch (Exception ignored) {
+			amountSetter.accept(null);
+		}
+
+		dateSetter.accept(parseDate(date));
+	}
+
+	private void parseReasonDate(String value, Consumer<String> reasonSetter, Consumer<LocalDate> dateSetter) {
+
+		if (value == null || value.isBlank())
+			return;
+
+		Matcher m = NUMBER_DATE_PATTERN.matcher(value.trim());
+
+		if (m.matches()) {
+			reasonSetter.accept(m.group(1).trim());
+			dateSetter.accept(parseDate(m.group(2)));
+		} else {
+			reasonSetter.accept(value.trim());
+		}
+	}
+
+}

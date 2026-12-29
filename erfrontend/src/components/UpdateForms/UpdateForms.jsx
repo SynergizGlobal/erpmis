@@ -25,6 +25,8 @@ import gemPaymentStatusIcon from "../../assets/images/icons/uf-gem_payment_statu
 import dmsIcon from "../../assets/images/icons/dms.svg";
 import qualityInspectionsIcon from "../../assets/images/icons/QualityInspectionsIcon.svg";
 import boqIcon from "../../assets/images/icons/boqIcon.png";
+import epcBillBankIcon from "../../assets/images/icons/uf-epc-bill-bank.svg";
+
 
 export default function UpdateForms() {
   const [forms, setForms] = useState([]);
@@ -93,6 +95,7 @@ export default function UpdateForms() {
     if (lower.includes("gem payment")) return gemPaymentStatusIcon;
     if (lower.includes("quality inspections")) return qualityInspectionsIcon;
     if (lower.includes("boq module")) return boqIcon;
+    if (lower.includes("epc bill bank")) return epcBillBankIcon;
     return null;
   };
 
