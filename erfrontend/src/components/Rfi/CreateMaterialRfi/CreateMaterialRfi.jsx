@@ -831,10 +831,10 @@ export default function CreateMaterialRfi() {
                 alert("Please select at least one RFI Description.");
                 return;
             }
-            if (selectedEnclosures.length === 0) {
-                alert("Please select at least one Enclosure.");
-                return;
-            }
+            // if (selectedEnclosures.length === 0) {
+            //     alert("Please select at least one Enclosure.");
+            //     return;
+            // }
             if (!form.description || !form.description.trim()) {
                 alert("Please enter a Description.");
                 return;
@@ -1168,10 +1168,7 @@ export default function CreateMaterialRfi() {
                         </div>
 
                         <div className="form-field">
-                            <label>
-                                Enclosures
-                                <span className={styles.required}>*</span>
-                            </label>
+                            <label>Enclosures</label>
 
                             <TagMultiSelect
                                 options={enclosures.map((e) => ({
