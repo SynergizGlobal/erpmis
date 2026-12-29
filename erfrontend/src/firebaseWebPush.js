@@ -6,6 +6,7 @@ import {
     onMessage,
 } from "firebase/messaging";
 
+
 import { initializeApp, getApps } from "firebase/app";
 import { API_BASE_URL } from "./config";
 
@@ -62,9 +63,9 @@ async function getMessagingIfSupported() {
     return getMessaging(getFirebaseApp());
 }
 
-// ======================================================
+// =====================================================
 // APP BASE PATH AND SERVICE WORKER
-// ======================================================
+// =====================================================
 
 function getAppBasePath() {
     // CRA serves this app under /swrpmis in your current setup.
@@ -194,7 +195,7 @@ async function registerTokenWithBackend(token) {
     const baseUrl = API_BASE_URL.replace(/\/+$/, "");
 
     const response = await fetch(
-        `${baseUrl}/swr/device-tokens/register`,
+        `${baseUrl}/er/device-tokens/register`,
         {
             method: "POST",
             credentials: "include",
