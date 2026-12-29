@@ -216,7 +216,7 @@ export default function MaterialReceipts() {
       const response = await api.get(
         `${API_BASE_URL}/material-receipt/ajax/getMaterialReceiptFilterOptions?${params.toString()}`
       );
-
+      console.log(response.data, "********OPtions*********");
       setFilterOptions({
         projects: response.data?.projects ?? [],
         sections: response.data?.sections ?? [],
@@ -470,8 +470,8 @@ export default function MaterialReceipts() {
           getMaterialReceiptDetailsErrorStatus(error) === 401
             ? "Session expired. Please log in again."
             : error?.response?.data?.message ||
-              error?.message ||
-              "Failed to download the material receipt PDF.",
+            error?.message ||
+            "Failed to download the material receipt PDF.",
         type: "error",
         isLoading: false,
         autoClose: 5000
@@ -506,20 +506,20 @@ export default function MaterialReceipts() {
   return (
     <div className={styles.container}>
 
-	{!isMaterialReceiptForm && (
-	    <div className={`pageHeading ${styles.materialReceiptsHeading}`}>
+      {!isMaterialReceiptForm && (
+        <div className={`pageHeading ${styles.materialReceiptsHeading}`}>
 
-	      <h2>Material Receipts</h2>
+          <h2>Material Receipts</h2>
 
-	      {(localStorage.getItem("userRoleNameFk") === "Contractor" ||
-	        localStorage.getItem("userRoleNameFk") === "IT Admin") && (
+          {(localStorage.getItem("userRoleNameFk") === "Contractor" ||
+            localStorage.getItem("userRoleNameFk") === "IT Admin") && (
 
-	        <div style={{ display: "flex", gap: 10 }}>
-	          <button className="btn btn-primary" onClick={handleAdd}>
-	            <CirclePlus size={16} /> Add
-	          </button>
-	        </div>
-          )}
+              <div style={{ display: "flex", gap: 10 }}>
+                <button className="btn btn-primary" onClick={handleAdd}>
+                  <CirclePlus size={16} /> Add
+                </button>
+              </div>
+            )}
         </div>
 
       )}
@@ -547,7 +547,7 @@ export default function MaterialReceipts() {
                   Select Project
                 </option>
 
-                {filterOptions.projects.map((proj) => (
+                {filterOptions.projects.filter(elm => elm.name).map((proj) => (
                   <option key={proj.id} value={proj.id}>
                     {proj.name}
                   </option>
@@ -571,7 +571,7 @@ export default function MaterialReceipts() {
                   Select Section
                 </option>
 
-                {filterOptions.sections.map((sec) => (
+                {filterOptions.sections.filter(elm => elm.name).map((sec) => (
                   <option key={sec.id} value={sec.id}>
                     {sec.name}
                   </option>
@@ -596,7 +596,7 @@ export default function MaterialReceipts() {
                   Select Contract
                 </option>
 
-                {filterOptions.contracts.map((con) => (
+                {filterOptions.contracts.filter(elm => elm.name).map((con) => (
                   <option key={con.id} value={con.id}>
                     {con.name}
                   </option>
@@ -622,7 +622,7 @@ export default function MaterialReceipts() {
                   Select Material
                 </option>
 
-                {filterOptions.materials.map((mat) => (
+                {filterOptions.materials.filter(elm => elm.name).map((mat) => (
                   <option key={mat.id} value={mat.name}>
                     {mat.name}
                   </option>
@@ -822,7 +822,7 @@ export default function MaterialReceipts() {
                   </tr>
                 ) : receipts.length > 0 ? (
                   receipts.map((receipt) => (
-                  <tr key={`${receipt.receipt_id}-${receipt.material_name}-${receipt.unit}`}>
+                    <tr key={`${receipt.receipt_id}-${receipt.material_name}-${receipt.unit}`}>
                       <td>
                         <TruncatedTableText
                           value={receipt.receipt_id}
@@ -876,64 +876,64 @@ export default function MaterialReceipts() {
                       <td>{receipt.created_on}</td>
                       <td className={styles.actionCell}>
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        <button
-                          type="button"
-                          className={styles.receiptActionButton}
-                          title={
-                            downloadingReceiptId === receipt.receipt_id
-                              ? "Preparing PDF..."
-                              : "Download receipt with attachments (PDF)"
-                          }
-                          aria-label={`Download material receipt ${receipt.receipt_id} as PDF`}
-                          onClick={() => handleDownloadReceipt(receipt)}
-                          disabled={
-                            downloadingReceiptId !== null ||
-                            openingReceiptId !== null
-                          }
-                        >
-                          {downloadingReceiptId === receipt.receipt_id ? (
-                            <span
-                              className={styles.actionSpinner}
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <LuCloudDownload
-                              className={styles.editActionIcon}
-                              aria-hidden="true"
-                            />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.receiptActionButton}
-                          title={
-                            openingReceiptId === receipt.receipt_id
-                              ? "Opening receipt"
-                              : "Edit"
-                          }
-                          aria-label={
-                            openingReceiptId === receipt.receipt_id
-                              ? "Opening material receipt"
-                              : `Edit material receipt ${receipt.receipt_id}`
-                          }
-                          onClick={() => handleEdit(receipt)}
-                          disabled={
-                            openingReceiptId !== null ||
-                            downloadingReceiptId !== null
-                          }
-                        >
-                          {openingReceiptId === receipt.receipt_id ? (
-                            <span
-                              className={styles.actionSpinner}
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <FaEdit
-                              className={styles.editActionIcon}
-                              aria-hidden="true"
-                            />
-                          )}
-                        </button>
+                          <button
+                            type="button"
+                            className={styles.receiptActionButton}
+                            title={
+                              downloadingReceiptId === receipt.receipt_id
+                                ? "Preparing PDF..."
+                                : "Download receipt with attachments (PDF)"
+                            }
+                            aria-label={`Download material receipt ${receipt.receipt_id} as PDF`}
+                            onClick={() => handleDownloadReceipt(receipt)}
+                            disabled={
+                              downloadingReceiptId !== null ||
+                              openingReceiptId !== null
+                            }
+                          >
+                            {downloadingReceiptId === receipt.receipt_id ? (
+                              <span
+                                className={styles.actionSpinner}
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <LuCloudDownload
+                                className={styles.editActionIcon}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.receiptActionButton}
+                            title={
+                              openingReceiptId === receipt.receipt_id
+                                ? "Opening receipt"
+                                : "Edit"
+                            }
+                            aria-label={
+                              openingReceiptId === receipt.receipt_id
+                                ? "Opening material receipt"
+                                : `Edit material receipt ${receipt.receipt_id}`
+                            }
+                            onClick={() => handleEdit(receipt)}
+                            disabled={
+                              openingReceiptId !== null ||
+                              downloadingReceiptId !== null
+                            }
+                          >
+                            {openingReceiptId === receipt.receipt_id ? (
+                              <span
+                                className={styles.actionSpinner}
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <FaEdit
+                                className={styles.editActionIcon}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
                         </div>
                       </td>
                     </tr>
