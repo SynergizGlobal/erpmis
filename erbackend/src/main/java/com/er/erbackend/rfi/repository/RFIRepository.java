@@ -49,10 +49,9 @@ import jakarta.transaction.Transactional;
 public interface RFIRepository extends JpaRepository<RFI, Long> {
 	
 	
-	// ============================================================
+	// ===========================================================
 	// GETTING RFI ACCESS IN user_permission table
-	// ============================================================
-	
+	// ===========================================================
 	
 	@Query(value = """
 		    SELECT
@@ -138,6 +137,7 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 		   COALESCE(component_data.component_names, r.component) AS component,
 		   COALESCE(element_data.element_names, r.element) AS element,
 		   r.rfi_required AS isRfiRequired,
+		   r.boq_item AS billItem,
 		   r.chainage_from as chainageFrom,
 		   r.chainage_to as chainageTo,
 		   r.layer as layer,
@@ -778,6 +778,8 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	            
 	            MAX(r.rfi_required) AS rfiRequired,
 	            
+	            MAX(boq_item) AS billItem,
+	            
 	            
 	             /* 30 */
 	            MAX(ico.description_enclosure) AS "conInspRemarks",
@@ -1232,6 +1234,8 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 				/* 36 */
 				
 				MAX(r.rfi_required) AS rfiRequired,
+				
+				MAX(r.boq_item) AS billItem,
 				
 				
 				MAX(r.fdd_test_pit_nos) AS "fddTestPitNos",
@@ -8255,7 +8259,5 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 											    ORDER BY a.id
 											    """, nativeQuery = true)
 										List<BillItemDTO> findBoqItemsByContractId(@Param("contractId") String contractId);			
-			
-				
-				
+						
 }

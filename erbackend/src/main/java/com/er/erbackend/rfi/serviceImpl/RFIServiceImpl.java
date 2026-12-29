@@ -137,6 +137,7 @@ public class RFIServiceImpl implements RFIService {
 	private final RfiValidationRepository rfiValidationRepository;
 
 	private final NotificationService notificationService;
+	
 	private final com.er.erbackend.service.TestGenerationEngineService testGenerationEngineService;
 
 	private final RfiSwrUserRepository userRepository;
@@ -160,9 +161,9 @@ public class RFIServiceImpl implements RFIService {
 
 			    RfiMenuAccessDto access = new RfiMenuAccessDto();
 
-			    // ====================================================
+			    // ===================================================
 			    // 1. ROLE CHECKS
-			    // ====================================================
+			    // ===================================================
 
 			    boolean isAdmin =
 			            "IT Admin".equalsIgnoreCase(userRole)
@@ -1275,27 +1276,27 @@ public RfiHomeAccessDto getRfiHomeAccess(
 		}
 	}
 
-	private String incrementRevision(String rfiId) {
-		if (rfiId == null || !rfiId.contains("_R")) {
-			return rfiId;
-		}
-
-		String[] parts = rfiId.split("_");
-		String lastPart = parts[parts.length - 1];
-
-		if (lastPart.startsWith("R")) {
-			try {
-				int revision = Integer.parseInt(lastPart.substring(1));
-				parts[parts.length - 1] = "R" + (revision + 1);
-			} catch (NumberFormatException e) {
-				parts[parts.length - 1] = "R1";
-			}
-		} else {
-			parts[parts.length - 1] = "R1";
-		}
-
-		return String.join("_", parts);
-	}
+//	private String incrementRevision(String rfiId) {
+//		if (rfiId == null || !rfiId.contains("_R")) {
+//			return rfiId;
+//		}
+//
+//		String[] parts = rfiId.split("_");
+//		String lastPart = parts[parts.length - 1];
+//
+//		if (lastPart.startsWith("R")) {
+//			try {
+//				int revision = Integer.parseInt(lastPart.substring(1));
+//				parts[parts.length - 1] = "R" + (revision + 1);
+//			} catch (NumberFormatException e) {
+//				parts[parts.length - 1] = "R1";
+//			}
+//		} else {
+//			parts[parts.length - 1] = "R1";
+//		}
+//
+//		return String.join("_", parts);
+//	}
 
 	@Override
 	public boolean assignPersonToClient(
@@ -2622,7 +2623,6 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	    String code;
 
 	    switch (category) {
-
 	        case WORK:
 	            prefix = "RFI_W";
 	            code = resolveWorkTaskCode(dto.getSelectedActivities());
@@ -2634,7 +2634,6 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	            break;
 
 	        case QUALITY_OR_SAFETY:
-
 	            boolean isSafety =
 	                "SAFETY".equalsIgnoreCase(dto.getRfiDescription());
 
@@ -2652,10 +2651,11 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	            code = "-";
 	    }
 
-	    int nextSeq = getNextSequence(prefix, code);
+	    long totalCount = rfiRepository.count() + 1;
+	    String rfiNumber = String.format("RFI%04d", totalCount);
+	    String revision = "R0";
 
-	    return prefix + "_" + code + "_" +
-	           String.format("%04d", nextSeq);
+	    return code + "_" + rfiNumber + "_" + revision;
 	}
 
 	/**
@@ -3133,20 +3133,6 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	        }
 	    }
 
-		  if (category == RfiCategory.MATERIAL) {
-
-	        if (dto.getMaterialCode() == null || dto.getMaterialCode().isBlank()) {
-	            throw new IllegalArgumentException("Material is required");
-	        }
-	        if (dto.getTestIds() == null || dto.getTestIds().isEmpty()) {
-	            throw new IllegalArgumentException("Select at least one test");
-	        }
-
-	        rfi.setMaterialCode(dto.getMaterialCode());
-	        rfi.setTestName(dto.getTestIds().stream()
-	                .map(String::valueOf)
-	                .collect(Collectors.joining(",")));
-	    }
 
 		// =====================================================
 		// SAVE RFI
@@ -3234,6 +3220,32 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 		return savedRfi;
 	}
 
+	
+	private String incrementRevision(String rfiId) {
+
+	    if (rfiId == null || rfiId.trim().isEmpty()) {
+	        return rfiId;
+	    }
+
+	    int lastUnderscore = rfiId.lastIndexOf("_");
+
+	    if (lastUnderscore == -1) {
+	        return rfiId + "_R1";
+	    }
+
+	    String lastPart = rfiId.substring(lastUnderscore + 1);
+
+	    if (lastPart.startsWith("R")) {
+	        try {
+	            int revision = Integer.parseInt(lastPart.substring(1));
+	            return rfiId.substring(0, lastUnderscore) + "_R" + (revision + 1);
+	        } catch (NumberFormatException e) {
+	            return rfiId.substring(0, lastUnderscore) + "_R1";
+	        }
+	    }
+
+	    return rfiId + "_R1";
+	}
 
 
 	@Override
@@ -3564,6 +3576,9 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 		    existing.setIsDeleted(false);
 		    existing.setReasonForDelete(null);
 
+		    
+		    String updatedRfiId = incrementRevision(existing.getRfi_Id());
+		    existing.setRfi_Id(updatedRfiId);
 
 			RFI savedRfi = rfiRepository.save(existing);
 

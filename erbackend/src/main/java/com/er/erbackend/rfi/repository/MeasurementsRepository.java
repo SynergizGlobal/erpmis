@@ -15,6 +15,7 @@ public interface MeasurementsRepository extends JpaRepository<Measurements, Long
 
 	List<Measurements> findByRfiId(Long id);
 	
+	
 	@Query(value = """
 	        SELECT
 	            m.measurement_type AS "measurementType",
@@ -29,7 +30,8 @@ public interface MeasurementsRepository extends JpaRepository<Measurements, Long
 	            m.activity_name AS "activityName",
 	            COALESCE(NULLIF(TRIM(m.component), ''), p.component) AS "component",
 	            COALESCE(NULLIF(TRIM(m.element), ''), p.element) AS "element",
-	            m.description AS "description"
+	            m.description AS "description",
+	            m.bill_item AS "billItem"
 	        FROM measurements m
 	        LEFT JOIN LATERAL (
 	            SELECT
@@ -43,6 +45,7 @@ public interface MeasurementsRepository extends JpaRepository<Measurements, Long
 	        ORDER BY m.id
 	        """, nativeQuery = true)
 	List<MeasurementDTO> findMeasurementByRfiId(@Param("rfiId") Long rfiId);
+	
 	
 	/*@Query(value = """
 	        SELECT
@@ -88,7 +91,8 @@ public interface MeasurementsRepository extends JpaRepository<Measurements, Long
             NULLIF(TRIM(m.element), ''),
             p.element
         ) AS "element",
-        m.description AS "description"
+        m.description AS "description",
+        m.bill_item AS "billItem"
 
     FROM measurements m
 

@@ -35,6 +35,8 @@ public interface RfiDTO {
     String getLocation();
     
     String getIsRfiRequired();
+    
+    String getBillItem();
 
     String getActivity();
 
@@ -51,6 +53,7 @@ public interface RfiDTO {
     String getTimeOfInspection();
 
     String getDateOfInspection();
+    
     String getDateOfSubmission();
 
     String getCreatedAt();
@@ -102,5 +105,7 @@ public interface RfiDTO {
     String getManpowerDeployment();
 
     String getMpDeploymentDetails();
+    
     String getAuthorityEngineer();
+    
 }

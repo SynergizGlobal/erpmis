@@ -33,6 +33,7 @@ public class RfiReportDTO {
     private String material;
     
     private String rfiRequired;
+    private String billItem;
     
     private String conInspRemarks;
     
@@ -109,6 +110,7 @@ public class RfiReportDTO {
             String item,
             String material,
             String rfiRequired,
+            String billItem,
             String conInspRemarks,
             String enggInspRemarks,
             Boolean isRfiReOpened,
@@ -163,6 +165,7 @@ public class RfiReportDTO {
         this.material = material;
         
         this.rfiRequired = rfiRequired;
+        this.billItem = billItem;
         
         this.conInspRemarks= conInspRemarks;
         
@@ -201,11 +204,14 @@ public class RfiReportDTO {
         this.enggSupportFilePaths = enggSupportFilePaths;
         
         this.clearActualsRejectedReason = clearActualsRejectedReason;
+        
         this.clearActualsRejectedUserName =clearActualsRejectedUserName;
         
 		this.reopenedBy =reopenedBy;
+		
 		this.reopenedReason =reopenedReason;
  
         this.attachmentData = attachmentData;
     }
+    
 }

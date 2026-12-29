@@ -14,7 +14,6 @@ import downloadIcon from "../../../assets/images/rfi/download-arrow.png"
 import swrLogo from "../../../assets/images/rfi/swrlogo.png";
 import CameraCapture from '../CameraCapture/CameraCapture';
 
-
 const getExtension = (filename) => {
     return filename?.split('.').pop()?.toLowerCase();
 };
@@ -25,7 +24,7 @@ const formatUploadedAt = (value) => {
 
     let date;
 
-    // Java LocalDateTime serialised as [y, m, d, h, mi, s, nanos] or "2026,12,17,14,24,58,565696000"
+    //Java LocalDateTime serialised as [y, m, d, h, mi, s, nanos] or "2026,12,17,14,24,58,565696000"
     const parts = Array.isArray(value)
         ? value
         : typeof value === "string" && /^\d{4}(,\d+){1,6}$/.test(value.trim())
@@ -2547,107 +2546,95 @@ export default function Validation() {
 
 
 
-            // ========================================================
-            // MEASUREMENT
-            // ========================================================
+			// ========================================================
+			// MEASUREMENT
+			// ========================================================
+			if (
+			    measurements &&
+			    (
+			        Array.isArray(measurements)
+			            ? measurements.length > 0
+			            : true
+			    )
+			) {
+			    const measurementArray = Array.isArray(measurements)
+			        ? measurements
+			        : [measurements];
 
-            if (
-                measurements &&
-                (
-                    Array.isArray(
-                        measurements
-                    )
-                        ? measurements.length > 0
-                        : true
-                )
-            ) {
+			    // Show Bill Item only for WORK RFIs when at least one row has a value.
+			    const hasBillItem = isWork && measurementArray.some(
+			        m => m.billItem?.trim()
+			    );
 
-                const measurementArray =
-                    Array.isArray(
-                        measurements
-                    )
-                        ? measurements
-                        : [measurements];
+			    doc.setFont(undefined, "bold");
+			    doc.setFontSize(12);
 
+			    doc.text(
+			        "Measurement Details",
+			        pageWidth / 2,
+			        y,
+			        {
+			            align: "center"
+			        }
+			    );
 
-                doc.setFont(
-                    undefined,
-                    "bold"
-                );
+			    y += 7;
 
-                doc.setFontSize(12);
+			    // Component, Element and Activity are applicable only to WORK RFIs.
+			    const measurementHeaders = [
+			        ...(isWork ? ["Component", "Element", "Activity"] : []),
+			        ...(hasBillItem ? ["Bill Item"] : []),
+			        "Type",
+			        "Units",
+			        "Length",
+			        "Breadth",
+			        "Height",
+			        "Weight",
+			        "Count",
+			        "Total Quantity"
+			    ];
 
+			    autoTable(doc, {
+			        startY: y,
+			        head: [measurementHeaders],
+			        body: measurementArray.map(m => [
+			            ...(isWork ? [
+			                safe(m.component),
+			                safe(m.element),
+			                safe(m.activityName)
+			            ] : []),
+			            ...(hasBillItem ? [safe(m.billItem)] : []),
+			            safe(m.measurementType),
+			            safe(m.units),
+			            safe(m.l),
+			            safe(m.b),
+			            safe(m.h),
+			            safe(m.weight),
+			            safe(m.no),
+			            safe(m.totalQty)
+			        ]),
+			        theme: "grid",
+			        styles: {
+			            fontSize: 9,
+			            cellPadding: 2,
+			            overflow: "linebreak",
+			            valign: "middle"
+			        },
+			        headStyles: {
+			            fillColor: [0, 102, 153],
+			            textColor: 255,
+			            fontStyle: "bold"
+			        },
+			        margin: {
+			            left: margin,
+			            right: margin
+			        }
+			    });
 
-                doc.text(
-                    "Measurement Details",
-                    pageWidth / 2,
-                    y,
-                    {
-                        align: "center"
-                    }
-                );
-
-
-                y += 7;
-
-
-                // Component, Element and Activity are applicable only to WORK RFIs.
-                const measurementHeaders = [
-                    ...(isWork ? ["Component", "Element", "Activity"] : []),
-                    "Type",
-                    "Units",
-                    "Length",
-                    "Breadth",
-                    "Height",
-                    "Weight",
-                    "Count",
-                    "Total Quantity"
-                ];
-
-                autoTable(doc, {
-                    startY: y,
-                    head: [measurementHeaders],
-                    body: measurementArray.map((m) => [
-                        ...(isWork ? [
-                            safe(m.component),
-                            safe(m.element),
-                            safe(m.activityName)
-                        ] : []),
-                        safe(m.measurementType),
-                        safe(m.units),
-                        safe(m.l),
-                        safe(m.b),
-                        safe(m.h),
-                        safe(m.weight),
-                        safe(m.no),
-                        safe(m.totalQty)
-                    ]),
-                    theme: "grid",
-                    styles: {
-                        fontSize: 9,
-                        cellPadding: 2,
-                        overflow: "linebreak",
-                        valign: "middle"
-                    },
-                    headStyles: {
-                        fillColor: [0, 102, 153],
-                        textColor: 255,
-                        fontStyle: "bold"
-                    },
-                    margin: {
-                        left: margin,
-                        right: margin
-                    }
-                });
-
-
-                y =
-                    (
-                        doc.lastAutoTable
-                            ?.finalY ||
-                        y
-                    ) + 10;
-            }
+			    y = (
+			        doc.lastAutoTable?.finalY || y
+			    ) + 10;
+			}
 
 
             // ========================================================
@@ -5209,6 +5196,9 @@ export default function Validation() {
                                                         <th>Component</th>
                                                         <th>Element</th>
                                                         <th>Activity</th>
+														{Measurement.some(m => m.billItem) && (
+														    <th>Bill Item</th>
+														)}
                                                     </>
                                                 )}
                                                 <th>Type</th>
@@ -5230,6 +5220,9 @@ export default function Validation() {
                                                             <td>{measurement.component ?? "---"}</td>
                                                             <td>{measurement.element ?? "---"}</td>
                                                             <td>{measurement.activityName ?? "---"}</td>
+															{Measurement.some(m => m.billItem) && (
+															    <td>{measurement.billItem ?? "---"}</td>
+															)}
                                                         </>
                                                     )}
                                                     <td>{measurement.measurementType ?? "---"}</td>

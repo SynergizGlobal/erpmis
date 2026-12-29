@@ -86,7 +86,6 @@ public class InspectionServiceImpl implements InspectionService {
 	private final UploadAttachmentRepository uploadAttachmentRepository;
 	private final NotificationService notificationService;
 
-	
 	@Qualifier("rfiFileStorageService")
 	private final RfiFileStorageService fileStorageService;
 	
@@ -140,9 +139,9 @@ public class InspectionServiceImpl implements InspectionService {
 	                    ? "Engg"
 	                    : "CON";
 
-	    // ====================================================
+	    // ===================================================
 	    // GET RFI
-	    // ====================================================
+	    // ===================================================
 
 	    RFI rfi =
 	            rfiRepository.findById(dto.getRfiId())
@@ -1817,7 +1816,8 @@ public class InspectionServiceImpl implements InspectionService {
 	                                m.getActivityName(),
 	                                m.getComponent(),
 	                                m.getElement(),
-	                                m.getDescription()
+	                                m.getDescription(),
+	                                m.getBillItem()
 	                                ))
 	                        .toList();
 

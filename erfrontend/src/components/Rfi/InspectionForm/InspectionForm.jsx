@@ -24,8 +24,7 @@ import removeImgLogo from "../../../assets/images/rfi/remove-24px.png";
 import hourGlassLogo from "../../../assets/images/rfi/hourglass.png";
 import removeLogo from "../../../assets/images/rfi/remove.png";
 
-
-// Maps one measurement from /rfi/rfi-details to the row shape the form uses.
+// Maps one measurement from /rfi/rfi-details to the row shape the form uses
 // component / element come from the response (names) so the table can show them.
 function toMeasurementRow(m) {
     const measurementType = m?.measurementType ?? "";
@@ -34,7 +33,8 @@ function toMeasurementRow(m) {
         element: m?.element ?? "",
         activityIdFk: m?.activityIdFk ?? "",
         activityName: m?.activityName ?? "",
-        description: m?.description ?? "",      // <-- add
+		description: m?.description ?? "",      // <-- add
+		billItem: m?.billItem ?? "",      // <-- add
         type: String(measurementType),
         units: String(measurementType).toLowerCase() === "percent"
             ? "%"
@@ -230,6 +230,7 @@ export default function InspectionForm() {
 
 	const [showSupportingDescErrors, setShowSupportingDescErrors] = useState(false);
 	
+	const [isBillItemSelected, setIsBillItemSelected] = useState(false);	
 	
 	
 	const showInspectionDetails =
@@ -238,6 +239,9 @@ export default function InspectionForm() {
 	        (rfiData?.structureType || "").trim().toLowerCase()
 	    ) &&
 	    String(isRfiRequired).trim().toLowerCase() === "yes";
+		
+		const [isComponentEarthFilling, setIsComponentEarthFilling] = useState(false);	
+	
 
 
 
@@ -1148,6 +1152,15 @@ export default function InspectionForm() {
                     setManpowerDeployment("");
                     setMpDeploymentDetails("");
                 }
+				
+				const normalizedComponent = String(rfi.component || "")
+				    .trim()
+				    .toLowerCase()
+				    .replace(/[\s_-]+/g, "");
+
+				setIsComponentEarthFilling(
+				    normalizedComponent === "earthworkfilling"
+				);
 
                 // ========================================================
                 // BASIC RFI DETAILS
@@ -1166,6 +1179,10 @@ export default function InspectionForm() {
                     navigationInspectionMode ||
                     ""
                 );
+				
+				setIsBillItemSelected(
+				    String(rfi.billItem || "").trim().toLowerCase() === "yes"
+				);
 
 				// ========================================================
 				// ATTACHMENTS
@@ -1696,6 +1713,9 @@ export default function InspectionForm() {
         navigationInspectionMode,
         navigate
     ]);
+	
+	
+
 
 
 
@@ -7432,12 +7452,26 @@ const validateMeasurements = () => {
             return null;
         }
     };
+	
 
-    useEffect(() => {
-        if (!measurements || measurements.length === 0) {
-            setMeasurements([{ component: "", element: "", activityIdFk: "", activityName: "", type: "", units: "", L: "", B: "", H: "", No: "", total: "" }]);
-        }
-    }, [measurements]);
+
+	useEffect(() => {
+	    if (!measurements || measurements.length === 0) {
+	        setMeasurements([{
+	            component: "",
+	            element: "",
+	            activityIdFk: "",
+	            activityName: "",
+	            type: "",
+	            units: "",
+	            L: "",
+	            B: "",
+	            H: "",
+	            No: "",
+	            total: ""
+	        }]);
+	    }
+	}, [measurements]);
 
 
 
@@ -9673,38 +9707,43 @@ const validateMeasurements = () => {
 										<h3 className="section-title">
 										    {rfiData?.structureType || "Additional"} Inspection Details
 										</h3>
-									<div className="form-row">
-                                                <div className="form-fields flex-2">
-                                                    <label htmlFor="fddTestPitNos">FDD Test Pit. Nos</label>
-                                                    <input
-                                                        id="fddTestPitNos"
-                                                        type="text"
-                                                        value={fddTestPitNos}
-                                                        onChange={(e) => setFddTestPitNos(e.target.value)}
-                                                        placeholder="Enter text"
-                                                        disabled={
-                                                            isEngineer ||
-                                                            getDisabled()
-                                                        }
-                                                    />
-                                                </div>
-                                                <div className="form-fields flex-2">
-                                                    <label htmlFor="fieldCompactionPercentage">Field compaction (%)</label>
-                                                    <input
-                                                        id="fieldCompactionPercentage"
-                                                        type="number"
-                                                        step="0.01"
-                                                        min="0"
-                                                        value={fieldCompactionPercentage}
-                                                        onChange={(e) => setFieldCompactionPercentage(e.target.value)}
-                                                        placeholder="Enter data in (%)"
-                                                        disabled={
-                                                            isEngineer ||
-                                                            getDisabled()
-                                                        }
-                                                    />
-                                                </div>
-                                            </div>
+										
+                                            {isComponentEarthFilling && (
+                                                <>
+                                                    <div className="form-row">
+                                                        <div className="form-fields flex-2">
+                                                            <label htmlFor="fddTestPitNos">FDD Test Pit. Nos</label>
+                                                            <input
+                                                                id="fddTestPitNos"
+                                                                type="text"
+                                                                value={fddTestPitNos}
+                                                                onChange={(e) => setFddTestPitNos(e.target.value)}
+                                                                placeholder="Enter text"
+                                                                disabled={
+                                                                    isEngineer ||
+                                                                    getDisabled()
+                                                                }
+                                                            />
+                                                        </div>
+                                                        <div className="form-fields flex-2">
+                                                            <label htmlFor="fieldCompactionPercentage">Field compaction (%)</label>
+                                                            <input
+                                                                id="fieldCompactionPercentage"
+                                                                type="number"
+                                                                step="0.01"
+                                                                min="0"
+                                                                value={fieldCompactionPercentage}
+                                                                onChange={(e) => setFieldCompactionPercentage(e.target.value)}
+                                                                placeholder="Enter data in (%)"
+                                                                disabled={
+                                                                    isEngineer ||
+                                                                    getDisabled()
+                                                                }
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </>
+									)}
                                             <div className="form-row">
                                                 <div className="form-fields flex-2">
                                                     <label htmlFor="manpowerDeployment">Manpower Deployment</label>
@@ -9769,7 +9808,10 @@ const validateMeasurements = () => {
                                                         <th>Component</th>
                                                         <th>Element</th>
                                                         <th>Activity</th>
-						        						<th>Description</th>                                                        
+						        						<th>Description</th>
+														{isBillItemSelected && (
+														    <th>Bill Item</th>
+														)}                                                       
                                                     </>
                                                 )}
                                                 <th>Type of Measurement</th>
@@ -9848,7 +9890,18 @@ const validateMeasurements = () => {
 															        title={row.description || ""}
 															        readOnly
 															    />
-															</td>                                                           
+															</td>
+															{isBillItemSelected && (
+															    <td>
+															        <input
+															            type="text"
+															            className="measurement-input"
+															            value={row.billItem || "-"}
+															            title={row.billItem || ""}
+															            readOnly
+															        />
+															    </td>
+															)}															                                                           
                                                             </>
                                                             )}
 

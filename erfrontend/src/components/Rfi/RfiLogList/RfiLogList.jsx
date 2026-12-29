@@ -14,7 +14,6 @@ import downloadIcon from "../../../assets/images/rfi/download-arrow.png"
 import swrLogo from "../../../assets/images/rfi/swrlogo.png";
 import { useParams } from "react-router-dom";
 
-
 const EMPTY_FILTERS = {
     rfiCategory: "",
     projectId: "",
@@ -43,7 +42,7 @@ const EMPTY_DROPDOWN = { rowId: null, top: 0, left: 0, rfi: null, canReopen: fal
    Validation supporting-file description
    - up to 50 chars shown in full
    - longer text is cut with "..." and a "Show more" popup
-   ============================================================ */
+   =========================================================== */
 const VALIDATION_DESC_LIMIT = 50;
 
 const ValidationFileDescription = ({ title, text }) => {
@@ -2384,91 +2383,64 @@ const generatePDF = async (
             );
 
             y += 5;
+			
+			const hasBillItem = isWork && measurementArray.some(m => m.billItem?.trim());
 
-
-            autoTable(
-                doc,
-                {
-
-                    startY: y,
-
-                    head: [[
-                        ...(isWork
-                            ? ["Component", "Element", "Activity", "Description"]
-                            : []),
-                        "Type",
-                        "Units",
-                        "Length",
-                        "Breadth",
-                        "Height",
-                        "Weight",
-                        "Count",
-                        "Total Quantity"
-                    ]],
-
-                    body:
-                        measurementArray.map(
-                            m => [
-                                ...(isWork
-                                    ? [
-                                        safe(m.component),
-                                        safe(m.element),
-                                        safe(m.activityName),
-                                        safe(m.description),
-                                    ]
-                                    : []),
-
-                                safe(
-                                    m.measurementType
-                                ),
-
-                                safe(
-                                    m.units
-                                ),
-
-                                safe(m.l),
-
-                                safe(m.b),
-
-                                safe(m.h),
-
-                                safe(
-                                    m.weight
-                                ),
-
-                                safe(m.no),
-
-                                safe(
-                                    m.totalQty
-                                )
-                            ]
-                        ),
-
-                    styles: {
-                        fontSize: 8,
-                        cellPadding: 2.5,
-                        valign: "middle",
-                        overflow:
-                            "linebreak"
-                    },
-
-                    headStyles: {
-                        fillColor:
-                            [0, 102, 153],
-
-                        textColor: 255,
-
-                        fontSize: 8
-                    },
-
-                    theme: "grid",
-
-                    margin: {
-                        left: margin,
-                        right: margin
-                    }
-                }
-            );
+			autoTable(
+			    doc,
+			    {
+			        startY: y,
+			        head: [[
+			            ...(isWork
+			                ? ["Component", "Element", "Activity", "Description"]
+			                : []),
+			            ...(hasBillItem ? ["Bill Item"] : []),
+			            "Type",
+			            "Units",
+			            "Length",
+			            "Breadth",
+			            "Height",
+			            "Weight",
+			            "Count",
+			            "Total Quantity"
+			        ]],
+			        body: measurementArray.map(m => [
+			            ...(isWork
+			                ? [
+			                    safe(m.component),
+			                    safe(m.element),
+			                    safe(m.activityName),
+			                    safe(m.description),
+			                ]
+			                : []),
+			            ...(hasBillItem ? [safe(m.billItem)] : []),
+			            safe(m.measurementType),
+			            safe(m.units),
+			            safe(m.l),
+			            safe(m.b),
+			            safe(m.h),
+			            safe(m.weight),
+			            safe(m.no),
+			            safe(m.totalQty)
+			        ]),
+			        styles: {
+			            fontSize: 8,
+			            cellPadding: 2.5,
+			            valign: "middle",
+			            overflow: "linebreak"
+			        },
+			        headStyles: {
+			            fillColor: [0, 102, 153],
+			            textColor: 255,
+			            fontSize: 8
+			        },
+			        theme: "grid",
+			        margin: {
+			            left: margin,
+			            right: margin
+			        }
+			    }
+			);
 
 
             y =
@@ -5251,6 +5223,9 @@ const generatePDF = async (
 														        <th>Element</th>
 														        <th>Activity</th>
 														        <th>Description</th>
+																{Measurement.some(m => m.billItem) && (
+																    <th>Bill Item</th>
+																)}
 														    </>
 														)}
 								                        <th>Type</th>
@@ -5273,6 +5248,9 @@ const generatePDF = async (
 														        <td>{measurement.element ?? "---"}</td>
 														        <td>{measurement.activityName ?? "---"}</td>
 														        <td>{measurement.description ?? "---"}</td>
+																{Measurement.some(m => m.billItem) && (
+																    <td>{measurement.billItem ?? "---"}</td>
+																)}
 														    </>
 														)}
 								                            <td>

@@ -56,6 +56,7 @@ public class RfiDetailsLogDTO {
 	private String chainage;
 	
 	private String rfiRequired;
+	private String billItem;
 
 	private String validationStatus;
 	private String remarks;
@@ -73,6 +74,7 @@ public class RfiDetailsLogDTO {
 
 	private String testSiteDocumentsContractor;
 	private String testResultContractor;
+	
 	private String testResultEngineer;
 
 	private String dyHodUserName;
@@ -136,7 +138,7 @@ public class RfiDetailsLogDTO {
 
 			String conLocation, String clientLocation,
 
-			String chainageFrom, String chainageTo, String layer, String chainage,String rfiRequired,
+			String chainageFrom, String chainageTo, String layer, String chainage, String rfiRequired, String billItem,
 
 			String fddTestPitNos, BigDecimal fieldCompactionPercentage, String manpowerDeployment,
 			String mpDeploymentDetails,
@@ -208,6 +210,7 @@ public class RfiDetailsLogDTO {
 		this.chainage = chainage;
 		
 		this.rfiRequired= rfiRequired ;
+		this.billItem = billItem;
 
 		this.fddTestPitNos = fddTestPitNos;
 		this.fieldCompactionPercentage = fieldCompactionPercentage;
@@ -257,4 +260,5 @@ public class RfiDetailsLogDTO {
 		
 		this.attachmentData = attachmentData;
 	}
+	
 }

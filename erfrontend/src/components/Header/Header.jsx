@@ -10,11 +10,12 @@ import {
   listenForForegroundMessages,
 } from "../../firebaseWebPush";
 
+
 // The React router runs under /erpmis, so notification redirect URLs such as
 // "/rfi/inspection/56" or "/erpmis/rfi/inspection/56" must both end up as
-// "/rfi/inspection/56" for navigate().
+// "/rfi/inspection/56" for navigate()
 const APP_BASE_PATH = "/erpmis";
-const NOTIFICATION_LIMIT = 30;
+const NOTIFICATION_LIMIT = 50;
 const REFRESH_INTERVAL_MS = 30000;
 
 // Project identity shown in the header (matches the client's design).
@@ -177,7 +178,7 @@ export default function Header({ toggleSidebar }) {
 
     try {
       const response = await fetch(
-        `${API_BASE_URL}/swr/notifications?limit=${NOTIFICATION_LIMIT}`,
+        `${API_BASE_URL}/er/notifications?limit=${NOTIFICATION_LIMIT}`,
         { credentials: "include" }
       );
 
@@ -271,7 +272,7 @@ export default function Header({ toggleSidebar }) {
       );
       setUnreadCount((count) => Math.max(0, count - 1));
 
-      fetch(`${API_BASE_URL}/swr/notifications/${notification.id}/read`, {
+      fetch(`${API_BASE_URL}/er/notifications/${notification.id}/read`, {
         method: "POST",
         credentials: "include",
       }).catch((error) => {
@@ -286,7 +287,7 @@ export default function Header({ toggleSidebar }) {
   const handleMarkAllRead = async () => {
     try {
       const response = await fetch(
-        `${API_BASE_URL}/swr/notifications/read-all`,
+        `${API_BASE_URL}/er/notifications/read-all`,
         { method: "POST", credentials: "include" }
       );
 
@@ -306,7 +307,7 @@ export default function Header({ toggleSidebar }) {
 
     try {
       const response = await fetch(
-        `${API_BASE_URL}/swr/notifications/${notification.id}`,
+        `${API_BASE_URL}/er/notifications/${notification.id}`,
         { method: "DELETE", credentials: "include" }
       );
 
@@ -329,7 +330,7 @@ export default function Header({ toggleSidebar }) {
     if (!window.confirm("Delete all notifications?")) return;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/swr/notifications`, {
+      const response = await fetch(`${API_BASE_URL}/er/notifications`, {
         method: "DELETE",
         credentials: "include",
       });
@@ -357,7 +358,7 @@ export default function Header({ toggleSidebar }) {
       // 1. Deactivate this user's browser token while the session is still valid.
       try {
         const deactivateResponse = await fetch(
-          `${API_BASE_URL}/swr/device-tokens/deactivate`,
+          `${API_BASE_URL}/er/device-tokens/deactivate`,
           {
             method: "POST",
             credentials: "include",
