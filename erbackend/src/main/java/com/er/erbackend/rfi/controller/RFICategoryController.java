@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,15 +19,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.er.erbackend.DTO.ApiResponseDTO;
 import com.er.erbackend.rfi.constants.RfiCategory;
 import com.er.erbackend.rfi.dto.ContractFilterDto;
 import com.er.erbackend.rfi.dto.InspectionSubCategoryProjection;
 import com.er.erbackend.rfi.dto.ProjectFilterDto;
 import com.er.erbackend.rfi.dto.RFI_DTO;
+import com.er.erbackend.rfi.dto.TestDropdownDTO;
 import com.er.erbackend.rfi.dto.UserDTO;
 import com.er.erbackend.rfi.entity.RFI;
 import com.er.erbackend.rfi.repository.RFIRepository;
 import com.er.erbackend.rfi.service.RFIService;
+import com.er.erbackend.service.IMaterialReceiptService;
 
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -37,7 +41,7 @@ import lombok.RequiredArgsConstructor;
 public class RFICategoryController {
 
     private final RFIService rfiService;
-    
+    private final IMaterialReceiptService materialReceiptServiceservice;
     
     private final RFIRepository repo;
 
@@ -277,6 +281,25 @@ public class RFICategoryController {
             return ResponseEntity.status(500).body("Error while fetching materials: " + e.getMessage());
         }
     }
+@GetMapping("/dropdown-test_name")
+public ResponseEntity<ApiResponseDTO<List<TestDropdownDTO>>> getTestsByMaterial(
+        @RequestParam("materialCode") String materialCode,
+        HttpSession session) {
+
+    try {
+
+        List<TestDropdownDTO> testList = materialReceiptServiceservice.getTestsByMaterial(materialCode);
+
+        return ResponseEntity.ok(ApiResponseDTO.success(testList));
+
+    } catch (Exception e) {
+        e.printStackTrace();
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponseDTO.error("Failed to load tests. Please try again."));
+    }
+}
+
     
     @GetMapping("/rfi-descriptions-by-category")
     public ResponseEntity<?> getRfiDescriptionsByCategory(

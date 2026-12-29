@@ -21,6 +21,7 @@ import com.er.erbackend.DTO.QualityInspectionRequestDTO;
 import com.er.erbackend.DTO.ReceiptDecisionRequestDTO;
 import com.er.erbackend.DTO.SectionDropdownDTO;
 import com.er.erbackend.dms.dto.ContractDTO;
+import com.er.erbackend.rfi.dto.TestDropdownDTO;
 
 import jakarta.xml.bind.ValidationException;
 
@@ -51,5 +52,7 @@ public interface IMaterialReceiptService  {
 	MaterialReceiptViewDTO getMaterialReceiptDetail(String receiptId, MaterialReceiptListRequestDTO requestDTO);
 
 	String getDocumentFilePath(Integer docId);
+
+    List<TestDropdownDTO> getTestsByMaterial(String materialCode);
 
 }

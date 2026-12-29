@@ -43,6 +43,7 @@ import com.er.erbackend.DTO.ReferenceItem;
 import com.er.erbackend.DTO.SectionDropdownDTO;
 import com.er.erbackend.common.CommonConstants;
 import com.er.erbackend.dms.dto.ContractDTO;
+import com.er.erbackend.rfi.dto.TestDropdownDTO;
 
 import jakarta.transaction.Transactional;
 import jakarta.xml.bind.ValidationException;
@@ -944,4 +945,22 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 			            """;
 			    return jdbcTemplate.queryForObject(sql, new BeanPropertyRowMapper<>(MaterialReceiptItemTestInfo.class), itemId);
 			}
+
+			@Override
+			public List<TestDropdownDTO> getTestsByMaterial(String materialCode) {
+				
+        String sql = "SELECT id, test_name, test_method_standard "
+               + "FROM quality_test_master "
+               + "WHERE material_code = ? "
+               + "ORDER BY test_name";
+
+       return jdbcTemplate.query(sql, (rs, rowNum) ->
+        new TestDropdownDTO(
+            rs.getLong("id"),
+            rs.getString("test_name"),
+            rs.getString("test_method_standard")
+        ),
+        materialCode
+    );
+}
 }

@@ -1,5 +1,4 @@
 package com.er.erbackend.service;
-
 import java.util.List;
 
 
@@ -48,6 +47,7 @@ import com.er.erbackend.common.CommonConstants;
 import com.er.erbackend.dms.dto.ContractDTO;
 import com.er.erbackend.reference.model.MaterialMaster;
 import com.er.erbackend.repo.IMaterialReceiptRepo;
+import com.er.erbackend.rfi.dto.TestDropdownDTO;
 
 import jakarta.xml.bind.ValidationException;
 
@@ -504,5 +504,12 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
 	
 		return repository.getDocumentFilePath( docId) ;
 	}
+
+
+    @Override
+    public List<TestDropdownDTO> getTestsByMaterial(String materialCode) {
+      
+        return repository.getTestsByMaterial( materialCode) ;
+    }
 
 }

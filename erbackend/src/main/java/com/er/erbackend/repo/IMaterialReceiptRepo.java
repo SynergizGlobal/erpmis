@@ -22,6 +22,7 @@ import com.er.erbackend.DTO.ReceiptItemViewDTO;
 import com.er.erbackend.DTO.ReferenceItem;
 import com.er.erbackend.DTO.SectionDropdownDTO;
 import com.er.erbackend.dms.dto.ContractDTO;
+import com.er.erbackend.rfi.dto.TestDropdownDTO;
 
 import jakarta.xml.bind.ValidationException;
 
@@ -72,4 +73,6 @@ public interface IMaterialReceiptRepo {
 			String userName);
 
 	MaterialReceiptItemTestInfo getItemInfoForTestGeneration(Integer itemId);
+
+    List<TestDropdownDTO> getTestsByMaterial(String materialCode);
 }
