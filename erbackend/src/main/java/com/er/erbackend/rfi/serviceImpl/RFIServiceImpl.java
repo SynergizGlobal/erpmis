@@ -3133,6 +3133,20 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	        }
 	    }
 
+		  if (category == RfiCategory.MATERIAL) {
+
+	        if (dto.getMaterialCode() == null || dto.getMaterialCode().isBlank()) {
+	            throw new IllegalArgumentException("Material is required");
+	        }
+	        if (dto.getTestIds() == null || dto.getTestIds().isEmpty()) {
+	            throw new IllegalArgumentException("Select at least one test");
+	        }
+
+	        rfi.setMaterialCode(dto.getMaterialCode());
+	        rfi.setTestName(dto.getTestIds().stream()
+	                .map(String::valueOf)
+	                .collect(Collectors.joining(",")));
+	    }
 
 		// =====================================================
 		// SAVE RFI

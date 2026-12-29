@@ -84,7 +84,9 @@ public class RFI_DTO {
 
 	private String boqItemRequired;
 	private String boqItem;
-
+	
+	private String materialCode;
+	private List<Long> testIds;
 	private List<String> selectedActivities;
 	private List<String> selectedRfiDescriptions;
 	private List<String> selectedEnclosures;
