@@ -134,7 +134,7 @@ public class RFI_DTO {
 	@AllArgsConstructor
 	public static class MaterialRowDTO {
 	    private String id;
-	    private String materialName;
+	    private String materialCode;
 	    private String quantity;
 	    private String unit;
 	}
