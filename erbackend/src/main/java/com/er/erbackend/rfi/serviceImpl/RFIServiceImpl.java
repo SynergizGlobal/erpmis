@@ -2970,55 +2970,55 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	        );
 	    }
 
-	    if (dto.getMaterials() != null
-	            && !dto.getMaterials().isEmpty()) {
+	    // if (dto.getMaterials() != null
+	    //         && !dto.getMaterials().isEmpty()) {
 
-	        List<MaterialsRfi> materialRows =
-	                dto.getMaterials()
-	                        .stream()
-	                        .map(row -> {
+	    //     List<MaterialsRfi> materialRows =
+	    //             dto.getMaterials()
+	    //                     .stream()
+	    //                     .map(row -> {
 
-	                            MaterialsRfi m =
-	                                    new MaterialsRfi();
+	    //                         MaterialsRfi m =
+	    //                                 new MaterialsRfi();
 
-	                            try {
+	    //                         try {
 
-	                                m.setMaterialName(
-	                                        Integer.parseInt(
-	                                                row.getId()
-	                                        )
-	                                );
+	    //                             m.setMaterialName(
+	    //                                     Integer.parseInt(
+	    //                                             row.getId()
+	    //                                     )
+	    //                             );
 
-	                            } catch (NumberFormatException e) {
+	    //                         } catch (NumberFormatException e) {
 
-	                                throw new RuntimeException(
-	                                        "Cannot save material row '"
-	                                                + row.getMaterialName()
-	                                                + "': id '"
-	                                                + row.getId()
-	                                                + "' is not a valid numeric material id "
-	                                                + "(materials_rfi.material_name is an integer column).",
-	                                        e
-	                                );
-	                            }
+	    //                             throw new RuntimeException(
+	    //                                     "Cannot save material row '"
+	    //                                             + row.getMaterialName()
+	    //                                             + "': id '"
+	    //                                             + row.getId()
+	    //                                             + "' is not a valid numeric material id "
+	    //                                             + "(materials_rfi.material_name is an integer column).",
+	    //                                     e
+	    //                             );
+	    //                         }
 
-	                            m.setInspectionQuantity(
-	                                    row.getQuantity() != null
-	                                            && !row.getQuantity().isBlank()
-	                                            ? new BigDecimal(
-	                                                    row.getQuantity()
-	                                            )
-	                                            : null
-	                            );
+	    //                         m.setInspectionQuantity(
+	    //                                 row.getQuantity() != null
+	    //                                         && !row.getQuantity().isBlank()
+	    //                                         ? new BigDecimal(
+	    //                                                 row.getQuantity()
+	    //                                         )
+	    //                                         : null
+	    //                         );
 
-	                            m.setRfi(rfi);
+	    //                         m.setRfi(rfi);
 
-	                            return m;
-	                        })
-	                        .collect(Collectors.toList());
+	    //                         return m;
+	    //                     })
+	    //                     .collect(Collectors.toList());
 
-	        rfi.setMaterialsRfiList(materialRows);
-	    }
+	    //     rfi.setMaterialsRfiList(materialRows);
+	    // }
 
 	    rfi.setCreatedByUserId(
 	            dto.getCreatedByUserId()
@@ -3531,59 +3531,59 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	        );
 	    }
 
-	    if (dto.getMaterials() != null
-	            && !dto.getMaterials().isEmpty()) {
+	    // if (dto.getMaterials() != null
+	    //         && !dto.getMaterials().isEmpty()) {
 
-	        List<MaterialsRfi> materialRows =
-	                dto.getMaterials()
-	                        .stream()
-	                        .map(row -> {
+	    //     List<MaterialsRfi> materialRows =
+	    //             dto.getMaterials()
+	    //                     .stream()
+	    //                     .map(row -> {
 
-	                            MaterialsRfi m =
-	                                    new MaterialsRfi();
+	    //                         MaterialsRfi m =
+	    //                                 new MaterialsRfi();
 
-	                            try {
+	    //                         try {
 
-	                                m.setMaterialName(
-	                                        Integer.parseInt(
-	                                                row.getId()
-	                                        )
-	                                );
+	    //                             m.setMaterialName(
+	    //                                     Integer.parseInt(
+	    //                                             row.getId()
+	    //                                     )
+	    //                             );
 
-	                            } catch (NumberFormatException e) {
+	    //                         } catch (NumberFormatException e) {
 
-	                                throw new RuntimeException(
-	                                        "Cannot save material row '"
-	                                                + row.getMaterialName()
-	                                                + "': id '"
-	                                                + row.getId()
-	                                                + "' is not a valid numeric material id "
-	                                                + "(materials_rfi.material_name is an integer column).",
-	                                        e
-	                                );
-	                            }
+	    //                             throw new RuntimeException(
+	    //                                     "Cannot save material row '"
+	    //                                             + row.getMaterialName()
+	    //                                             + "': id '"
+	    //                                             + row.getId()
+	    //                                             + "' is not a valid numeric material id "
+	    //                                             + "(materials_rfi.material_name is an integer column).",
+	    //                                     e
+	    //                             );
+	    //                         }
 
-	                            m.setInspectionQuantity(
-	                                    row.getQuantity() != null
-	                                            && !row.getQuantity().isBlank()
-	                                            ? new BigDecimal(
-	                                                    row.getQuantity()
-	                                            )
-	                                            : null
-	                            );
+	    //                         m.setInspectionQuantity(
+	    //                                 row.getQuantity() != null
+	    //                                         && !row.getQuantity().isBlank()
+	    //                                         ? new BigDecimal(
+	    //                                                 row.getQuantity()
+	    //                                         )
+	    //                                         : null
+	    //                         );
 
-	                            m.setRfi(existing);
+	    //                         m.setRfi(existing);
 
-	                            return m;
-	                        })
-	                        .collect(Collectors.toList());
+	    //                         return m;
+	    //                     })
+	    //                     .collect(Collectors.toList());
 
-				        existing.getMaterialsRfiList()
-				                .clear();
+		// 		        existing.getMaterialsRfiList()
+		// 		                .clear();
 
-				        existing.getMaterialsRfiList()
-				                .addAll(materialRows);
-				    }
+		// 		        existing.getMaterialsRfiList()
+		// 		                .addAll(materialRows);
+		// 		    }
 		    existing.setIsDeleted(false);
 		    existing.setReasonForDelete(null);
 
