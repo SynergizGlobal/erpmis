@@ -11,7 +11,7 @@
 	
 	    private Integer id;
 	    private String activity;
-	    private Integer material;
+	    private String material;
 	    private String rfiDescription;
 	    private String enclosureIds;
 	    private String enclosures;

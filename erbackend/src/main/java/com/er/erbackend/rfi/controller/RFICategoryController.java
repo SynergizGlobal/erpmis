@@ -304,7 +304,7 @@ public ResponseEntity<ApiResponseDTO<List<TestDropdownDTO>>> getTestsByMaterial(
     @GetMapping("/rfi-descriptions-by-category")
     public ResponseEntity<?> getRfiDescriptionsByCategory(
             @RequestParam("rfiCategory") String rfiCategory,
-            @RequestParam(value = "materialId", required = false) Long materialId) {
+            @RequestParam(value = "materialId", required = false) String materialId) {
 
         try {
             return ResponseEntity.ok(

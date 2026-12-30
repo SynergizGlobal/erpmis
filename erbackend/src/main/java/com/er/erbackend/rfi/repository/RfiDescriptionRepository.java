@@ -109,7 +109,7 @@ public interface RfiDescriptionRepository extends  JpaRepository<RfiDescription,
         	    """, nativeQuery = true)
         	List<RfiDescription> findByRfiCategoryAndMaterialId(
         	        @Param("rfiCategory") String rfiCategory,
-        	        @Param("materialId") Long materialId
+        	        @Param("materialId") String materialId
         	);
         
         

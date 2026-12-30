@@ -3880,7 +3880,7 @@ public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
 			@Override
 			public List<RfiDescriptionDTO> getRfiDescriptionsByCategory(
 			        String rfiCategory,
-			        Long materialId) {
+			        String materialId) {
 
 			    List<RfiDescription> descriptions;
 

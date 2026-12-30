@@ -32,7 +32,7 @@ public class RfiDescription {
     private String enclosures;
     
     @Column(name = "material_id_fk")
-    private Long material;
+    private String material;
 
     @Column(name = "pmis_calc")
     private String pmisCalc;

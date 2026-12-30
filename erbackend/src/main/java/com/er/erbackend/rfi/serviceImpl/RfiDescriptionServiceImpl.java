@@ -40,11 +40,10 @@ public class RfiDescriptionServiceImpl implements RfiDescriptionService {
                             : null;
 
          // Material ID
-            Integer material = null;
-
-            if (row[2] != null) {
-                material = Integer.valueOf(row[2].toString().trim());
-            }
+            String material =
+                    row[2] != null
+                            ? row[2].toString()
+                            : null;
 
             String rfiDescription =
                     row[3] != null

@@ -222,7 +222,7 @@ public interface RFIService {
 
     List<RfiDescriptionDTO> getRfiDescriptionsByCategory(
             String rfiCategory,
-            Long materialId
+            String materialId
     );
     
 	List<InspectionSubCategoryProjection> getMaterialsByIds(List<Integer> ids);
