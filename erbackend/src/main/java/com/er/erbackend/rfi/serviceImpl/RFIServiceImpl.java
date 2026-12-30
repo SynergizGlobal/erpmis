@@ -3020,6 +3020,21 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	    //     rfi.setMaterialsRfiList(materialRows);
 	    // }
 
+		if (category == RfiCategory.MATERIAL
+        && dto.getMaterials() != null
+        && !dto.getMaterials().isEmpty()) {
+
+      String qty = dto.getMaterials().get(0).getQuantity();
+
+       MaterialsRfi m = new MaterialsRfi();
+       m.setMaterialCode(dto.getMaterial());
+       m.setInspectionQuantity(
+            qty == null || qty.isBlank() ? null : new BigDecimal(qty));
+        m.setRfi(rfi);   // fills rfi_id_fk
+
+       rfi.setMaterialsRfiList(new ArrayList<>(List.of(m)));
+        }
+
 	    rfi.setCreatedByUserId(
 	            dto.getCreatedByUserId()
 	    );
