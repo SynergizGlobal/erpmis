@@ -448,98 +448,119 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 		}
 		return objsList;
 	}
-	@Override
-	public List<UtilityShifting> getHodListForUtilityShifting(UtilityShifting obj) throws Exception {
-		List<UtilityShifting> objsList = null;
-		try {
-			// PostgreSQL: [user] -> "user"
-			String qry ="SELECT u.user_id as hod_user_id_fk,u.user_name,u.designation,u.department_fk,d.contract_id_code,u.reporting_to_id_srfk "
-					+ "FROM \"user\" u " 
-					+ "left join \"user\" u1 on u.reporting_to_id_srfk = u1.user_id "
-					+ "LEFT JOIN department d on u.department_fk = d.department "
-					+ "where  u.user_type_fk = ?  ";
-			
-			int arrSize = 1;
-			/*
-			 * if(!StringUtils.isEmpty(obj) &&
-			 * !StringUtils.isEmpty(obj.getDy_hod_user_id_fk()) &&
-			 * !obj.getUser_role_code().equals(CommonConstants.ROLE_CODE_IT_ADMIN)) { qry =
-			 * qry + " and u.user_id = ? "; arrSize++; }
-			 */
-			qry = qry + " ORDER BY case when u.designation='ED Civil' then 1 " + 
-					"   when u.designation='CPM I' then 2 " + 
-					"   when u.designation='CPM II' then 3" + 
-					"   when u.designation='CPM III' then 4 " + 
-					"   when u.designation='CPM V' then 5" + 
-					"   when u.designation='CE' then 6 " + 
-					"   when u.designation='ED S&T' then 7 " + 
-					"   when u.designation='CSTE' then 8" + 
-					"   when u.designation='GM Electrical' then 9" + 
-					"   when u.designation='CEE Project I' then 10" + 
-					"   when u.designation='CEE Project II' then 11" + 
-					"   when u.designation='ED Finance & Planning' then 12" + 
-					"   when u.designation='AGM Civil' then 13" + 
-					"   when u.designation='DyCPM Civil' then 14" + 
-					"   when u.designation='DyCPM III' then 15" + 
-					"   when u.designation='DyCPM V' then 16" + 
-					"   when u.designation='DyCE EE' then 17" + 
-					"   when u.designation='DyCE Badlapur' then 18" + 
-					"   when u.designation='DyCPM Pune' then 19" + 
-					"   when u.designation='DyCE Proj' then 20" + 
-					"   when u.designation='DyCEE I' then 21" + 
-					"   when u.designation='DyCEE Projects' then 22" + 
-					"   when u.designation='DyCEE PSI' then 23" + 
-					"   when u.designation='DyCSTE I' then 24" + 
-					"   when u.designation='DyCSTE IT' then 25" + 
-					"   when u.designation='DyCSTE Projects' then 26" + 
-					"   when u.designation='XEN Consultant' then 27" + 
-					"   when u.designation='AEN Adhoc' then 28" + 
-					"   when u.designation='AEN Project' then 29" + 
-					"   when u.designation='AEN P-Way' then 30" + 
-					"   when u.designation='AEN' then 31" + 
-					"   when u.designation='Sr Manager Signal' then 32 " + 
-					"   when u.designation='Manager Signal' then 33" + 
-					"   when u.designation='Manager Civil' then 34 " + 
-					"   when u.designation='Manager OHE' then 35" + 
-					"   when u.designation='Manager GS' then 36" + 
-					"   when u.designation='Manager Finance' then 37" + 
-					"   when u.designation='Planning Manager' then 38" + 
-					"   when u.designation='Manager Project' then 39" + 
-					"   when u.designation='Manager' then 40 " + 
-					"   when u.designation='SSE' then 41" + 
-					"   when u.designation='SSE Project' then 42" + 
-					"   when u.designation='SSE Works' then 43" + 
-					"   when u.designation='SSE Drg' then 44" + 
-					"   when u.designation='SSE BR' then 45" + 
-					"   when u.designation='SSE P-Way' then 46" + 
-					"   when u.designation='SSE OHE' then 47" + 
-					"   when u.designation='SPE' then 48" + 
-					"   when u.designation='PE' then 49" + 
-					"   when u.designation='JE' then 50" + 
-					"   when u.designation='Demo-HOD-Elec' then 51" + 
-					"   when u.designation='Demo-HOD-Engg' then 52" + 
-					"   when u.designation='Demo-HOD-S&T' then 53" + 
-					"" + 
-					"   end asc" ;
+    @Override
+    public List<UtilityShifting> getHodListForUtilityShifting(UtilityShifting obj)
+            throws Exception {
 
-			//qry = qry + " ORDER BY Field(u.designation, ED Civil,CPM I,CPM II,CPM III,CPM V,CE,ED S&T,CSTE,GM Electrical,GGM Civil,CEE Project I,CEE Project II,ED Finance & Planning)";
-			Object[] pValues = new Object[arrSize];
-			int i = 0;
-			pValues[i++] = CommonConstants.USER_TYPE_HOD;
-			/*
-			 * if(!StringUtils.isEmpty(obj) &&
-			 * !StringUtils.isEmpty(obj.getDy_hod_user_id_fk()) &&
-			 * !obj.getUser_role_code().equals(CommonConstants.ROLE_CODE_IT_ADMIN)) {
-			 * pValues[i++] = obj.getDy_hod_user_id_fk(); }
-			 */
-			
-			objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
-				
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
-	}
+        List<UtilityShifting> objsList = new ArrayList<>();
+
+        try {
+
+            boolean applyFilter = obj != null
+                    && obj.getProject_id_fk() != null
+                    && !obj.getProject_id_fk().trim().isEmpty()
+                    && obj.getExecution_agency_fk() != null
+                    && !obj.getExecution_agency_fk().trim().isEmpty();
+
+            String qry =
+                    "SELECT DISTINCT " +
+                    "u.user_id AS hod_user_id_fk, " +
+                    "u.user_name, " +
+                    "u.designation, " +
+                    "u.department_fk, " +
+
+                    "CASE u.designation " +
+                    "WHEN 'ED Civil' THEN 1 " +
+                    "WHEN 'CPM I' THEN 2 " +
+                    "WHEN 'CPM II' THEN 3 " +
+                    "WHEN 'CPM III' THEN 4 " +
+                    "WHEN 'CPM V' THEN 5 " +
+                    "WHEN 'CE' THEN 6 " +
+                    "WHEN 'ED S&T' THEN 7 " +
+                    "WHEN 'CSTE' THEN 8 " +
+                    "WHEN 'GM Electrical' THEN 9 " +
+                    "WHEN 'CEE Project I' THEN 10 " +
+                    "WHEN 'CEE Project II' THEN 11 " +
+                    "WHEN 'ED Finance & Planning' THEN 12 " +
+                    "WHEN 'AGM Civil' THEN 13 " +
+                    "WHEN 'DyCPM Civil' THEN 14 " +
+                    "WHEN 'DyCPM III' THEN 15 " +
+                    "WHEN 'DyCPM V' THEN 16 " +
+                    "WHEN 'DyCE EE' THEN 17 " +
+                    "WHEN 'DyCE Badlapur' THEN 18 " +
+                    "WHEN 'DyCPM Pune' THEN 19 " +
+                    "WHEN 'DyCE Proj' THEN 20 " +
+                    "WHEN 'DyCEE I' THEN 21 " +
+                    "WHEN 'DyCEE Projects' THEN 22 " +
+                    "WHEN 'DyCEE PSI' THEN 23 " +
+                    "WHEN 'DyCSTE I' THEN 24 " +
+                    "WHEN 'DyCSTE IT' THEN 25 " +
+                    "WHEN 'DyCSTE Projects' THEN 26 " +
+                    "WHEN 'XEN Consultant' THEN 27 " +
+                    "WHEN 'AEN Adhoc' THEN 28 " +
+                    "WHEN 'AEN Project' THEN 29 " +
+                    "WHEN 'AEN P-Way' THEN 30 " +
+                    "WHEN 'AEN' THEN 31 " +
+                    "WHEN 'Sr Manager Signal' THEN 32 " +
+                    "WHEN 'Manager Signal' THEN 33 " +
+                    "WHEN 'Manager Civil' THEN 34 " +
+                    "WHEN 'Manager OHE' THEN 35 " +
+                    "WHEN 'Manager GS' THEN 36 " +
+                    "WHEN 'Manager Finance' THEN 37 " +
+                    "WHEN 'Planning Manager' THEN 38 " +
+                    "WHEN 'Manager Project' THEN 39 " +
+                    "WHEN 'Manager' THEN 40 " +
+                    "WHEN 'SSE' THEN 41 " +
+                    "WHEN 'SSE Project' THEN 42 " +
+                    "WHEN 'SSE Works' THEN 43 " +
+                    "WHEN 'SSE Drg' THEN 44 " +
+                    "WHEN 'SSE BR' THEN 45 " +
+                    "WHEN 'SSE P-Way' THEN 46 " +
+                    "WHEN 'SSE OHE' THEN 47 " +
+                    "WHEN 'SPE' THEN 48 " +
+                    "WHEN 'PE' THEN 49 " +
+                    "WHEN 'JE' THEN 50 " +
+                    "WHEN 'Demo-HOD-Elec' THEN 51 " +
+                    "WHEN 'Demo-HOD-Engg' THEN 52 " +
+                    "WHEN 'Demo-HOD-S&T' THEN 53 " +
+                    "ELSE 999 END AS designation_order " +
+
+                    "FROM \"user\" u " +
+                    "LEFT JOIN department d ON u.department_fk = d.department " +
+
+                    "WHERE u.user_type_fk = ? " +
+
+                    "AND ( ? = FALSE OR EXISTS ( " +
+                    "    SELECT 1 " +
+                    "    FROM utility_shifting us " +
+                    "    WHERE us.hod_user_id_fk = u.user_id " +
+                    "    AND us.project_id_fk = ? " +
+                    "    AND us.execution_agency_fk = ? " +
+                    ") ) " +
+
+                    "ORDER BY designation_order ASC, u.user_name ASC";
+
+            Object[] pValues = new Object[] {
+                    CommonConstants.USER_TYPE_HOD,
+                    applyFilter,
+                    applyFilter ? obj.getProject_id_fk().trim() : "",
+                    applyFilter ? obj.getExecution_agency_fk().trim() : ""
+            };
+
+           
+            objsList = jdbcTemplate.query(
+                    qry,
+                    pValues,
+                    new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class)
+            );
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            throw e;
+        }
+
+        return objsList;
+    }
 //	@Override
 //	public List<UtilityShifting> getReqStageList(UtilityShifting obj) throws Exception {
 //		List<UtilityShifting> objsList = null;
@@ -1274,7 +1295,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	    }
 	}
 
-	@Override
+    @Override
 	public int getTotalRecords(UtilityShifting obj, String searchParameter) throws Exception {
 		int totalRecords = 0;
 		try {
@@ -1284,6 +1305,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 					+ "LEFT OUTER JOIN contract c ON s.impacted_contract_id_fk  = c.contract_id "
 					+ "left join utility_shifting_executives us on s.project_id_fk = us.project_id_fk  "
 					+ "LEFT OUTER JOIN project p ON us.project_id_fk  = p.project_id "
+					+ "LEFT OUTER JOIN \"user\" u ON s.hod_user_id_fk = u.user_id "
 					+ "where utility_shifting_id is not null " ;
 			int arrSize = 0;
 			
@@ -1315,7 +1337,11 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 			}
 			if(!StringUtils.isEmpty(searchParameter)) {
 				qry = qry + " and (utility_shifting_id like ? or utility_description like ? or utility_type_fk like ? or utility_category_fk like ? "
-						+ "or owner_name like ? or execution_agency_fk like ? or shifting_status_fk like ?)";
+						+ "or owner_name like ? or execution_agency_fk like ? or shifting_status_fk like ? or u.user_name ilike ? "
+							+ "or s.custodian ilike ? or TO_CHAR(s.modified_date,'DD-MM-YYYY') like ?)";
+				arrSize++;
+				arrSize++;
+				arrSize++;
 				arrSize++;
 				arrSize++;
 				arrSize++;
@@ -1348,6 +1374,9 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				pValues[i++] = obj.getUser_id();
 			}
 			if(!StringUtils.isEmpty(searchParameter)) {
+				pValues[i++] = "%"+searchParameter+"%";
+				pValues[i++] = "%"+searchParameter+"%";
+				pValues[i++] = "%"+searchParameter+"%";
 				pValues[i++] = "%"+searchParameter+"%";
 				pValues[i++] = "%"+searchParameter+"%";
 				pValues[i++] = "%"+searchParameter+"%";
@@ -1412,7 +1441,11 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 			}
 			if(!StringUtils.isEmpty(searchParameter)) {
 				qry = qry + " and (utility_shifting_id like ? or utility_description like ? or utility_type_fk like ? or utility_category_fk like ? "
-						+ "or owner_name like ? or execution_agency_fk like ? or shifting_status_fk like ?)";
+						+ "or owner_name like ? or execution_agency_fk like ? or shifting_status_fk like ? or u.user_name ilike ? "
+							+ "or s.custodian ilike ? or TO_CHAR(s.modified_date,'DD-MM-YYYY') like ?)";
+				arrSize++;
+				arrSize++;
+				arrSize++;
 				arrSize++;
 				arrSize++;
 				arrSize++;
@@ -1452,6 +1485,9 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				pValues[i++] = obj.getUser_id();
 			}
 			if(!StringUtils.isEmpty(searchParameter)) {
+				pValues[i++] = "%"+searchParameter+"%";
+				pValues[i++] = "%"+searchParameter+"%";
+				pValues[i++] = "%"+searchParameter+"%";
 				pValues[i++] = "%"+searchParameter+"%";
 				pValues[i++] = "%"+searchParameter+"%";
 				pValues[i++] = "%"+searchParameter+"%";
@@ -2156,11 +2192,11 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	                    String[] splitLongitude2 = splitLongitude.split(",");
 
 	                    if (splitChainage2.length < 2 || splitLatitude2.length < 2 || splitLongitude2.length < 2) {
-	                        // only 1 chainage point returned â†’ use directly
+	                        // only 1 chainage point returned → use directly
 	                        obj.setLatitude(splitLatitude2[0]);
 	                        obj.setLongitude(splitLongitude2[0]);
 	                    } else {
-	                        // 2 points returned â†’ interpolate coordinates
+	                        // 2 points returned → interpolate coordinates
 	                        String a1 = splitChainage2[0];
 	                        String x1 = splitLatitude2[0];
 	                        String y1 = splitLongitude2[0];
@@ -2193,7 +2229,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	                    }
 
 	                } else if (getChainageCoordinates != null && !getChainageCoordinates.isEmpty()) {
-	                    // chainage lookup empty â†’ use lat/lng directly (fixed: no String.valueOf on nullable String)
+	                    // chainage lookup empty → use lat/lng directly (fixed: no String.valueOf on nullable String)
 	                    obj.setLatitude(getChainageCoordinates.get(0).getLatitude());
 	                    obj.setLongitude(getChainageCoordinates.get(0).getLongitude());
 	                }
@@ -2235,7 +2271,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	            paramSource.addValue("longitude", parseNumericOrNull(obj.getLongitude(), "Longitude"));
 
 	            if (StringUtils.hasText(utility_shifting_id)) {
-	                // âœ… Record already exists â†’ UPDATE
+	                // ✅ Record already exists → UPDATE
 	                obj.setUtility_shifting_id(utility_shifting_id);
 	                paramSource.addValue("utility_shifting_id", obj.getUtility_shifting_id());
 
@@ -2247,7 +2283,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	                }
 
 	            } else {
-	                // âœ… New record â†’ INSERT with freshly generated ID
+	                // ✅ New record → INSERT with freshly generated ID
 	                String usId = getAutoGeneratedUSId(obj);
 	                obj.setUtility_shifting_id(usId);
 	                paramSource.addValue("utility_shifting_id", obj.getUtility_shifting_id());
@@ -2335,7 +2371,6 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	    }
 	    return usId;
 	}
-
 	private String getWorkId(UtilityShifting obj) throws Exception {
 	    PreparedStatement stmt = null;
 	    ResultSet rs = null;

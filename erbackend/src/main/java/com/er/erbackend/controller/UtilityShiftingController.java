@@ -11,11 +11,11 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.text.DateFormat;
 import java.text.NumberFormat;
 import java.text.ParseException;
@@ -38,8 +38,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.apache.poi.ss.formula.ConditionalFormattingEvaluator;
-import org.apache.poi.ss.formula.WorkbookEvaluatorProvider;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -59,7 +57,6 @@ import org.apache.poi.xssf.usermodel.XSSFRow;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.er.erbackend.DTO.FileFormatModel;
 import com.er.erbackend.DTO.FormHistory;
 import com.er.erbackend.DTO.UtilityShifting;
@@ -85,8 +82,8 @@ public class UtilityShiftingController {
 	@Autowired
 	private IUserService userService;
 	
-	@Autowired
-	private IFormsHistoryDao formsHistoryDao;
+	//@Autowired
+	//private IFormsHistoryDao formsHistoryDao;
 	
 	@Value("${common.error.message}")
 	public String commonError;
@@ -128,6 +125,21 @@ public class UtilityShiftingController {
 			logger.error("getImpactedContractsListForUtilityShifting : " + e.getMessage());
 		}
 		return objsList;
+	}
+    	@PostMapping(value = "/ajax/getProjectListFilter")
+	public List<UtilityShifting> getProjectListFilter(HttpSession session, @RequestBody UtilityShifting obj) {
+	    List<UtilityShifting> objList = null;
+	    try {
+	        User uObj = (User) session.getAttribute("user");
+	        obj.setUser_type_fk(uObj.getUserTypeFk());
+	        obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
+	        obj.setUser_id(uObj.getUserId());
+	        objList = utilityShiftingService.getProjectListFilter(obj);
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("getProjectListFilter : " + e.getMessage());
+	    }
+	    return objList;
 	}
 	
 	@PostMapping(value = "/ajax/getLocationListFilter")
@@ -311,40 +323,7 @@ public class UtilityShiftingController {
 		}
 		return map;
 	}
-//
-//@PostMapping(value = "/addUtilityShifting",
-//             consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
-//             produces = MediaType.APPLICATION_JSON_VALUE)
-//public ResponseEntity<Boolean> addUtilityShifting(
-//        @ModelAttribute UtilityShifting obj,
-//        HttpSession session) {
-//    try {
-//        User uObj = (User) session.getAttribute("user");
-//        String user_Id = uObj.getUserId();
-//        String userName = uObj.getUserName();
-//        String userDesignation = uObj.getDesignation();
-//
-//        obj.setCreated_by_user_id_fk(user_Id);
-//        obj.setUser_id(user_Id);
-//        obj.setUser_name(userName);
-//        obj.setDesignation(userDesignation);
-//
-//        // If your DTO has String fields for dates, parse them here
-//        obj.setStart_date(DateParser.parse(obj.getStart_date()));
-//        obj.setShifting_completion_date(DateParser.parse(obj.getShifting_completion_date()));
-//        obj.setPlanned_completion_date(DateParser.parse(obj.getPlanned_completion_date()));
-//        obj.setIdentification(DateParser.parse(obj.getIdentification()));
-//
-//        // If files arrived as part of a different param (see frontend below),
-//        // they will already be bound to obj.setUtilityShiftingFiles(...) if you use that field name.
-//
-//        boolean flag = utilityShiftingService.addUtilityShifting(obj);
-//        return ResponseEntity.ok(flag);
-//    } catch (Exception e) {
-//        logger.error("addUtilityShifting error", e);
-//        return ResponseEntity.status(500).body(false);
-//    }
-//}
+
 	@PostMapping(value="/addUtilityShifting")
 	public boolean addUtilityShifting(@ModelAttribute UtilityShifting obj,HttpSession session) {
 		User uObj = (User) session.getAttribute("user");
@@ -1073,8 +1052,11 @@ public ResponseEntity<byte[]> exportUtilityShifting(HttpSession session,
         dObj.setUser_id(uObj.getUserId());
 
         // 2) fetch main data
+        long t0 = System.currentTimeMillis();
         List<UtilityShifting> dataList = utilityShiftingService.getUtilityShiftingList(dObj);
+
         if (dataList == null || dataList.isEmpty()) {
+           // System.out.print("main list: {} rows in {} ms"+ dataList.size()+ System.currentTimeMillis() + t0);
             return ResponseEntity.ok()
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(("{" + "\"error\":\"No data to export\"" + "}").getBytes(StandardCharsets.UTF_8));
@@ -1126,11 +1108,11 @@ private XSSFWorkbook buildWorkbook(List<UtilityShifting> dataList) throws Except
 
     XSSFSheet utilityShiftingSheet = workBook.createSheet("Utility Shifting");
     XSSFSheet subSheet = workBook.createSheet("Progress Details");
-    XSSFSheet refSheet = workBook.createSheet("Reference Data");
+  //  XSSFSheet refSheet = workBook.createSheet("Reference Data");
 
     workBook.setSheetOrder(utilityShiftingSheet.getSheetName(), 0);
     workBook.setSheetOrder(subSheet.getSheetName(), 1);
-    workBook.setSheetOrder(refSheet.getSheetName(), 2);
+ //   workBook.setSheetOrder(refSheet.getSheetName(), 2);
 
     // color bytes
     byte[] blueRGB = new byte[]{(byte) 0, (byte) 176, (byte) 240};
@@ -1170,31 +1152,49 @@ private XSSFWorkbook buildWorkbook(List<UtilityShifting> dataList) throws Except
     }
 
     // --- Fill Progress Details (subSheet) ---
+//    int subRowNo = 1;
+//    for (UtilityShifting rDetails : dataList) {
+//        String utility_shifting_id = rDetails.getUtility_shifting_id();
+//        // keep existing service call - this is N+1 if many rows; consider a batch method
+//        List<UtilityShifting> subList = utilityShiftingService.getRDetailsList(utility_shifting_id);
+//        if (subList == null) {
+//            continue;
+//        }
+//        for (UtilityShifting obj : subList) {
+//            XSSFRow row = subSheet.createRow(subRowNo++);
+//            int b = 0;
+//            Cell cell1 = row.createCell(b++);
+//            cell1.setCellStyle(sectionStyle);
+//            cell1.setCellValue(obj.getUtility_shifting_id());
+//
+//            cell1 = row.createCell(b++);
+//            cell1.setCellStyle(sectionStyle);
+//            cell1.setCellValue(nullSafe(obj.getProgress_date()));
+//
+//            cell1 = row.createCell(b++);
+//            cell1.setCellStyle(sectionStyle);
+//            cell1.setCellValue(nullSafe(obj.getProgress_of_work()));
+//        }
+//    }
+    List<String> ids = dataList.stream()
+            .map(UtilityShifting::getUtility_shifting_id)
+            .collect(Collectors.toList());
+    List<UtilityShifting> allProgress = utilityShiftingService.getRDetailsListByIds(ids);
+
     int subRowNo = 1;
-    for (UtilityShifting rDetails : dataList) {
-        String utility_shifting_id = rDetails.getUtility_shifting_id();
-        // keep existing service call - this is N+1 if many rows; consider a batch method
-        List<UtilityShifting> subList = utilityShiftingService.getRDetailsList(utility_shifting_id);
-        if (subList == null) {
-            continue;
-        }
-        for (UtilityShifting obj : subList) {
-            XSSFRow row = subSheet.createRow(subRowNo++);
-            int b = 0;
-            Cell cell1 = row.createCell(b++);
-            cell1.setCellStyle(sectionStyle);
-            cell1.setCellValue(obj.getUtility_shifting_id());
-
-            cell1 = row.createCell(b++);
-            cell1.setCellStyle(sectionStyle);
-            cell1.setCellValue(nullSafe(obj.getProgress_date()));
-
-            cell1 = row.createCell(b++);
-            cell1.setCellStyle(sectionStyle);
-            cell1.setCellValue(nullSafe(obj.getProgress_of_work()));
-        }
+    for (UtilityShifting obj : safeList(allProgress)) {
+        XSSFRow row = subSheet.createRow(subRowNo++);
+        int b = 0;
+        Cell c1 = row.createCell(b++);
+        c1.setCellStyle(sectionStyle);
+        c1.setCellValue(nullSafe(obj.getUtility_shifting_id()));
+        c1 = row.createCell(b++);
+        c1.setCellStyle(sectionStyle);
+        c1.setCellValue(nullSafe(obj.getProgress_date()));
+        c1 = row.createCell(b++);
+        c1.setCellStyle(sectionStyle);
+        c1.setCellValue(nullSafe(obj.getProgress_of_work()));
     }
-
     // --- Fill main sheet (utilityShiftingSheet) ---
     int rowNo = 1;
     for (UtilityShifting obj : dataList) {
@@ -1302,163 +1302,163 @@ private XSSFWorkbook buildWorkbook(List<UtilityShifting> dataList) throws Except
         cell.setCellValue(nullSafe(obj.getRemarks()));
     }
 
-    // --- Reference sheet: fetch lists and populate ---
-    List<UtilityShifting> projectsList = utilityShiftingService.getProjectsListForUtilityShifting(null);
-    List<UtilityShifting> utilityTypeList = utilityShiftingService.getUtilityTypeList(null);
-    List<UtilityShifting> utilityExecutionAgencyList = utilityShiftingService.getUtilityExecutionAgencyList(null);
-    List<UtilityShifting> statusList = utilityShiftingService.getStatusListForUtilityShifting(null);
-    List<UtilityShifting> utilityHODList = utilityShiftingService.getHodListForUtilityShifting(null);
-    List<UtilityShifting> impactedContractsList = utilityShiftingService.getImpactedContractsListForUtilityShifting(null);
-    List<UtilityShifting> reqStageList = utilityShiftingService.getReqStageList(null);
-    List<UtilityShifting> impactedElementList = utilityShiftingService.getImpactedElementList(null);
-    List<UtilityShifting> utilityCategoryList = utilityShiftingService.getUtilityCategoryList(null);
-    
-    XSSFRow headerRow = refSheet.createRow(0);
-    refSheet.createFreezePane(0, 1);
-
-    int col = 1;
-    int refRowNo = 1;
-    // Projects
-    Cell cell = headerRow.createCell(col);
-    cell.setCellStyle(greenStyle);
-    cell.setCellValue("Project Name");
-    for (UtilityShifting p : safeList(projectsList)) {
-        XSSFRow r = refSheet.getRow(refRowNo);
-        if (r == null) r = refSheet.createRow(refRowNo);
-        Cell ccell = r.createCell(col);
-        ccell.setCellStyle(sectionStyle);
-        ccell.setCellValue(nullSafe(p.getProject_name()));
-        refRowNo++;
-    }
-    refSheet.setColumnWidth(col, 25 * 256);
-
-    // Execution Agencies (next column +2 to leave empty column as before)
-    col = col + 2;
-    cell = headerRow.createCell(col);
-    cell.setCellStyle(greenStyle);
-    cell.setCellValue("Execution Agencies");
-    refRowNo = 1;
-    for (UtilityShifting p : safeList(utilityExecutionAgencyList)) {
-        XSSFRow r = refSheet.getRow(refRowNo);
-        if (r == null) r = refSheet.createRow(refRowNo);
-        Cell ccell = r.createCell(col);
-        ccell.setCellStyle(sectionStyle);
-        ccell.setCellValue(nullSafe(p.getExecution_agency_fk()));
-        refRowNo++;
-    }
-    refSheet.setColumnWidth(col, 25 * 256);
-
-    // HOD
-    col = col + 2;
-    cell = headerRow.createCell(col);
-    cell.setCellStyle(greenStyle);
-    cell.setCellValue("HOD");
-    refRowNo = 1;
-    for (UtilityShifting p : safeList(utilityHODList)) {
-        XSSFRow r = refSheet.getRow(refRowNo);
-        if (r == null) r = refSheet.createRow(refRowNo);
-        Cell ccell = r.createCell(col);
-        ccell.setCellStyle(sectionStyle);
-        ccell.setCellValue(nullSafe(p.getDesignation()));
-        refRowNo++;
-    }
-    refSheet.setColumnWidth(col, 25 * 256);
-
-    // Utility Type
-    col = col + 2;
-    cell = headerRow.createCell(col);
-    cell.setCellStyle(greenStyle);
-    cell.setCellValue("Utility Type");
-    refRowNo = 1;
-    for (UtilityShifting p : safeList(utilityTypeList)) {
-        XSSFRow r = refSheet.getRow(refRowNo);
-        if (r == null) r = refSheet.createRow(refRowNo);
-        Cell ccell = r.createCell(col);
-        ccell.setCellStyle(sectionStyle);
-        ccell.setCellValue(nullSafe(p.getUtility_type_fk()));
-        refRowNo++;
-    }
-    refSheet.setColumnWidth(col, 25 * 256);
-
- // Utility Category
-    col = col + 2;
-    cell = headerRow.createCell(col);
-    cell.setCellStyle(greenStyle);
-    cell.setCellValue("Utility Category");
-    refRowNo = 1;
-    for (UtilityShifting p : safeList(utilityCategoryList)) {
-        XSSFRow r = refSheet.getRow(refRowNo);
-        if (r == null) r = refSheet.createRow(refRowNo);
-        Cell ccell = r.createCell(col);
-        ccell.setCellStyle(sectionStyle);
-        ccell.setCellValue(nullSafe(p.getUtility_category_fk()));
-        refRowNo++;
-    }
-    refSheet.setColumnWidth(col, 25 * 256);
-    
-    // Impacted Contract
-    col = col + 2;
-    cell = headerRow.createCell(col);
-    cell.setCellStyle(greenStyle);
-    cell.setCellValue("Impacted Contract");
-    refRowNo = 1;
-    for (UtilityShifting p : safeList(impactedContractsList)) {
-        XSSFRow r = refSheet.getRow(refRowNo);
-        if (r == null) r = refSheet.createRow(refRowNo);
-        Cell ccell = r.createCell(col);
-        ccell.setCellStyle(sectionStyle);
-        ccell.setCellValue(nullSafe(p.getContract_short_name()));
-        refRowNo++;
-    }
-    refSheet.setColumnWidth(col, 25 * 256);
-
-    // Requirement stage
-    col = col + 2;
-    cell = headerRow.createCell(col);
-    cell.setCellStyle(greenStyle);
-    cell.setCellValue("Requirement stage ");
-    refRowNo = 1;
-    for (UtilityShifting p : safeList(reqStageList)) {
-        XSSFRow r = refSheet.getRow(refRowNo);
-        if (r == null) r = refSheet.createRow(refRowNo);
-        Cell ccell = r.createCell(col);
-        ccell.setCellStyle(sectionStyle);
-        ccell.setCellValue(nullSafe(p.getRequirement_stage_fk()));
-        refRowNo++;
-    }
-    refSheet.setColumnWidth(col, 25 * 256);
-
-    // Impacted Element
-    col = col + 2;
-    cell = headerRow.createCell(col);
-    cell.setCellStyle(greenStyle);
-    cell.setCellValue("Impacted Element");
-    refRowNo = 1;
-    for (UtilityShifting p : safeList(impactedElementList)) {
-        XSSFRow r = refSheet.getRow(refRowNo);
-        if (r == null) r = refSheet.createRow(refRowNo);
-        Cell ccell = r.createCell(col);
-        ccell.setCellStyle(sectionStyle);
-        ccell.setCellValue(nullSafe(p.getImpacted_element()));
-        refRowNo++;
-    }
-    refSheet.setColumnWidth(col, 25 * 256);
-
-    // Status
-    col = col + 2;
-    cell = headerRow.createCell(col);
-    cell.setCellStyle(greenStyle);
-    cell.setCellValue("Status");
-    refRowNo = 1;
-    for (UtilityShifting p : safeList(statusList)) {
-        XSSFRow r = refSheet.getRow(refRowNo);
-        if (r == null) r = refSheet.createRow(refRowNo);
-        Cell ccell = r.createCell(col);
-        ccell.setCellStyle(sectionStyle);
-        ccell.setCellValue(nullSafe(p.getShifting_status_fk()));
-        refRowNo++;
-    }
-    refSheet.setColumnWidth(col, 25 * 256);
+//    // --- Reference sheet: fetch lists and populate ---
+//    List<UtilityShifting> projectsList = utilityShiftingService.getProjectsListForUtilityShifting(null);
+//    List<UtilityShifting> utilityTypeList = utilityShiftingService.getUtilityTypeList(null);
+//    List<UtilityShifting> utilityExecutionAgencyList = utilityShiftingService.getUtilityExecutionAgencyList(null);
+//    List<UtilityShifting> statusList = utilityShiftingService.getStatusListForUtilityShifting(null);
+//    List<UtilityShifting> utilityHODList = utilityShiftingService.getHodListForUtilityShifting(null);
+//    List<UtilityShifting> impactedContractsList = utilityShiftingService.getImpactedContractsListForUtilityShifting(null);
+//    List<UtilityShifting> reqStageList = utilityShiftingService.getReqStageList(null);
+//    List<UtilityShifting> impactedElementList = utilityShiftingService.getImpactedElementList(null);
+//    List<UtilityShifting> utilityCategoryList = utilityShiftingService.getUtilityCategoryList(null);
+//    
+//    XSSFRow headerRow = refSheet.createRow(0);
+//    refSheet.createFreezePane(0, 1);
+//
+//    int col = 1;
+//    int refRowNo = 1;
+//    // Projects
+//    Cell cell = headerRow.createCell(col);
+//    cell.setCellStyle(greenStyle);
+//    cell.setCellValue("Project Name");
+//    for (UtilityShifting p : safeList(projectsList)) {
+//        XSSFRow r = refSheet.getRow(refRowNo);
+//        if (r == null) r = refSheet.createRow(refRowNo);
+//        Cell ccell = r.createCell(col);
+//        ccell.setCellStyle(sectionStyle);
+//        ccell.setCellValue(nullSafe(p.getProject_name()));
+//        refRowNo++;
+//    }
+//    refSheet.setColumnWidth(col, 25 * 256);
+//
+//    // Execution Agencies (next column +2 to leave empty column as before)
+//    col = col + 2;
+//    cell = headerRow.createCell(col);
+//    cell.setCellStyle(greenStyle);
+//    cell.setCellValue("Execution Agencies");
+//    refRowNo = 1;
+//    for (UtilityShifting p : safeList(utilityExecutionAgencyList)) {
+//        XSSFRow r = refSheet.getRow(refRowNo);
+//        if (r == null) r = refSheet.createRow(refRowNo);
+//        Cell ccell = r.createCell(col);
+//        ccell.setCellStyle(sectionStyle);
+//        ccell.setCellValue(nullSafe(p.getExecution_agency_fk()));
+//        refRowNo++;
+//    }
+//    refSheet.setColumnWidth(col, 25 * 256);
+//
+//    // HOD
+//    col = col + 2;
+//    cell = headerRow.createCell(col);
+//    cell.setCellStyle(greenStyle);
+//    cell.setCellValue("HOD");
+//    refRowNo = 1;
+//    for (UtilityShifting p : safeList(utilityHODList)) {
+//        XSSFRow r = refSheet.getRow(refRowNo);
+//        if (r == null) r = refSheet.createRow(refRowNo);
+//        Cell ccell = r.createCell(col);
+//        ccell.setCellStyle(sectionStyle);
+//        ccell.setCellValue(nullSafe(p.getDesignation()));
+//        refRowNo++;
+//    }
+//    refSheet.setColumnWidth(col, 25 * 256);
+//
+//    // Utility Type
+//    col = col + 2;
+//    cell = headerRow.createCell(col);
+//    cell.setCellStyle(greenStyle);
+//    cell.setCellValue("Utility Type");
+//    refRowNo = 1;
+//    for (UtilityShifting p : safeList(utilityTypeList)) {
+//        XSSFRow r = refSheet.getRow(refRowNo);
+//        if (r == null) r = refSheet.createRow(refRowNo);
+//        Cell ccell = r.createCell(col);
+//        ccell.setCellStyle(sectionStyle);
+//        ccell.setCellValue(nullSafe(p.getUtility_type_fk()));
+//        refRowNo++;
+//    }
+//    refSheet.setColumnWidth(col, 25 * 256);
+//
+// // Utility Category
+//    col = col + 2;
+//    cell = headerRow.createCell(col);
+//    cell.setCellStyle(greenStyle);
+//    cell.setCellValue("Utility Category");
+//    refRowNo = 1;
+//    for (UtilityShifting p : safeList(utilityCategoryList)) {
+//        XSSFRow r = refSheet.getRow(refRowNo);
+//        if (r == null) r = refSheet.createRow(refRowNo);
+//        Cell ccell = r.createCell(col);
+//        ccell.setCellStyle(sectionStyle);
+//        ccell.setCellValue(nullSafe(p.getUtility_category_fk()));
+//        refRowNo++;
+//    }
+//    refSheet.setColumnWidth(col, 25 * 256);
+//    
+//    // Impacted Contract
+//    col = col + 2;
+//    cell = headerRow.createCell(col);
+//    cell.setCellStyle(greenStyle);
+//    cell.setCellValue("Impacted Contract");
+//    refRowNo = 1;
+//    for (UtilityShifting p : safeList(impactedContractsList)) {
+//        XSSFRow r = refSheet.getRow(refRowNo);
+//        if (r == null) r = refSheet.createRow(refRowNo);
+//        Cell ccell = r.createCell(col);
+//        ccell.setCellStyle(sectionStyle);
+//        ccell.setCellValue(nullSafe(p.getContract_short_name()));
+//        refRowNo++;
+//    }
+//    refSheet.setColumnWidth(col, 25 * 256);
+//
+//    // Requirement stage
+//    col = col + 2;
+//    cell = headerRow.createCell(col);
+//    cell.setCellStyle(greenStyle);
+//    cell.setCellValue("Requirement stage ");
+//    refRowNo = 1;
+//    for (UtilityShifting p : safeList(reqStageList)) {
+//        XSSFRow r = refSheet.getRow(refRowNo);
+//        if (r == null) r = refSheet.createRow(refRowNo);
+//        Cell ccell = r.createCell(col);
+//        ccell.setCellStyle(sectionStyle);
+//        ccell.setCellValue(nullSafe(p.getRequirement_stage_fk()));
+//        refRowNo++;
+//    }
+//    refSheet.setColumnWidth(col, 25 * 256);
+//
+//    // Impacted Element
+//    col = col + 2;
+//    cell = headerRow.createCell(col);
+//    cell.setCellStyle(greenStyle);
+//    cell.setCellValue("Impacted Element");
+//    refRowNo = 1;
+//    for (UtilityShifting p : safeList(impactedElementList)) {
+//        XSSFRow r = refSheet.getRow(refRowNo);
+//        if (r == null) r = refSheet.createRow(refRowNo);
+//        Cell ccell = r.createCell(col);
+//        ccell.setCellStyle(sectionStyle);
+//        ccell.setCellValue(nullSafe(p.getImpacted_element()));
+//        refRowNo++;
+//    }
+//    refSheet.setColumnWidth(col, 25 * 256);
+//
+//    // Status
+//    col = col + 2;
+//    cell = headerRow.createCell(col);
+//    cell.setCellStyle(greenStyle);
+//    cell.setCellValue("Status");
+//    refRowNo = 1;
+//    for (UtilityShifting p : safeList(statusList)) {
+//        XSSFRow r = refSheet.getRow(refRowNo);
+//        if (r == null) r = refSheet.createRow(refRowNo);
+//        Cell ccell = r.createCell(col);
+//        ccell.setCellStyle(sectionStyle);
+//        ccell.setCellValue(nullSafe(p.getShifting_status_fk()));
+//        refRowNo++;
+//    }
+//    refSheet.setColumnWidth(col, 25 * 256);
 
     // set sensible column widths for main sheets
     for (int columnIndex = 0; columnIndex < firstHeaderStringArr.length; columnIndex++) {

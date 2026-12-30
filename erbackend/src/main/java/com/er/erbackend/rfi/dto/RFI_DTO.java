@@ -53,7 +53,7 @@ public class RFI_DTO {
 	private String structureName;
 	
 	private String item;
-	private List<String> materialIds;
+	//private List<String> materialIds;
 	private String batchNo;
 
 
@@ -85,7 +85,7 @@ public class RFI_DTO {
 	private String boqItemRequired;
 	private String boqItem;
 	
-	private String materialCode;
+	private String material;
 	private List<Long> testIds;
 	private List<String> selectedActivities;
 	private List<String> selectedRfiDescriptions;

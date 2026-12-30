@@ -184,6 +184,12 @@ public class RFI {
     @Column(name = "layer")
     private String layer;
     
+    @Column(name = "material_code", length = 40)
+    private String materialCode;
+
+    @Column(name = "test_id", length = 500)
+    private String testIds;
+
     @OneToMany(mappedBy = "rfi", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
     private List<WorksRfiActivity> worksRfiActivities = new ArrayList<>();

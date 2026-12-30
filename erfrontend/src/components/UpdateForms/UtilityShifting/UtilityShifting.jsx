@@ -2,12 +2,13 @@ import React, { useState, useEffect, useRef, useContext } from "react";
 import Select from "react-select";
 import styles from './UtilityShifting.module.css';
 import { CirclePlus } from "lucide-react";
-import { LuCloudDownload, LuUpload, LuDownload, LuSearch, LuChevronLeft, LuChevronRight } from "react-icons/lu";
+import { LuCloudDownload, LuUpload, LuDownload, LuSearch, LuChevronLeft, LuChevronRight, LuLoaderCircle } from "react-icons/lu";
 import { MdEditNote } from "react-icons/md";
 import api from "../../../api/axiosInstance";
-import { Outlet, useNavigate, useLocation } from "react-router-dom"; 
+import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { API_BASE_URL } from "../../../config";
 import { RefreshContext } from "../../../context/RefreshContext";
+import Loader from "../../Shared/Loader/Loader";
 
 export default function UtilityShifting() {
   const location = useLocation();
@@ -21,12 +22,14 @@ export default function UtilityShifting() {
   const [uploadMessage, setUploadMessage] = useState({ type: '', text: '' });
   const [loading, setLoading] = useState(false);
   const [filterOptions, setFilterOptions] = useState({
+    project: [],
     location: [],
     category: [],
     utilityType: [],
     status: []
   });
   const [filtersLoading, setFiltersLoading] = useState({
+    project: false,
     location: false,
     category: false,
     utilityType: false,
@@ -44,6 +47,7 @@ export default function UtilityShifting() {
     totalRecords: 0
   });
   const [filters, setFilters] = useState({
+    project: "",
     location: "",
     category: "",
     utilityType: "",
@@ -51,25 +55,30 @@ export default function UtilityShifting() {
   });
   const [searchParameter, setSearchParameter] = useState("");
   const [uploadSearchParameter, setUploadSearchParameter] = useState("");
-  const [downloadLoading, setDownloadLoading] = useState(false); 
+  const [downloadLoading, setDownloadLoading] = useState(false);
+  // const [exportLoading, setExportLoading] = useState(false);
+
+  // useEffect(() => {
+  //   fetchFilterOptions();
+  //   fetchUtilityShiftingList();
+  //   fetchUploadedFilesList();
+  // }, []);
 
   useEffect(() => {
-    fetchFilterOptions();
+    // if (refresh) {
+    console.log("🔄 Refresh triggered, refetching data...");
     fetchUtilityShiftingList();
     fetchUploadedFilesList();
-  }, []);
-
-  useEffect(() => {
-    if (refresh) {
-      console.log("🔄 Refresh triggered, refetching data...");
-      fetchUtilityShiftingList();
-      fetchUploadedFilesList();
-    }
+    // }
   }, [refresh]);
 
   useEffect(() => {
+    fetchFilterOptions();
+  }, [refresh, filters]);
+
+  useEffect(() => {
     setPagination(prev => ({ ...prev, pageNumber: 1 }));
-  }, [filters.location, filters.category, filters.utilityType, filters.status]);
+  }, [filters.project, filters.location, filters.category, filters.utilityType, filters.status]);
 
   useEffect(() => {
     fetchUtilityShiftingList();
@@ -83,7 +92,7 @@ export default function UtilityShifting() {
         setPagination(prev => ({ ...prev, pageNumber: 1 }));
       }
     }, 500);
-    
+
     return () => clearTimeout(timeoutId);
   }, [searchParameter]);
 
@@ -91,12 +100,20 @@ export default function UtilityShifting() {
     filterUploadedFiles();
   }, [uploadSearchParameter, uploadedFilesList, uploadPagination.pageNumber, uploadPagination.pageDisplayLength]);
 
+  useEffect(() => {
+    if (uploadMessage?.text?.length && uploadMessage?.type?.length) {
+      setTimeout(() => {
+        setUploadMessage({ type: '', text: '' });
+      }, 3000);
+    }
+  }, [uploadMessage.text, uploadMessage.type]);
+
   const filterUploadedFiles = () => {
     let filtered = uploadedFilesList;
-    
+
     if (uploadSearchParameter) {
       const searchLower = uploadSearchParameter.toLowerCase();
-      filtered = filtered.filter(file => 
+      filtered = filtered.filter(file =>
         (file.filePath && file.filePath.toLowerCase().includes(searchLower)) ||
         (file.status && file.status.toLowerCase().includes(searchLower)) ||
         (file.remarks && file.remarks.toLowerCase().includes(searchLower)) ||
@@ -105,12 +122,12 @@ export default function UtilityShifting() {
         (file.uploaded_file && file.uploaded_file.toLowerCase().includes(searchLower))
       );
     }
-    
+
     setUploadPagination(prev => ({
       ...prev,
       totalRecords: filtered.length
     }));
-    
+
     const startIndex = (uploadPagination.pageNumber - 1) * uploadPagination.pageDisplayLength;
     const endIndex = startIndex + uploadPagination.pageDisplayLength;
     setFilteredUploadedFiles(filtered.slice(startIndex, endIndex));
@@ -121,7 +138,6 @@ export default function UtilityShifting() {
     const delta = 2; // Number of pages to show before and after current page
     const range = [];
     const rangeWithDots = [];
-    let l;
 
     for (let i = 1; i <= totalPages; i++) {
       if (i === 1 || i === totalPages || (i >= currentPage - delta && i <= currentPage + delta)) {
@@ -142,13 +158,23 @@ export default function UtilityShifting() {
   const fetchFilterOptions = async () => {
     try {
       setFiltersLoading({
+        project: true,
         location: true,
         category: true,
         utilityType: true,
         status: true
       });
 
+      const filterBody = {
+        project_id_fk: filters.project || '',
+        location_name: filters.location || '',
+        utility_category_fk: filters.category || '',
+        utility_type_fk: filters.utilityType || '',
+        shifting_status_fk: filters.status || ''
+      };
+
       const filterEndpoints = [
+        { key: 'project', url: '/ajax/getProjectListFilter', backendField: 'project_id_fk' },
         { key: 'location', url: '/ajax/getLocationListFilter', backendField: 'location_name' },
         { key: 'category', url: '/ajax/getUtilityCategoryListFilter', backendField: 'utility_category_fk' },
         { key: 'utilityType', url: '/ajax/getUtilityTypeListFilter', backendField: 'utility_type_fk' },
@@ -158,9 +184,9 @@ export default function UtilityShifting() {
       const requests = filterEndpoints.map(async (endpoint) => {
         try {
           const response = await api.post(
-            `${API_BASE_URL}/utility-shifting${endpoint.url}`, 
-            {},
-            { 
+            `${API_BASE_URL}/utility-shifting${endpoint.url}`,
+            filterBody,
+            {
               withCredentials: true,
               headers: {
                 'Content-Type': 'application/json',
@@ -174,6 +200,10 @@ export default function UtilityShifting() {
               let value = '';
 
               switch (endpoint.key) {
+                case 'project':
+                  label = item.project_name;
+                  value = item.project_id_fk;
+                  break;
                 case 'location':
                   label = item.location_name || item.name || item.location_fk || 'Unknown Location';
                   value = item.location_id || item.location_name || item.location_fk || '';
@@ -200,9 +230,9 @@ export default function UtilityShifting() {
                 return null;
               }
 
-              return { 
-                label: label.toString(), 
-                value: value.toString() 
+              return {
+                label: label.toString(),
+                value: value.toString()
               };
             }).filter(option => option !== null);
 
@@ -214,22 +244,22 @@ export default function UtilityShifting() {
             return { key: endpoint.key, options: optionsWithEmpty };
           } else {
             console.warn(`⚠️ ${endpoint.key} response is not an array:`, response.data);
-            return { 
-              key: endpoint.key, 
-              options: [{ value: "", label: `Select ${endpoint.key}` }] 
+            return {
+              key: endpoint.key,
+              options: [{ value: "", label: `Select ${endpoint.key}` }]
             };
           }
         } catch (error) {
           console.error(`❌ Error fetching ${endpoint.key} options:`, error);
-          return { 
-            key: endpoint.key, 
-            options: [{ value: "", label: `Select ${endpoint.key}` }] 
+          return {
+            key: endpoint.key,
+            options: [{ value: "", label: `Select ${endpoint.key}` }]
           };
         }
       });
 
       const results = await Promise.all(requests);
-      
+
       const newFilterOptions = { ...filterOptions };
       results.forEach(result => {
         newFilterOptions[result.key] = result.options;
@@ -240,6 +270,7 @@ export default function UtilityShifting() {
       console.error("❌ Error fetching filter options:", error);
     } finally {
       setFiltersLoading({
+        project: false,
         location: false,
         category: false,
         utilityType: false,
@@ -251,12 +282,13 @@ export default function UtilityShifting() {
   const fetchUtilityShiftingList = async () => {
     try {
       setLoading(true);
-      
+
       const startIndex = (pagination.pageNumber - 1) * pagination.pageDisplayLength;
-      
+
       const requestBody = {
+        project_id_fk: filters.project || '',
         location_name: filters.location || '',
-        utility_category_fk: filters.category || '', 
+        utility_category_fk: filters.category || '',
         utility_type_fk: filters.utilityType || '',
         shifting_status_fk: filters.status || ''
       };
@@ -268,9 +300,9 @@ export default function UtilityShifting() {
       });
 
       const response = await api.post(
-        `${API_BASE_URL}/utility-shifting/ajax/getUtilityShiftingList?${queryParams.toString()}`, 
+        `${API_BASE_URL}/utility-shifting/ajax/getUtilityShiftingList?${queryParams.toString()}`,
         requestBody,
-        { 
+        {
           withCredentials: true,
           headers: {
             'Content-Type': 'application/json',
@@ -300,9 +332,9 @@ export default function UtilityShifting() {
   const fetchUploadedFilesList = async () => {
     try {
       const response = await api.post(
-        `${API_BASE_URL}/utility-shifting/ajax/getUtilityShiftingUploadsList`, 
-        {}, 
-        { 
+        `${API_BASE_URL}/utility-shifting/ajax/getUtilityShiftingUploadsList`,
+        {},
+        {
           withCredentials: true,
           headers: {
             'Content-Type': 'application/json',
@@ -322,6 +354,7 @@ export default function UtilityShifting() {
   };
 
   const handleSampleDownload = async () => {
+    setDownloadLoading(true);
     try {
       // Call backend endpoint that generates the template dynamically
       const response = await api.get(
@@ -349,9 +382,10 @@ export default function UtilityShifting() {
       // Cleanup
       link.remove();
       window.URL.revokeObjectURL(url);
-
+      setDownloadLoading(false);
       console.log('✅ Template downloaded successfully');
     } catch (error) {
+      setDownloadLoading(false);
       console.error('❌ Error downloading template:', error);
       alert('Failed to download template. Please try again.');
     }
@@ -406,7 +440,7 @@ export default function UtilityShifting() {
 
       if (response.data) {
         const responseData = response.data;
-        
+
         if (responseData.success) {
           setUploadMessage({
             type: 'success',
@@ -414,7 +448,7 @@ export default function UtilityShifting() {
           });
           fetchUtilityShiftingList();
           fetchUploadedFilesList();
-        } 
+        }
         else if (responseData.error) {
           setUploadMessage({
             type: 'error',
@@ -424,7 +458,7 @@ export default function UtilityShifting() {
         else {
           const keys = Object.keys(responseData);
           let foundMessage = false;
-          
+
           for (const key of keys) {
             const value = responseData[key];
             if (value && typeof value === 'string') {
@@ -447,7 +481,7 @@ export default function UtilityShifting() {
               }
             }
           }
-          
+
           if (!foundMessage) {
             const firstKey = keys[0];
             if (firstKey) {
@@ -462,12 +496,12 @@ export default function UtilityShifting() {
 
     } catch (error) {
       console.error('Upload error:', error);
-      
+
       let errorMessage = 'Upload failed! Please try again.';
-      
+
       if (error.response) {
         const serverError = error.response.data;
-        
+
         if (typeof serverError === 'object') {
           if (serverError.error) {
             errorMessage = serverError.error;
@@ -487,7 +521,7 @@ export default function UtilityShifting() {
       } else {
         errorMessage = error.message;
       }
-      
+
       setUploadMessage({
         type: 'error',
         text: errorMessage
@@ -532,16 +566,17 @@ export default function UtilityShifting() {
   };
 
   const handleAdd = () => navigate("add-utility-shifting");
-  
-  const handleEdit = (utilityShifting) => navigate("add-utility-shifting", { 
-    state: { 
+
+  const handleEdit = (utilityShifting) => navigate("add-utility-shifting", {
+    state: {
       utility_shifting_id: utilityShifting.utility_shifting_id,
-      design: utilityShifting 
-    } 
+      design: utilityShifting
+    }
   });
 
   const handleClearFilters = () => {
     setFilters({
+      project: "",
       location: "",
       category: "",
       utilityType: "",
@@ -568,12 +603,14 @@ export default function UtilityShifting() {
 
   const exportUtilityShifting = () => {
     const {
-      location,     
-      category,   
-      utilityType,  
-      status       
+      project,
+      location,
+      category,
+      utilityType,
+      status
     } = filters;
-   
+
+    document.getElementById("exportProject_id_fk").value = project || "";
     document.getElementById("exportLocation_name").value = location || "";
     document.getElementById("exportUtility_category_fk").value = category || "";
     document.getElementById("exportUtility_type_fk").value = utilityType || "";
@@ -590,6 +627,7 @@ export default function UtilityShifting() {
         method="POST"
         style={{ display: "none" }}
       >
+        <input type="hidden" id="exportProject_id_fk" name="project_id_fk" />
         <input type="hidden" id="exportLocation_name" name="location_name" />
         <input type="hidden" id="exportUtility_category_fk" name="utility_category_fk" />
         <input type="hidden" id="exportUtility_type_fk" name="utility_type_fk" />
@@ -600,23 +638,22 @@ export default function UtilityShifting() {
         <div className="pageHeading">
           <h2>Utility Shifting</h2>
           <div className="rightBtns">
-		  <button 
-		    className="btn-2 transparent-btn" 
-		    onClick={handleSampleDownload}
-		    disabled={downloadLoading}  // Disabled while downloading
-		    title="Download Template"
-		  >
-		    {downloadLoading ? (
-		      <div className="spinner-border spinner-border-sm" role="status">
-		        <span className="visually-hidden">Loading...</span>
-		      </div>
-		    ) : (
-		      <LuDownload size={16} />
-		    )}
-		  </button>
-            
-            <button 
-              className="btn btn-primary" 
+            <button
+              className="btn-2 transparent-btn"
+              onClick={handleSampleDownload}
+              disabled={downloadLoading}
+              aria-busy={downloadLoading}
+              aria-label="Download Template"
+            >
+              {downloadLoading ? (
+                <LuLoaderCircle size={16} className={styles.spin} />
+              ) : (
+                <LuDownload size={16} />
+              )}
+            </button>
+
+            <button
+              className="btn btn-primary"
               onClick={handleUploadClick}
               disabled={uploadLoading}
             >
@@ -633,7 +670,7 @@ export default function UtilityShifting() {
                 </>
               )}
             </button>
-            
+
             <input
               type="file"
               ref={fileInputRef}
@@ -641,7 +678,7 @@ export default function UtilityShifting() {
               accept=".xlsx,.xls"
               style={{ display: 'none' }}
             />
-            
+
             <button className="btn btn-primary" onClick={handleAdd}>
               <CirclePlus size={16} /> Add
             </button>
@@ -651,13 +688,13 @@ export default function UtilityShifting() {
           </div>
         </div>
       )}
-      
+
       {uploadMessage.text && (
         <div className={`alert ${uploadMessage.type === 'success' ? 'alert-success' : uploadMessage.type === 'error' ? 'alert-danger' : 'alert-info'} mt-3`}>
           <div dangerouslySetInnerHTML={{ __html: uploadMessage.text }} />
         </div>
       )}
-      
+
       {!isUtilityShiftingForm && (
         <div className="innerPage">
           <div className={styles.filterRow}>
@@ -672,8 +709,8 @@ export default function UtilityShifting() {
                       handleFilterChange(key, selectedOption?.value || "")
                     }
                     placeholder={
-                      filtersLoading[key] 
-                        ? `Loading ${key}...` 
+                      filtersLoading[key]
+                        ? `Loading ${key}...`
                         : `Select ${key}`
                     }
                     isDisabled={filtersLoading[key]}
@@ -703,7 +740,7 @@ export default function UtilityShifting() {
                   />
                 </div>
               ))}
-              
+
               <button className={`btn btn-outline-secondary ${styles.clearFilterBtn}`} onClick={handleClearFilters}>
                 <span className={styles.clearFilterIcon}>×</span>
                 Clear Filters
@@ -723,254 +760,242 @@ export default function UtilityShifting() {
               </div>
             </div>
           </div>
-          
-          {loading && (
-            <div className="text-center p-3">
-              <div className="spinner-border text-primary" role="status">
-                <span className="visually-hidden">Loading...</span>
+
+          <div className={`dataTable ${styles.tableWrapper}`}>
+            <table className={styles.designTable}>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Description</th>
+                  <th>Utility Type</th>
+                  <th>Custodian</th>
+                  <th>HOD</th>
+                  <th>Execution Agency</th>
+                  <th>Status</th>
+                  <th>Last Update</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? <Loader /> :
+                  utilityShiftingList.length > 0 ? (
+                    utilityShiftingList.map((us, index) => (
+                      <tr key={index}>
+                        <td>{us.utility_shifting_id}</td>
+                        <td>{us.utility_description}</td>
+                        <td>{us.utility_type_fk}</td>
+                        <td>{us.custodian}</td>
+                        <td>{us.user_name}</td>
+                        <td>{us.execution_agency_fk}</td>
+                        <td>{us.shifting_status_fk}</td>
+                        <td>{us.modified_date}</td>
+                        <td>
+                          <button
+                            className="btn btn-sm btn-outline-primary"
+                            onClick={() => handleEdit(us)}
+                          >
+                            <MdEditNote size="22" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="9" style={{ textAlign: "center" }}>
+                        No records found
+                      </td>
+                    </tr>
+                  )}
+              </tbody>
+            </table>
+          </div>
+
+          {utilityShiftingList.length > 0 && (
+            <div className={styles.pagination}>
+              <div className={styles.paginationInfo}>
+                Showing {startRecord} to {endRecord} of {pagination.totalRecords} entries
+                {searchParameter && ` (filtered by: "${searchParameter}")`}
               </div>
-              <p className="mt-2">Loading utility shifting data...</p>
+              <div className={styles.paginationControls}>
+                <button
+                  className="btn btn-sm btn-outline-primary d-flex align-items-center"
+                  disabled={pagination.pageNumber === 1}
+                  onClick={() => handlePageChange(pagination.pageNumber - 1)}
+                  title="Previous Page"
+                >
+                  <LuChevronLeft size={16} />
+                </button>
+
+                <div className="d-flex align-items-center">
+                  {generatePageNumbers(pagination.pageNumber, totalPages).map((page, index) => (
+                    page === '...' ? (
+                      <span key={`ellipsis-${index}`} className="mx-1">...</span>
+                    ) : (
+                      <button
+                        key={page}
+                        className={`btn btn-sm mx-1 ${pagination.pageNumber === page ? 'btn-primary' : 'btn-outline-primary'}`}
+                        onClick={() => handlePageChange(page)}
+                      >
+                        {page}
+                      </button>
+                    )
+                  ))}
+                </div>
+
+                <button
+                  className="btn btn-sm btn-outline-primary d-flex align-items-center"
+                  disabled={pagination.pageNumber === totalPages}
+                  onClick={() => handlePageChange(pagination.pageNumber + 1)}
+                  title="Next Page"
+                >
+                  <LuChevronRight size={16} />
+                </button>
+              </div>
+              <div className={styles.pageSize}>
+                <span className="me-2">Show:</span>
+                <select
+                  value={pagination.pageDisplayLength}
+                  onChange={handlePageSizeChange}
+                  className="form-select form-select-sm"
+                >
+                  <option value="10">10</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              </div>
             </div>
           )}
-          
-          {!loading && (
-            <>
-              <div className={`dataTable ${styles.tableWrapper}`}>
-                <table className={styles.designTable}>
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>Description</th>
-                      <th>Utility Type</th>
-                      <th>Custodian</th>
-                      <th>HOD</th>
-                      <th>Execution Agency</th>
-                      <th>Status</th>
-                      <th>Last Update</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {utilityShiftingList.length > 0 ? (
-                      utilityShiftingList.map((us, index) => (
-                        <tr key={index}>
-                          <td>{us.utility_shifting_id}</td>
-                          <td>{us.utility_description}</td>
-                          <td>{us.utility_type_fk}</td>
-                          <td>{us.custodian}</td>
-                          <td>{us.user_name}</td>
-                          <td>{us.execution_agency_fk}</td>
-                          <td>{us.shifting_status_fk}</td>
-                          <td>{us.modified_date}</td>
-                          <td>
-                            <button
-                              className="btn btn-sm btn-outline-primary"
-                              onClick={() => handleEdit(us)}
-                            >
-                              <MdEditNote size="22" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan="9" style={{ textAlign: "center" }}>
-                          No records found
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+          <br />
+          <br />
 
-              {utilityShiftingList.length > 0 && (
-                <div className={styles.pagination}>
-                  <div className={styles.paginationInfo}>
-                    Showing {startRecord} to {endRecord} of {pagination.totalRecords} entries
-                    {searchParameter && ` (filtered by: "${searchParameter}")`}
-                  </div>
-                  <div className={styles.paginationControls}>
-                    <button 
-                      className="btn btn-sm btn-outline-primary d-flex align-items-center"
-                      disabled={pagination.pageNumber === 1}
-                      onClick={() => handlePageChange(pagination.pageNumber - 1)}
-                      title="Previous Page"
-                    >
-                      <LuChevronLeft size={16} />
-                    </button>
-                    
-                    <div className="d-flex align-items-center">
-                      {generatePageNumbers(pagination.pageNumber, totalPages).map((page, index) => (
-                        page === '...' ? (
-                          <span key={`ellipsis-${index}`} className="mx-1">...</span>
-                        ) : (
-                          <button
-                            key={page}
-                            className={`btn btn-sm mx-1 ${pagination.pageNumber === page ? 'btn-primary' : 'btn-outline-primary'}`}
-                            onClick={() => handlePageChange(page)}
+          <div className="pageHeading">
+            <h2>Uploaded Utility Shifting Data</h2>
+            <div className="rightBtns">
+              <button className="btn-2 transparent-btn hidden">
+                <LuDownload size={16} />
+              </button>
+            </div>
+          </div>
+          <br />
+
+          <div className={styles.uploadSearchSection}>
+            <div className={styles.uploadSearchContainer}>
+              <div className={styles.uploadSearchBox}>
+                <LuSearch className={styles.uploadSearchIcon} size={18} />
+                <input
+                  type="text"
+                  placeholder="Search uploaded files"
+                  value={uploadSearchParameter}
+                  onChange={handleUploadSearchChange}
+                  className={`form-control ${styles.uploadSearchInput}`}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className={`dataTable ${styles.tableWrapper}`}>
+            <table className={styles.uploadedDesignTable}>
+              <thead>
+                <tr>
+                  <th>Uploaded File</th>
+                  <th>Status</th>
+                  <th>Remarks</th>
+                  <th>Uploaded By</th>
+                  <th>Uploaded On</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUploadedFiles.length > 0 ? (
+                  filteredUploadedFiles.map((uf, index) => (
+                    <tr key={index}>
+                      <td>
+                        {uf.uploaded_file ? (
+                          <a
+                            href={`/UTILITY_UPLOADED_FILES/${uf.uploaded_file}`}
+                            download
+                            style={{ color: "blue", textDecoration: "underline" }}
                           >
-                            {page}
-                          </button>
-                        )
-                      ))}
-                    </div>
-                    
-                    <button 
-                      className="btn btn-sm btn-outline-primary d-flex align-items-center"
-                      disabled={pagination.pageNumber === totalPages}
-                      onClick={() => handlePageChange(pagination.pageNumber + 1)}
-                      title="Next Page"
-                    >
-                      <LuChevronRight size={16} />
-                    </button>
-                  </div>
-                  <div className={styles.pageSize}>
-                    <span className="me-2">Show:</span>
-                    <select 
-                      value={pagination.pageDisplayLength} 
-                      onChange={handlePageSizeChange}
-                      className="form-select form-select-sm"
-                    >
-                      <option value="10">10</option>
-                      <option value="25">25</option>
-                      <option value="50">50</option>
-                      <option value="100">100</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              <br />
-              <br />
-              
-              <div className="pageHeading">
-                <h2>Uploaded Utility Shifting Data</h2>
-                <div className="rightBtns">
-                  <button className="btn-2 transparent-btn hidden">
-                    <LuDownload size={16} />
-                  </button>
-                </div>
-              </div>
-              <br />
-              
-              <div className={styles.uploadSearchSection}>
-                <div className={styles.uploadSearchContainer}>
-                  <div className={styles.uploadSearchBox}>
-                    <LuSearch className={styles.uploadSearchIcon} size={18} />
-                    <input
-                      type="text"
-                      placeholder="Search uploaded files"
-                      value={uploadSearchParameter}
-                      onChange={handleUploadSearchChange}
-                      className={`form-control ${styles.uploadSearchInput}`}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className={`dataTable ${styles.tableWrapper}`}>
-                <table className={styles.uploadedDesignTable}>
-                  <thead>
-                    <tr>
-                      <th>Uploaded File</th>
-                      <th>Status</th>
-                      <th>Remarks</th>
-                      <th>Uploaded By</th>
-                      <th>Uploaded On</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredUploadedFiles.length > 0 ? (
-                      filteredUploadedFiles.map((uf, index) => (
-                        <tr key={index}>
-                          <td>
-                            {uf.uploaded_file ? (
-                              <a
-                                href={`/UTILITY_UPLOADED_FILES/${uf.uploaded_file}`}
-                                download
-                                style={{ color: "blue", textDecoration: "underline" }}
-                              >
-                                {uf.uploaded_file}
-                              </a>
-                            ) : (
-                              ""
-                            )}
-                          </td>
-                          <td>{uf.status}</td>
-                          <td>{uf.remarks}</td>
-                          <td>{uf.uploaded_by_user_id_fk}</td>
-                          <td>{uf.uploaded_on}</td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan="5" style={{ textAlign: "center" }}>
-                          {uploadedFilesList.length === 0 ? 'No uploaded files found' : 'No files match your search'}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {uploadedFilesList.length > 0 && (
-                <div className={styles.pagination}>
-                  <div className={styles.paginationInfo}>
-                    Showing {uploadStartRecord} to {uploadEndRecord} of {uploadPagination.totalRecords} entries
-                    {uploadSearchParameter && ` (filtered from ${uploadedFilesList.length} total entries)`}
-                  </div>
-                  <div className={styles.paginationControls}>
-                    <button 
-                      className="btn btn-sm btn-outline-primary d-flex align-items-center"
-                      disabled={uploadPagination.pageNumber === 1}
-                      onClick={() => handleUploadPageChange(uploadPagination.pageNumber - 1)}
-                      title="Previous Page"
-                    >
-                      <LuChevronLeft size={16} />
-                    </button>
-                    
-                    <div className="d-flex align-items-center">
-                      {generatePageNumbers(uploadPagination.pageNumber, uploadTotalPages).map((page, index) => (
-                        page === '...' ? (
-                          <span key={`ellipsis-${index}`} className="mx-1">...</span>
+                            {uf.uploaded_file}
+                          </a>
                         ) : (
-                          <button
-                            key={page}
-                            className={`btn btn-sm mx-1 ${uploadPagination.pageNumber === page ? 'btn-primary' : 'btn-outline-primary'}`}
-                            onClick={() => handleUploadPageChange(page)}
-                          >
-                            {page}
-                          </button>
-                        )
-                      ))}
-                    </div>
-                    
-                    <button 
-                      className="btn btn-sm btn-outline-primary d-flex align-items-center"
-                      disabled={uploadPagination.pageNumber === uploadTotalPages}
-                      onClick={() => handleUploadPageChange(uploadPagination.pageNumber + 1)}
-                      title="Next Page"
-                    >
-                      <LuChevronRight size={16} />
-                    </button>
-                  </div>
-                  <div className={styles.pageSize}>
-                    <span className="me-2">Show:</span>
-                    <select 
-                      value={uploadPagination.pageDisplayLength} 
-                      onChange={handleUploadPageSizeChange}
-                      className="form-select form-select-sm"
-                    >
-                      <option value="10">10</option>
-                      <option value="25">25</option>
-                      <option value="50">50</option>
-                      <option value="100">100</option>
-                    </select>
-                  </div>
+                          ""
+                        )}
+                      </td>
+                      <td>{uf.status}</td>
+                      <td>{uf.remarks}</td>
+                      <td>{uf.uploaded_by_user_id_fk}</td>
+                      <td>{uf.uploaded_on}</td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="5" style={{ textAlign: "center" }}>
+                      {uploadedFilesList.length === 0 ? 'No uploaded files found' : 'No files match your search'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {uploadedFilesList.length > 0 && (
+            <div className={styles.pagination}>
+              <div className={styles.paginationInfo}>
+                Showing {uploadStartRecord} to {uploadEndRecord} of {uploadPagination.totalRecords} entries
+                {uploadSearchParameter && ` (filtered from ${uploadedFilesList.length} total entries)`}
+              </div>
+              <div className={styles.paginationControls}>
+                <button
+                  className="btn btn-sm btn-outline-primary d-flex align-items-center"
+                  disabled={uploadPagination.pageNumber === 1}
+                  onClick={() => handleUploadPageChange(uploadPagination.pageNumber - 1)}
+                  title="Previous Page"
+                >
+                  <LuChevronLeft size={16} />
+                </button>
+
+                <div className="d-flex align-items-center">
+                  {generatePageNumbers(uploadPagination.pageNumber, uploadTotalPages).map((page, index) => (
+                    page === '...' ? (
+                      <span key={`ellipsis-${index}`} className="mx-1">...</span>
+                    ) : (
+                      <button
+                        key={page}
+                        className={`btn btn-sm mx-1 ${uploadPagination.pageNumber === page ? 'btn-primary' : 'btn-outline-primary'}`}
+                        onClick={() => handleUploadPageChange(page)}
+                      >
+                        {page}
+                      </button>
+                    )
+                  ))}
                 </div>
-              )}
-            </>
+
+                <button
+                  className="btn btn-sm btn-outline-primary d-flex align-items-center"
+                  disabled={uploadPagination.pageNumber === uploadTotalPages}
+                  onClick={() => handleUploadPageChange(uploadPagination.pageNumber + 1)}
+                  title="Next Page"
+                >
+                  <LuChevronRight size={16} />
+                </button>
+              </div>
+              <div className={styles.pageSize}>
+                <span className="me-2">Show:</span>
+                <select
+                  value={uploadPagination.pageDisplayLength}
+                  onChange={handleUploadPageSizeChange}
+                  className="form-select form-select-sm"
+                >
+                  <option value="10">10</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              </div>
+            </div>
           )}
+
         </div>
       )}
       <Outlet />

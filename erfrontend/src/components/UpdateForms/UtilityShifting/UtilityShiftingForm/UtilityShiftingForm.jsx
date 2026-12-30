@@ -10,13 +10,15 @@ import { MdOutlineDeleteSweep } from "react-icons/md";
 import { BiListPlus } from "react-icons/bi";
 import { RiAttachment2 } from "react-icons/ri";
 import { RefreshContext } from "../../../../context/RefreshContext";
+import Swal from "sweetalert2";
 
 export default function UtilityShiftingForm() {
   const navigate = useNavigate();
   const { state } = useLocation();
-  const { setRefresh } = useContext(RefreshContext);
+  const { refresh, setRefresh } = useContext(RefreshContext);
   const isEdit = Boolean(state?.design);
   const [isPrefilled, setIsPrefilled] = useState(false);
+
 
   const [dropdownData, setDropdownData] = useState({
     projectsList: [],
@@ -38,7 +40,6 @@ export default function UtilityShiftingForm() {
 
   const [reqStageList, setReqStageList] = useState([]);
   const [impactedElementList, setImpactedElementList] = useState([]);
-
   const [loading, setLoading] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
   const [editData, setEditData] = useState(null);
@@ -50,7 +51,7 @@ export default function UtilityShiftingForm() {
     handleSubmit,
     setValue,
     watch,
-    formState: { errors },
+    formState: { isSubmitSuccessful, errors },
   } = useForm({
     defaultValues: {
       project_id_fk: "",
@@ -94,6 +95,12 @@ export default function UtilityShiftingForm() {
     name: "attachments",
   });
 
+  useEffect(() => {
+    if (isSubmitSuccessful) {
+      navigate("/updateforms/utilityshifting");
+    }
+  }, [isSubmitSuccessful, refresh]);
+
   // Helper function to convert dd-MM-yyyy to yyyy-MM-dd
   const convertToHTMLDate = useCallback((dateString) => {
     if (!dateString) return "";
@@ -125,7 +132,7 @@ export default function UtilityShiftingForm() {
     }
   }, [setValue]);
 
- 
+
   const getImpactedElementList = useCallback(async (requirement_stage_fk) => {
     const impacted_contract_id_fk = watch('impacted_contract_id_fk')?.value;
     if (!requirement_stage_fk || !impacted_contract_id_fk) {
@@ -152,17 +159,17 @@ export default function UtilityShiftingForm() {
           `${API_BASE_URL}/utility-shifting/ajax/form/add-utility-shifting`,
           {}
         );
-		const data = response.data || {};
+        const data = response.data || {};
 
-		setDropdownData(data);
+        setDropdownData(data);
 
-		setProjectOptions(
-		  data.projectsList?.map(p => ({
-		    value: p.project_id_fk,   // use the field returned by your API
-		    label: `${p.project_id_fk}${p.project_name ? " - " + p.project_name : ""}`,
-		    work_code: p.work_code
-		  })) || []
-		);
+        setProjectOptions(
+          data.projectsList?.map(p => ({
+            value: p.project_id_fk,   // use the field returned by your API
+            label: `${p.project_id_fk}${p.project_name ? " - " + p.project_name : ""}`,
+            work_code: p.work_code
+          })) || []
+        );
       } catch (err) {
         console.error("❌ Error fetching dropdown data:", err);
         alert("Error loading form data");
@@ -208,7 +215,7 @@ export default function UtilityShiftingForm() {
     }
   }, [editData, dropdownData, isEdit, isPrefilled]);
 
-  
+
   useEffect(() => {
     if (dropdownData.reqStageList && dropdownData.reqStageList.length > 0) {
       setReqStageList(dropdownData.reqStageList);
@@ -217,7 +224,7 @@ export default function UtilityShiftingForm() {
       setImpactedElementList(dropdownData.impactedElementList);
     }
   }, [dropdownData]);
-  
+
   const prefillSelectField = useCallback((fieldName, config, design) => {
     if (!config || !config.data || design === undefined || design === null) return;
 
@@ -238,7 +245,7 @@ export default function UtilityShiftingForm() {
           itemVal?.toString() === designValue?.toString()) {
           return true;
         }
-      } catch (e) {}
+      } catch (e) { }
       return false;
     });
 
@@ -485,6 +492,8 @@ export default function UtilityShiftingForm() {
     }));
   }, []);
 
+
+
   const onSubmit = async (data) => {
     try {
       setFormLoading(true);
@@ -582,9 +591,16 @@ export default function UtilityShiftingForm() {
       });
 
       if (response.data) {
-        alert(`✅ Utility Shifting ${isEdit ? 'updated' : 'saved'} successfully!`);
         if (setRefresh) setRefresh(prev => !prev);
-        navigate("/updateforms/utilityshifting");
+        void Swal.fire({
+          toast: true,
+          position: "top-end",
+          title: `✅ Utility Shifting ${isEdit ? 'updated' : 'saved'} successfully!`,
+          icon: "success",
+          showConfirmButton: false,
+          timer: 2200,
+          timerProgressBar: true,
+        });
       } else {
         alert(`❌ Failed to ${isEdit ? 'update' : 'save'} Utility Shifting`);
       }
@@ -595,6 +611,9 @@ export default function UtilityShiftingForm() {
       setFormLoading(false);
     }
   };
+
+
+
 
   if (loading) {
     return <div className={styles.container}>Loading form data...</div>;
@@ -619,7 +638,7 @@ export default function UtilityShiftingForm() {
                   render={({ field }) => (
                     <Select
                       {...field}
-					options={projectOptions}
+                      options={projectOptions}
                       classNamePrefix="react-select"
                       placeholder="Select Project"
                       isSearchable
@@ -764,12 +783,12 @@ export default function UtilityShiftingForm() {
 
               <div className="form-field">
                 <label>Latitude</label>
-                <input {...register("latitude")} type="text" placeholder="Enter Latitude" />
+                <input {...register("latitude")} type="number" placeholder="Enter Latitude" step="0.0000000001" />
               </div>
 
               <div className="form-field">
                 <label>Longitude</label>
-                <input {...register("longitude")} type="text" placeholder="Enter Longitude" />
+                <input {...register("longitude")} type="number" placeholder="Enter Longitude" step="0.0000000001" />
               </div>
 
               {/* ✅ UPDATED: Impacted Contract - triggers cascade */}

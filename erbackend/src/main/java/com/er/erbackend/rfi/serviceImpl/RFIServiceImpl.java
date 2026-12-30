@@ -2570,52 +2570,48 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 //}
 
 	/** materialIds if sent, otherwise the ids of the material table rows. */
-	private List<String> resolveMaterialIds(RFI_DTO dto) {
-	    if (dto.getMaterialIds() != null && !dto.getMaterialIds().isEmpty()) {
-	        return dto.getMaterialIds();
-	    }
-	    if (dto.getMaterials() == null) {
-	        return new ArrayList<>();
-	    }
-	    return dto.getMaterials().stream()
-	            .map(row -> row.getId())
-	            .filter(id -> id != null && !id.isBlank())
-	            .collect(Collectors.toList());
-	}
+	// private String resolveMaterialIds(RFI_DTO dto) {
+	//     if (dto.getMaterial() != null && !dto.getMaterial().isEmpty()) {
+	//         return dto.getMaterial();
+	//     }
+		
+	  
+	//     return dto.getMaterial();
+	// }
 
-	private String resolveMaterialTaskCode(List<String> materialIds) {
+	// private String resolveMaterialTaskCode(String materialIds) {
 
-	    if (materialIds == null || materialIds.isEmpty()) {
-	        throw new RuntimeException(
-	            "At least one material must be selected for Material RFI."
-	        );
-	    }
+	//     if (materialIds == null || materialIds.isEmpty()) {
+	//         throw new RuntimeException(
+	//             "At least one material must be selected for Material RFI."
+	//         );
+	//     }
 
-	    Set<String> distinctCodes = new LinkedHashSet<>();
+	//     Set<String> distinctCodes = new LinkedHashSet<>();
 
-	    for (String materialId : materialIds) {
+	//     for (String materialId : materialIds) {
 
-	        if (materialId == null || materialId.trim().isEmpty()) {
-	            continue;
-	        }
+	//         if (materialId == null || materialId.trim().isEmpty()) {
+	//             continue;
+	//         }
 
-	        distinctCodes.add(materialId.trim());
-	    }
+	//         distinctCodes.add(materialId.trim());
+	//     }
 
-	    if (distinctCodes.isEmpty()) {
-	        throw new RuntimeException("Invalid Material ID.");
-	    }
+	//     if (distinctCodes.isEmpty()) {
+	//         throw new RuntimeException("Invalid Material ID.");
+	//     }
 
-	    if (distinctCodes.size() > 1) {
-	        System.err.println(
-	            "WARNING: Multiple materials selected "
-	            + distinctCodes
-	            + " -- using the first material ID for RFI generation."
-	        );
-	    }
+	//     if (distinctCodes.size() > 1) {
+	//         System.err.println(
+	//             "WARNING: Multiple materials selected "
+	//             + distinctCodes
+	//             + " -- using the first material ID for RFI generation."
+	//         );
+	//     }
 
-	    return distinctCodes.iterator().next();
-	}
+	//     return distinctCodes.iterator().next();
+	// }
 
 	private String buildRfiId(RFI_DTO dto, RfiCategory category) {
 
@@ -2630,7 +2626,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 
 	        case MATERIAL:
 	            prefix = "RFI_M";
-	            code = resolveMaterialTaskCode(resolveMaterialIds(dto));
+	            code = dto.getMaterial();
 	            break;
 
 	        case QUALITY_OR_SAFETY:
@@ -2960,9 +2956,9 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	        );
 	    }
 
-	    List<String> materialIds = resolveMaterialIds(dto);
+	    //String materialIds = resolveMaterialIds(dto);
 
-	    rfi.setMaterial(materialIds);
+	    rfi.setMaterialCode(dto.getMaterial());
 
 	    if (dto.getBatchNo() != null) {
 	        rfi.setBatchLotNo(dto.getBatchNo());
@@ -3133,6 +3129,21 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	        }
 	    }
 
+
+			  if (category == RfiCategory.MATERIAL) {
+
+	        if (dto.getMaterial() == null || dto.getMaterial().isBlank()) {
+	            throw new IllegalArgumentException("Material is required");
+	        }
+	        if (dto.getTestIds() == null || dto.getTestIds().isEmpty()) {
+	            throw new IllegalArgumentException("Select at least one test");
+	        }
+
+	        rfi.setMaterialCode(dto.getMaterial());
+	          rfi.setTestIds(dto.getTestIds().stream()
+	                .map(String::valueOf)
+	                .collect(Collectors.joining(",")));
+	    }
 
 		// =====================================================
 		// SAVE RFI
