@@ -854,6 +854,7 @@ export default function CreateMaterialRfi() {
             timeOfInspection: form.inspectionTime,
             materials: materialRows.map(item => ({
                 id: "",
+                materialName: item.materialName,
                 materialCode: item.id,
                 quantity: item.quantity,
                 unit: ""
