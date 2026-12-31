@@ -8252,22 +8252,27 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 
 				
 										
-										@Query(value = """
-											    SELECT
-											        a.id                  AS "itemId",
-											        a.loa_schedule_id     AS "scheduleId",
-											        a.schedule_code_desc  AS "scheduleName",
-											        a.serial_no           AS "serialNo",
-											        a.item_description    AS "description",
-											        a.item_code           AS "code",
-											        a.item_qty            AS "quantity",
-											        a.qty_unit            AS "unit"
-											    FROM boq_accepted_loa a
-											    WHERE a.contract_id = :contractId
-											      AND COALESCE(a.is_active, TRUE) = TRUE
-											      AND NULLIF(TRIM(a.item_code), '') IS NOT NULL
-											    ORDER BY a.id
-											    """, nativeQuery = true)
-										List<BillItemDTO> findBoqItemsByContractId(@Param("contractId") String contractId);			
+									    @Query(value = """
+									            SELECT * FROM (
+									                SELECT DISTINCT ON (a.schedule_code_desc, a.serial_no, a.item_code)
+									                    a.id                  AS "itemId",
+									                    a.loa_schedule_id     AS "scheduleId",
+									                    a.schedule_code_desc  AS "scheduleName",
+									                    a.serial_no           AS "serialNo",
+									                    a.item_description    AS "description",
+									                    a.item_code           AS "code",
+									                    a.item_qty            AS "quantity",
+									                    a.qty_unit            AS "unit"
+									                FROM boq_accepted_loa a
+									                WHERE a.contract_id = :contractId
+									                  AND COALESCE(a.is_active, TRUE) = TRUE
+									                  AND NULLIF(TRIM(a.item_code), '') IS NOT NULL
+									                ORDER BY a.schedule_code_desc, a.serial_no, a.item_code,
+									                         (NULLIF(TRIM(a.item_description), '') IS NULL),
+									                         a.id
+									            ) t
+									            ORDER BY t."itemId"
+									            """, nativeQuery = true)
+									    List<BillItemDTO> findBoqItemsByContractId(@Param("contractId") String contractId);		
 						
 }

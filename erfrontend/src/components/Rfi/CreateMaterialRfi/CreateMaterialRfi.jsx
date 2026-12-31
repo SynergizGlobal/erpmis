@@ -483,6 +483,7 @@ export default function CreateMaterialRfi() {
             .then(res => {
                 const rfi = res.data;
                 if (!rfi) return;
+                console.log({ rfi }, '***********EDIT***********');
 
                 setRfiIdentifier(rfi.rfi_Id ?? rfi.rfi_id ?? rfi.rfiId ?? "");
 
@@ -519,17 +520,14 @@ export default function CreateMaterialRfi() {
 
                 const savedMaterials = Array.isArray(rfi.materialsRfiList) ? rfi.materialsRfiList : [];
                 const savedMaterial = savedMaterials[0];
-                const materialCode = String(
-                    savedMaterial?.materialName ?? materialIdsFromDto[0] ??
-                    String(rfi.material ?? "").split(",")[0]
-                ).trim();
+                const materialCode = rfi.materialCode;
                 setMaterialRows(materialCode ? [{
                     id: materialCode,
                     materialName: `Material #${materialCode}`,
                     quantity: String(savedMaterial?.inspectionQuantity ?? ""),
                     unit: "",
                 }] : []);
-
+                setSelectedTestIds(rfi.testIds.split(',') || []);
                 setForm(prev => ({
                     ...prev,
                     project: rfi.project ?? "",
@@ -636,6 +634,7 @@ export default function CreateMaterialRfi() {
     const clearAllEnclosures = () => setSelectedEnclosures([]);
 
     const handleTestToggle = (idStr) => {
+        console.log({ idStr });
         setSelectedTestIds(prev =>
             prev.includes(idStr) ? prev.filter(id => id !== idStr) : [...prev, idStr]
         );
@@ -847,12 +846,18 @@ export default function CreateMaterialRfi() {
             alert(`Please enter Inspection Quantity for "${missingQty.materialName}".`);
             return;
         }
+        console.log({ materialRows });
 
         const payload = {
             ...form,
             dateOfInspection: form.inspectionDate,
             timeOfInspection: form.inspectionTime,
-            // materials: materialRows,
+            materials: materialRows.map(item => ({
+                id: "",
+                materialCode: item.id,
+                quantity: item.quantity,
+                unit: ""
+            })),
             // materialIds: materialRows.map(row => row.id),
             rfiDescriptions: selectedRfiDescriptions,
             enclosures: selectedEnclosures,

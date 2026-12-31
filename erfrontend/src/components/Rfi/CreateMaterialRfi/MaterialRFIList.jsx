@@ -119,8 +119,8 @@ function exportToCsv(rows, materialNameMap, itemNameMap) {
             item.timeOfInspection ?? "",
         ].filter(Boolean).join(" "),
         item.contractorSubmittedOn ??
-            item.contractor_submitted_date ??
-            "",
+        item.contractor_submitted_date ??
+        "",
 
         formatTextCell(item.rfiStatus ?? item.status),
     ]);
@@ -167,8 +167,8 @@ export default function MaterialRFIList() {
     const [searchTerm, setSearchTerm] = useState("");
     const [materialNameMap, setMaterialNameMap] = useState({});
     const [itemNameMap, setItemNameMap] = useState({});
-	
-	const [canCreateMaterial, setCanCreateMaterial] = useState(false);
+
+    const [canCreateMaterial, setCanCreateMaterial] = useState(false);
     const [viewOnlyByPermission, setViewOnlyByPermission] = useState(null);
 
     const checkCategoryViewOnlyPermission = async () => {
@@ -184,54 +184,54 @@ export default function MaterialRFIList() {
         }
     };
 
-	
-	
-	const checkCreatePermission = async (category, setPermission) => {
-	    try {
-	        const response = await api.get(
-	            `${API_BASE_URL}/rfi/api/can-create`,
-	            {
-	                params: {
-	                    rfiCategory: category
-	                },
-	                withCredentials: true
-	            }
-	        );
-
-	        setPermission(response.data?.canCreate === true);
-	    } catch (error) {
-	        setPermission(false);
-	        console.error(
-	            `${category} create permission check failed:`,
-	            error
-	        );
-	    }
-	};
-
-	const checkMaterialCreatePermission = () =>
-	    checkCreatePermission("MATERIAL", setCanCreateMaterial);
 
 
-	const addButtonStyle = {
-	    display: "flex",
-	    alignItems: "center",
-	    gap: 7,
-	    background: "linear-gradient(135deg, #4338ca, #4f46e5)",
-	    color: "#fff",
-	    border: "none",
-	    borderRadius: 8,
-	    padding: "9px 18px",
-	    fontWeight: 700,
-	    fontSize: 13.5,
-	    cursor: "pointer",
-	    boxShadow: "0 2px 6px rgba(67,56,202,0.3)"
-	};
-	
-	
-	useEffect(() => {
-	    checkMaterialCreatePermission();
+    const checkCreatePermission = async (category, setPermission) => {
+        try {
+            const response = await api.get(
+                `${API_BASE_URL}/rfi/api/can-create`,
+                {
+                    params: {
+                        rfiCategory: category
+                    },
+                    withCredentials: true
+                }
+            );
+
+            setPermission(response.data?.canCreate === true);
+        } catch (error) {
+            setPermission(false);
+            console.error(
+                `${category} create permission check failed:`,
+                error
+            );
+        }
+    };
+
+    const checkMaterialCreatePermission = () =>
+        checkCreatePermission("MATERIAL", setCanCreateMaterial);
+
+
+    const addButtonStyle = {
+        display: "flex",
+        alignItems: "center",
+        gap: 7,
+        background: "linear-gradient(135deg, #4338ca, #4f46e5)",
+        color: "#fff",
+        border: "none",
+        borderRadius: 8,
+        padding: "9px 18px",
+        fontWeight: 700,
+        fontSize: 13.5,
+        cursor: "pointer",
+        boxShadow: "0 2px 6px rgba(67,56,202,0.3)"
+    };
+
+
+    useEffect(() => {
+        checkMaterialCreatePermission();
         checkCategoryViewOnlyPermission();
-	}, []);
+    }, []);
 
     useEffect(() => {
         api.get(`${API_BASE_URL}/rfi/api/inspectionItems`, { withCredentials: true })
@@ -305,45 +305,45 @@ export default function MaterialRFIList() {
         fetchRfis();
     }, []);
 
-	const filtered = rfis.filter((item) => {
-	    const term = searchTerm.trim().toLowerCase();
+    const filtered = rfis.filter((item) => {
+        const term = searchTerm.trim().toLowerCase();
 
-	    if (!term) return true;
+        if (!term) return true;
 
-	    // Search every field in the API response
-	    return Object.entries(item).some(([key, value]) => {
-	        if (value === null || value === undefined) return false;
+        // Search every field in the API response
+        return Object.entries(item).some(([key, value]) => {
+            if (value === null || value === undefined) return false;
 
-	        // Convert arrays and objects into searchable text
-	        const searchableValue =
-	            typeof value === "object"
-	                ? JSON.stringify(value)
-	                : String(value);
+            // Convert arrays and objects into searchable text
+            const searchableValue =
+                typeof value === "object"
+                    ? JSON.stringify(value)
+                    : String(value);
 
-	        if (searchableValue.toLowerCase().includes(term)) {
-	            return true;
-	        }
+            if (searchableValue.toLowerCase().includes(term)) {
+                return true;
+            }
 
-	        // Also search resolved names for item and material IDs
-	        if (
-	            key === "item" &&
-	            String(itemNameMap[value] ?? "").toLowerCase().includes(term)
-	        ) {
-	            return true;
-	        }
+            // Also search resolved names for item and material IDs
+            if (
+                key === "item" &&
+                String(itemNameMap[value] ?? "").toLowerCase().includes(term)
+            ) {
+                return true;
+            }
 
-	        if (
-	            key === "material" &&
-	            getMaterialsText(item, materialNameMap)
-	                ?.toLowerCase()
-	                .includes(term)
-	        ) {
-	            return true;
-	        }
+            if (
+                key === "material" &&
+                getMaterialsText(item, materialNameMap)
+                    ?.toLowerCase()
+                    .includes(term)
+            ) {
+                return true;
+            }
 
-	        return false;
-	    });
-	});
+            return false;
+        });
+    });
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / entriesPerPage));
     const startIndex = (currentPage - 1) * entriesPerPage;
@@ -369,36 +369,36 @@ export default function MaterialRFIList() {
     const handleView = (id) => {
         navigate(`/rfi/create-material?materialrfiviewid=${id}`);
     };
-	
-	const [showDeletePopup, setShowDeletePopup] = useState(false);
-	const [deleteReason, setDeleteReason] = useState("");
-	const [selectedDeleteRow, setSelectedDeleteRow] = useState(null);
-	const [deleteLoading, setDeleteLoading] = useState(false);
+
+    const [showDeletePopup, setShowDeletePopup] = useState(false);
+    const [deleteReason, setDeleteReason] = useState("");
+    const [selectedDeleteRow, setSelectedDeleteRow] = useState(null);
+    const [deleteLoading, setDeleteLoading] = useState(false);
 
 
-	const handleDelete = (rowObj) => {
-		setSelectedDeleteRow(rowObj);
-		setDeleteReason("");
-		setShowDeletePopup(true);
-	};
+    const handleDelete = (rowObj) => {
+        setSelectedDeleteRow(rowObj);
+        setDeleteReason("");
+        setShowDeletePopup(true);
+    };
 
-	const closeDeletePopup = () => {
-		setShowDeletePopup(false);
-		setDeleteReason("");
-		setSelectedDeleteRow(null);
-	};
+    const closeDeletePopup = () => {
+        setShowDeletePopup(false);
+        setDeleteReason("");
+        setSelectedDeleteRow(null);
+    };
 
 
-	const confirmDelete = async () => {
-	  if (!deleteReason.trim()) {
-	    alert("Please enter reason for delete");
-	    return;
-	  }
+    const confirmDelete = async () => {
+        if (!deleteReason.trim()) {
+            alert("Please enter reason for delete");
+            return;
+        }
 
-	  try {
-	    setDeleteLoading(true);
+        try {
+            setDeleteLoading(true);
 
-	    const deleteId = selectedDeleteRow?.id ?? selectedDeleteRow?.rfiId;
+            const deleteId = selectedDeleteRow?.id ?? selectedDeleteRow?.rfiId;
 
             if (deleteId === undefined || deleteId === null) {
                 alert("Unable to identify the selected RFI.");
@@ -407,321 +407,321 @@ export default function MaterialRFIList() {
 
             const url = `${API_BASE_URL}/rfi/delete`;
 
-	    const res = await fetch(url, {
-	      method: "DELETE",
-	      credentials: "include",
-	      headers: {
-	        "Content-Type": "application/json",
-	      },
-	      body: JSON.stringify({
-	        id: deleteId,
-	        description: deleteReason,
-	      }),
-	    });
+            const res = await fetch(url, {
+                method: "DELETE",
+                credentials: "include",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    id: deleteId,
+                    description: deleteReason,
+                }),
+            });
 
-	    const msg = await res.text();
+            const msg = await res.text();
 
-	    if (!res.ok) {
-	      alert(msg || "Delete failed");
-	      return;
-	    }
+            if (!res.ok) {
+                alert(msg || "Delete failed");
+                return;
+            }
 
-	    alert(msg);
-	    fetchRfis();
+            alert(msg);
+            fetchRfis();
 
-	    closeDeletePopup();
-	  } catch (err) {
-	    console.error(err);
-	    alert("Something went wrong! Please try after some time.");
-	  } finally {
-	    setDeleteLoading(false);
-	  }
-	};
+            closeDeletePopup();
+        } catch (err) {
+            console.error(err);
+            alert("Something went wrong! Please try after some time.");
+        } finally {
+            setDeleteLoading(false);
+        }
+    };
 
 
 
-const deleteModalContent = (
-    <div
-        onClick={closeDeletePopup}
-        style={{
-            position: "fixed",
-            inset: 0,
-            backgroundColor: "rgba(15, 23, 42, 0.60)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "20px",
-            zIndex: 9999,
-            backdropFilter: "blur(3px)",
-        }}
-    >
+    const deleteModalContent = (
         <div
-            onClick={(e) => e.stopPropagation()}
+            onClick={closeDeletePopup}
             style={{
-                width: "100%",
-                maxWidth: "440px",
-                backgroundColor: "#ffffff",
-                borderRadius: "14px",
-                padding: "26px",
-                boxSizing: "border-box",
-                boxShadow: "0 20px 60px rgba(0, 0, 0, 0.25)",
-                border: "1px solid #e5e7eb",
+                position: "fixed",
+                inset: 0,
+                backgroundColor: "rgba(15, 23, 42, 0.60)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "20px",
+                zIndex: 9999,
+                backdropFilter: "blur(3px)",
             }}
         >
-            {/* Popup heading */}
             <div
+                onClick={(e) => e.stopPropagation()}
                 style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "12px",
-                    marginBottom: "20px",
+                    width: "100%",
+                    maxWidth: "440px",
+                    backgroundColor: "#ffffff",
+                    borderRadius: "14px",
+                    padding: "26px",
+                    boxSizing: "border-box",
+                    boxShadow: "0 20px 60px rgba(0, 0, 0, 0.25)",
+                    border: "1px solid #e5e7eb",
                 }}
             >
+                {/* Popup heading */}
                 <div
                     style={{
-                        width: "42px",
-                        height: "42px",
-                        borderRadius: "50%",
-                        backgroundColor: "#fee2e2",
-                        color: "#b91c1c",
                         display: "flex",
                         alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: "22px",
-                        fontWeight: 700,
-                        flexShrink: 0,
+                        gap: "12px",
+                        marginBottom: "20px",
                     }}
                 >
-                    !
-                </div>
-
-                <div>
-                    <h2
+                    <div
                         style={{
-                            margin: 0,
-                            fontSize: "20px",
+                            width: "42px",
+                            height: "42px",
+                            borderRadius: "50%",
+                            backgroundColor: "#fee2e2",
+                            color: "#b91c1c",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: "22px",
                             fontWeight: 700,
-                            color: "#111827",
+                            flexShrink: 0,
                         }}
                     >
-                        Delete RFI
-                    </h2>
+                        !
+                    </div>
 
-                    <p
-                        style={{
-                            margin: "5px 0 0",
-                            fontSize: "13px",
-                            color: "#6b7280",
-                            lineHeight: 1.5,
-                        }}
-                    >
-                        Please provide a reason before deleting this RFI.
-                    </p>
+                    <div>
+                        <h2
+                            style={{
+                                margin: 0,
+                                fontSize: "20px",
+                                fontWeight: 700,
+                                color: "#111827",
+                            }}
+                        >
+                            Delete RFI
+                        </h2>
+
+                        <p
+                            style={{
+                                margin: "5px 0 0",
+                                fontSize: "13px",
+                                color: "#6b7280",
+                                lineHeight: 1.5,
+                            }}
+                        >
+                            Please provide a reason before deleting this RFI.
+                        </p>
+                    </div>
                 </div>
-            </div>
 
-            {/* Reason textarea */}
-            <label
-                htmlFor="deleteReason"
-                style={{
-                    display: "block",
-                    marginBottom: "8px",
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    color: "#374151",
-                }}
-            >
-                Reason for deletion <span style={{ color: "#dc2626" }}>*</span>
-            </label>
-
-            <textarea
-                id="deleteReason"
-                value={deleteReason}
-                onChange={(e) => setDeleteReason(e.target.value)}
-                rows={4}
-                maxLength={500}
-                placeholder="Enter the reason for deleting this RFI..."
-                disabled={deleteLoading}
-                style={{
-                    display: "block",
-                    width: "100%",
-                    minHeight: "110px",
-                    padding: "12px 14px",
-                    boxSizing: "border-box",
-                    border: "1px solid #d1d5db",
-                    borderRadius: "8px",
-                    backgroundColor: deleteLoading ? "#f3f4f6" : "#ffffff",
-                    color: "#111827",
-                    fontSize: "14px",
-                    lineHeight: 1.6,
-                    outline: "none",
-                    resize: "vertical",
-                    fontFamily: "inherit",
-                    transition: "border-color 0.2s, box-shadow 0.2s",
-                    cursor: deleteLoading ? "not-allowed" : "text",
-                }}
-                onFocus={(e) => {
-                    e.target.style.borderColor = "#4f46e5";
-                    e.target.style.boxShadow = "0 0 0 3px rgba(79, 70, 229, 0.12)";
-                }}
-                onBlur={(e) => {
-                    e.target.style.borderColor = "#d1d5db";
-                    e.target.style.boxShadow = "none";
-                }}
-            />
-
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: "12px",
-                    marginTop: "8px",
-                    fontSize: "12px",
-                    color: "#9ca3af",
-                }}
-            >
-                <span>Required field</span>
-                <span>{deleteReason.length}/500</span>
-            </div>
-
-            {/* Action buttons */}
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    alignItems: "center",
-                    gap: "10px",
-                    marginTop: "24px",
-                    paddingTop: "18px",
-                    borderTop: "1px solid #f3f4f6",
-                }}
-            >
-                {/* Close button */}
-                <button
-                    type="button"
-                    onClick={closeDeletePopup}
-                    disabled={deleteLoading}
+                {/* Reason textarea */}
+                <label
+                    htmlFor="deleteReason"
                     style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        minWidth: "95px",
-                        padding: "10px 18px",
-                        border: "1px solid #d1d5db",
-                        borderRadius: "8px",
-                        backgroundColor: "#ffffff",
-                        color: "#374151",
+                        display: "block",
+                        marginBottom: "8px",
                         fontSize: "13px",
                         fontWeight: 600,
-                        cursor: deleteLoading ? "not-allowed" : "pointer",
-                        opacity: deleteLoading ? 0.6 : 1,
-                        transition: "background-color 0.2s, border-color 0.2s",
-                    }}
-                    onMouseEnter={(e) => {
-                        if (!deleteLoading) {
-                            e.currentTarget.style.backgroundColor = "#f3f4f6";
-                            e.currentTarget.style.borderColor = "#9ca3af";
-                        }
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.backgroundColor = "#ffffff";
-                        e.currentTarget.style.borderColor = "#d1d5db";
+                        color: "#374151",
                     }}
                 >
-                    Close
-                </button>
+                    Reason for deletion <span style={{ color: "#dc2626" }}>*</span>
+                </label>
 
-                {/* Confirm Delete button */}
-                <button
-                    type="button"
-                    onClick={confirmDelete}
-                    disabled={deleteLoading || !deleteReason.trim()}
+                <textarea
+                    id="deleteReason"
+                    value={deleteReason}
+                    onChange={(e) => setDeleteReason(e.target.value)}
+                    rows={4}
+                    maxLength={500}
+                    placeholder="Enter the reason for deleting this RFI..."
+                    disabled={deleteLoading}
                     style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: "8px",
-                        minWidth: "135px",
-                        padding: "10px 18px",
-                        border: "1px solid transparent",
+                        display: "block",
+                        width: "100%",
+                        minHeight: "110px",
+                        padding: "12px 14px",
+                        boxSizing: "border-box",
+                        border: "1px solid #d1d5db",
                         borderRadius: "8px",
-                        backgroundColor:
-                            deleteLoading || !deleteReason.trim()
-                                ? "#fca5a5"
-                                : "#dc2626",
-                        color: "#ffffff",
-                        fontSize: "13px",
-                        fontWeight: 700,
-                        cursor:
-                            deleteLoading || !deleteReason.trim()
-                                ? "not-allowed"
-                                : "pointer",
-                        boxShadow:
-                            deleteLoading || !deleteReason.trim()
-                                ? "none"
-                                : "0 2px 5px rgba(220, 38, 38, 0.2)",
-                        transition: "background-color 0.2s, box-shadow 0.2s",
+                        backgroundColor: deleteLoading ? "#f3f4f6" : "#ffffff",
+                        color: "#111827",
+                        fontSize: "14px",
+                        lineHeight: 1.6,
+                        outline: "none",
+                        resize: "vertical",
+                        fontFamily: "inherit",
+                        transition: "border-color 0.2s, box-shadow 0.2s",
+                        cursor: deleteLoading ? "not-allowed" : "text",
                     }}
-                    onMouseEnter={(e) => {
-                        if (!deleteLoading && deleteReason.trim()) {
-                            e.currentTarget.style.backgroundColor = "#b91c1c";
-                            e.currentTarget.style.boxShadow =
-                                "0 4px 10px rgba(220, 38, 38, 0.25)";
-                        }
+                    onFocus={(e) => {
+                        e.target.style.borderColor = "#4f46e5";
+                        e.target.style.boxShadow = "0 0 0 3px rgba(79, 70, 229, 0.12)";
                     }}
-                    onMouseLeave={(e) => {
-                        if (!deleteLoading && deleteReason.trim()) {
-                            e.currentTarget.style.backgroundColor = "#dc2626";
-                            e.currentTarget.style.boxShadow =
-                                "0 2px 5px rgba(220, 38, 38, 0.2)";
-                        }
+                    onBlur={(e) => {
+                        e.target.style.borderColor = "#d1d5db";
+                        e.target.style.boxShadow = "none";
+                    }}
+                />
+
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "12px",
+                        marginTop: "8px",
+                        fontSize: "12px",
+                        color: "#9ca3af",
                     }}
                 >
-                    {deleteLoading ? (
-                        <>
-                            <span
-                                style={{
-                                    width: "13px",
-                                    height: "13px",
-                                    border: "2px solid rgba(255,255,255,0.4)",
-                                    borderTopColor: "#ffffff",
-                                    borderRadius: "50%",
-                                    display: "inline-block",
-                                    animation: "deleteSpin 0.7s linear infinite",
-                                }}
-                            />
-                            Deleting...
-                        </>
-                    ) : (
-                        "Confirm Delete"
-                    )}
-                </button>
-            </div>
-        </div>
+                    <span>Required field</span>
+                    <span>{deleteReason.length}/500</span>
+                </div>
 
-        {/* Inline spinner animation */}
-        <style>
-            {`
+                {/* Action buttons */}
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent: "flex-end",
+                        alignItems: "center",
+                        gap: "10px",
+                        marginTop: "24px",
+                        paddingTop: "18px",
+                        borderTop: "1px solid #f3f4f6",
+                    }}
+                >
+                    {/* Close button */}
+                    <button
+                        type="button"
+                        onClick={closeDeletePopup}
+                        disabled={deleteLoading}
+                        style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            minWidth: "95px",
+                            padding: "10px 18px",
+                            border: "1px solid #d1d5db",
+                            borderRadius: "8px",
+                            backgroundColor: "#ffffff",
+                            color: "#374151",
+                            fontSize: "13px",
+                            fontWeight: 600,
+                            cursor: deleteLoading ? "not-allowed" : "pointer",
+                            opacity: deleteLoading ? 0.6 : 1,
+                            transition: "background-color 0.2s, border-color 0.2s",
+                        }}
+                        onMouseEnter={(e) => {
+                            if (!deleteLoading) {
+                                e.currentTarget.style.backgroundColor = "#f3f4f6";
+                                e.currentTarget.style.borderColor = "#9ca3af";
+                            }
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = "#ffffff";
+                            e.currentTarget.style.borderColor = "#d1d5db";
+                        }}
+                    >
+                        Close
+                    </button>
+
+                    {/* Confirm Delete button */}
+                    <button
+                        type="button"
+                        onClick={confirmDelete}
+                        disabled={deleteLoading || !deleteReason.trim()}
+                        style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "8px",
+                            minWidth: "135px",
+                            padding: "10px 18px",
+                            border: "1px solid transparent",
+                            borderRadius: "8px",
+                            backgroundColor:
+                                deleteLoading || !deleteReason.trim()
+                                    ? "#fca5a5"
+                                    : "#dc2626",
+                            color: "#ffffff",
+                            fontSize: "13px",
+                            fontWeight: 700,
+                            cursor:
+                                deleteLoading || !deleteReason.trim()
+                                    ? "not-allowed"
+                                    : "pointer",
+                            boxShadow:
+                                deleteLoading || !deleteReason.trim()
+                                    ? "none"
+                                    : "0 2px 5px rgba(220, 38, 38, 0.2)",
+                            transition: "background-color 0.2s, box-shadow 0.2s",
+                        }}
+                        onMouseEnter={(e) => {
+                            if (!deleteLoading && deleteReason.trim()) {
+                                e.currentTarget.style.backgroundColor = "#b91c1c";
+                                e.currentTarget.style.boxShadow =
+                                    "0 4px 10px rgba(220, 38, 38, 0.25)";
+                            }
+                        }}
+                        onMouseLeave={(e) => {
+                            if (!deleteLoading && deleteReason.trim()) {
+                                e.currentTarget.style.backgroundColor = "#dc2626";
+                                e.currentTarget.style.boxShadow =
+                                    "0 2px 5px rgba(220, 38, 38, 0.2)";
+                            }
+                        }}
+                    >
+                        {deleteLoading ? (
+                            <>
+                                <span
+                                    style={{
+                                        width: "13px",
+                                        height: "13px",
+                                        border: "2px solid rgba(255,255,255,0.4)",
+                                        borderTopColor: "#ffffff",
+                                        borderRadius: "50%",
+                                        display: "inline-block",
+                                        animation: "deleteSpin 0.7s linear infinite",
+                                    }}
+                                />
+                                Deleting...
+                            </>
+                        ) : (
+                            "Confirm Delete"
+                        )}
+                    </button>
+                </div>
+            </div>
+
+            {/* Inline spinner animation */}
+            <style>
+                {`
                 @keyframes deleteSpin {
                     to {
                         transform: rotate(360deg);
                     }
                 }
             `}
-        </style>
-    </div>
-);
+            </style>
+        </div>
+    );
 
-	
-	
-	
-	
-	
-	
+
+
+
+
+
+
 
     const columns = [
-        "RFI ID", "Project", "Item", "Material", "Batch/Lot No.", "Location",
+        "RFI ID", "Project", "Material", "Batch/Lot No.", "Location",
         "Assigned Contractor", "Raised Date", "Scheduled On",
         "Contractor Submitted On", "Status", "Actions",
     ];
@@ -736,29 +736,29 @@ const deleteModalContent = (
                     marginBottom: 22,
                 }}
             >
-			<div
-			    style={{
-			        width: "100%",
-			        display: "flex",
-			        justifyContent: "center",
-			        alignItems: "center",
-			        marginBottom: 22,
-			    }}
-			>
-			    <h2
-			        style={{
-			            margin: 0,
-			            width: "100%",
-			            fontSize: 22,
-			            fontWeight: 800,
-			            color: "#111827",
-			            letterSpacing: -0.3,
-			            textAlign: "center",
-			            textTransform: "uppercase",
-			        }}
-			    >
-				    Material RFI
-				</h2>
+                <div
+                    style={{
+                        width: "100%",
+                        display: "flex",
+                        justifyContent: "center",
+                        alignItems: "center",
+                        marginBottom: 22,
+                    }}
+                >
+                    <h2
+                        style={{
+                            margin: 0,
+                            width: "100%",
+                            fontSize: 22,
+                            fontWeight: 800,
+                            color: "#111827",
+                            letterSpacing: -0.3,
+                            textAlign: "center",
+                            textTransform: "uppercase",
+                        }}
+                    >
+                        Material RFI
+                    </h2>
                     <p style={{ margin: "4px 0 0", fontSize: 13, color: "#6b7280" }}>
                         {filtered.length} {filtered.length === 1 ? "record" : "records"} total
                     </p>
@@ -784,16 +784,16 @@ const deleteModalContent = (
                     >
                         <span style={{ fontSize: 15 }}>⬇</span> Export
                     </button>
-					{canCreateMaterial && (
-					    <button
-					        type="button"
-					        onClick={() => navigate("/rfi/create-material")}
-					        style={addButtonStyle}
-					    >
-					        <span style={{ fontSize: 16, lineHeight: 1 }}>+</span>
-					        Add
-					    </button>
-					)}
+                    {canCreateMaterial && (
+                        <button
+                            type="button"
+                            onClick={() => navigate("/rfi/create-material")}
+                            style={addButtonStyle}
+                        >
+                            <span style={{ fontSize: 16, lineHeight: 1 }}>+</span>
+                            Add
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -929,209 +929,198 @@ const deleteModalContent = (
                                 ))}
                             </tr>
                         </thead>
-						<tbody>
-						    {loading && (
-						        <tr>
-						            <td
-						                colSpan={columns.length}
-						                style={{
-						                    textAlign: "center",
-						                    padding: 40,
-						                    color: "#9ca3af",
-						                }}
-						            >
-						                Loading...
-						            </td>
-						        </tr>
-						    )}
+                        <tbody>
+                            {loading && (
+                                <tr>
+                                    <td
+                                        colSpan={columns.length}
+                                        style={{
+                                            textAlign: "center",
+                                            padding: 40,
+                                            color: "#9ca3af",
+                                        }}
+                                    >
+                                        Loading...
+                                    </td>
+                                </tr>
+                            )}
 
-						    {!loading && paginatedData.length === 0 && (
-						        <tr>
-						            <td
-						                colSpan={columns.length}
-						                style={{
-						                    textAlign: "center",
-						                    padding: 40,
-						                    color: "#9ca3af",
-						                }}
-						            >
-						                No Material RFIs found.
-						            </td>
-						        </tr>
-						    )}
+                            {!loading && paginatedData.length === 0 && (
+                                <tr>
+                                    <td
+                                        colSpan={columns.length}
+                                        style={{
+                                            textAlign: "center",
+                                            padding: 40,
+                                            color: "#9ca3af",
+                                        }}
+                                    >
+                                        No Material RFIs found.
+                                    </td>
+                                </tr>
+                            )}
 
-						    {!loading &&
-						        paginatedData.map((item, idx) => (
-						            <tr
-						                key={item.id ?? item.rfiId ?? idx}
-						                style={{
-						                    background:
-						                        idx % 2 === 0 ? "#ffffff" : "#f9fafc",
-						                    borderBottom: "1px solid #f0f1f4",
-						                    transition: "background 0.1s ease",
-						                }}
-						                onMouseEnter={(e) =>
-						                    (e.currentTarget.style.background = "#eef2ff")
-						                }
-						                onMouseLeave={(e) =>
-						                    (e.currentTarget.style.background =
-						                        idx % 2 === 0
-						                            ? "#ffffff"
-						                            : "#f9fafc")
-						                }
-						            >
-						                {/* RFI ID */}
-						                <td
-						                    style={{
-						                        padding: "12px 16px",
-						                        color: "#4338ca",
-						                        fontWeight: 700,
-						                    }}
-						                >
-						                    {item.rfiId ?? "-"}
-						                </td>
+                            {!loading &&
+                                paginatedData.map((item, idx) => (
+                                    <tr
+                                        key={item.id ?? item.rfiId ?? idx}
+                                        style={{
+                                            background:
+                                                idx % 2 === 0 ? "#ffffff" : "#f9fafc",
+                                            borderBottom: "1px solid #f0f1f4",
+                                            transition: "background 0.1s ease",
+                                        }}
+                                        onMouseEnter={(e) =>
+                                            (e.currentTarget.style.background = "#eef2ff")
+                                        }
+                                        onMouseLeave={(e) =>
+                                        (e.currentTarget.style.background =
+                                            idx % 2 === 0
+                                                ? "#ffffff"
+                                                : "#f9fafc")
+                                        }
+                                    >
+                                        {/* RFI ID */}
+                                        <td
+                                            style={{
+                                                padding: "12px 16px",
+                                                color: "#4338ca",
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            {item.rfiId ?? "-"}
+                                        </td>
 
-						                {/* PROJECT */}
-						                <td
-						                    style={{
-						                        padding: "12px 16px",
-						                        color: "#1f2937",
-						                    }}
-						                >
-						                    {item.projectName ?? "-"}
-						                </td>
+                                        {/* PROJECT */}
+                                        <td
+                                            style={{
+                                                padding: "12px 16px",
+                                                color: "#1f2937",
+                                            }}
+                                        >
+                                            {item.projectName ?? "-"}
+                                        </td>
 
-						                {/* ITEM */}
-						                <td
-						                    style={{
-						                        padding: "12px 16px",
-						                        color: "#1f2937",
-						                    }}
-						                >
-						                    {item.item
-						                        ? itemNameMap[item.item] ?? item.item
-						                        : "-"}
-						                </td>
 
-						                {/* MATERIAL */}
-						                <td
-						                    style={{
-						                        padding: "12px 16px",
-						                        color: "#1f2937",
-						                    }}
-						                >
-						                    {item.material ?? "-"}
-						                </td>
 
-						                {/* BATCH / LOT NO */}
-						                <td
-						                    style={{
-						                        padding: "12px 16px",
-						                        color: "#1f2937",
-						                    }}
-						                >
-						                    {item.batchLotNo ?? "-"}
-						                </td>
+                                        {/* MATERIAL */}
+                                        <td
+                                            style={{
+                                                padding: "12px 16px",
+                                                color: "#1f2937",
+                                            }}
+                                        >
+                                            {item.material ?? "-"}
+                                        </td>
 
-						                {/* LOCATION */}
-						                <td
-						                    style={{
-						                        padding: "12px 16px",
-						                        color: "#1f2937",
-						                    }}
-						                >
-						                    {item.location ?? "-"}
-						                </td>
+                                        {/* BATCH / LOT NO */}
+                                        <td
+                                            style={{
+                                                padding: "12px 16px",
+                                                color: "#1f2937",
+                                            }}
+                                        >
+                                            {item.batchLotNo ?? "-"}
+                                        </td>
 
-						                {/* ASSIGNED CONTRACTOR */}
-						                <td
-						                    style={{
-						                        padding: "12px 16px",
-						                        color: "#1f2937",
-						                    }}
-						                >
-						                    {item.nameOfRepresentative ?? "-"}
-						                </td>
+                                        {/* LOCATION */}
+                                        <td
+                                            style={{
+                                                padding: "12px 16px",
+                                                color: "#1f2937",
+                                            }}
+                                        >
+                                            {item.location ?? "-"}
+                                        </td>
 
-						                {/* RAISED DATE */}
-						                <td
-						                    style={{
-						                        padding: "12px 16px",
-						                        color: "#6b7280",
-						                    }}
-						                >
-						                    {item.dateOfSubmission ?? "-"}
-						                </td>
+                                        {/* ASSIGNED CONTRACTOR */}
+                                        <td
+                                            style={{
+                                                padding: "12px 16px",
+                                                color: "#1f2937",
+                                            }}
+                                        >
+                                            {item.nameOfRepresentative ?? "-"}
+                                        </td>
 
-						                {/* SCHEDULED ON */}
-						                <td
-						                    style={{
-						                        padding: "12px 16px",
-						                        color: "#6b7280",
-						                    }}
-						                >
-						                    {item.dateOfInspection
-						                        ? `${item.dateOfInspection}${
-						                              item.timeOfInspection
-						                                  ? ` ${item.timeOfInspection}`
-						                                  : ""
-						                          }`
-						                        : "-"}
-						                </td>
+                                        {/* RAISED DATE */}
+                                        <td
+                                            style={{
+                                                padding: "12px 16px",
+                                                color: "#6b7280",
+                                            }}
+                                        >
+                                            {item.dateOfSubmission ?? "-"}
+                                        </td>
 
-						                {/* CONTRACTOR SUBMITTED ON */}
-						                <td
-						                    style={{
-						                        padding: "12px 16px",
-						                        color: "#6b7280",
-						                    }}
-						                >
-						                    {item.contractorSubmittedOn ?? "-"}
-						                </td>
+                                        {/* SCHEDULED ON */}
+                                        <td
+                                            style={{
+                                                padding: "12px 16px",
+                                                color: "#6b7280",
+                                            }}
+                                        >
+                                            {item.dateOfInspection
+                                                ? `${item.dateOfInspection}${item.timeOfInspection
+                                                    ? ` ${item.timeOfInspection}`
+                                                    : ""
+                                                }`
+                                                : "-"}
+                                        </td>
 
-						                {/* STATUS */}
-						                <td style={{ padding: "12px 16px" }}>
-						                    <StatusBadge status={item.rfiStatus} />
-						                </td>
+                                        {/* CONTRACTOR SUBMITTED ON */}
+                                        <td
+                                            style={{
+                                                padding: "12px 16px",
+                                                color: "#6b7280",
+                                            }}
+                                        >
+                                            {item.contractorSubmittedOn ?? "-"}
+                                        </td>
 
-						                {/* ACTIONS */}
-						                <td
-						                    style={{
-						                        padding: "12px 16px",
-						                        whiteSpace: "nowrap",
-						                    }}
-						                >
-						                    {viewOnlyByPermission === false && EDITABLE_RFI_STATUSES.has(String(item.rfiStatus ?? item.status ?? "").trim().toUpperCase()) ? (
-					                        <button
-					                            onClick={() => handleEdit(item.id)}
-					                            style={{ background: "#ecfdf5", color: "#047857", border: "1px solid #a7f3d0", borderRadius: 6, padding: "5px 13px", marginRight: 6, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}
-					                        >Edit</button>
-					                    ) : (
-					                        <button
-					                            onClick={() => handleView(item.id)}
-					                            style={{ background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: 6, padding: "5px 13px", marginRight: 6, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}
-					                        >View</button>
-					                    )}
+                                        {/* STATUS */}
+                                        <td style={{ padding: "12px 16px" }}>
+                                            <StatusBadge status={item.rfiStatus} />
+                                        </td>
 
-						                    {viewOnlyByPermission === false && (<button
-						                        onClick={() => handleDelete(item)}
-						                        style={{
-						                            background: "#fef2f2",
-						                            color: "#b91c1c",
-						                            border: "1px solid #fecaca",
-						                            borderRadius: 6,
-						                            padding: "5px 13px",
-						                            fontWeight: 600,
-						                            fontSize: 12.5,
-						                            cursor: "pointer",
-						                        }}
-						                    >
-						                        Delete
-						                    </button>)}
-						                </td>
-						            </tr>
-						        ))}
-						</tbody>
+                                        {/* ACTIONS */}
+                                        <td
+                                            style={{
+                                                padding: "12px 16px",
+                                                whiteSpace: "nowrap",
+                                            }}
+                                        >
+                                            {viewOnlyByPermission === false && EDITABLE_RFI_STATUSES.has(String(item.rfiStatus ?? item.status ?? "").trim().toUpperCase()) ? (
+                                                <button
+                                                    onClick={() => handleEdit(item.id)}
+                                                    style={{ background: "#ecfdf5", color: "#047857", border: "1px solid #a7f3d0", borderRadius: 6, padding: "5px 13px", marginRight: 6, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}
+                                                >Edit</button>
+                                            ) : (
+                                                <button
+                                                    onClick={() => handleView(item.id)}
+                                                    style={{ background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: 6, padding: "5px 13px", marginRight: 6, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}
+                                                >View</button>
+                                            )}
+
+                                            {viewOnlyByPermission === false && (<button
+                                                onClick={() => handleDelete(item)}
+                                                style={{
+                                                    background: "#fef2f2",
+                                                    color: "#b91c1c",
+                                                    border: "1px solid #fecaca",
+                                                    borderRadius: 6,
+                                                    padding: "5px 13px",
+                                                    fontWeight: 600,
+                                                    fontSize: 12.5,
+                                                    cursor: "pointer",
+                                                }}
+                                            >
+                                                Delete
+                                            </button>)}
+                                        </td>
+                                    </tr>
+                                ))}
+                        </tbody>
                     </table>
                 </div>
 
@@ -1197,7 +1186,7 @@ const deleteModalContent = (
                         </button>
                     </div>
                 </div>
-            {showDeletePopup && deleteModalContent}
+                {showDeletePopup && deleteModalContent}
             </div>
         </div>
     );
