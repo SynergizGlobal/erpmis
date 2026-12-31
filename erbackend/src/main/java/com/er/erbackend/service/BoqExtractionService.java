@@ -52,23 +52,20 @@ public class BoqExtractionService {
 
         if (!force && ("COMPLETED".equals(status) || "PROCESSING".equals(status)))
             return new StatusView(docId, "COMPLETED".equals(status) ? "EXTRACTED" : "IN_PROGRESS", null);
-            
-        if (force && "COMPLETED".equals(status))
+
+        if (force && doc.approvedOn() != null)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Approved data cannot be re-extracted");
 
-        // REMOVED THE SCHEDULE_G BLOCK HERE. ALL DOCUMENTS NOW GO TO THE WORKER.
-
         if (!docs.tryStart(docId, force)) return new StatusView(docId, "IN_PROGRESS", null);
-        
+
         System.out.println(">>> Dispatching worker thread for document " + docId);
-        
-        // Route to the correct worker method based on document type
+
         if (kind == Kind.SCHEDULE_G) {
             worker.runScheduleG(docId, user);
         } else {
             worker.runLoa(docId, user);
         }
-        
+
         return new StatusView(docId, "IN_PROGRESS", null);
     }
 
@@ -76,13 +73,18 @@ public class BoqExtractionService {
         Doc doc = find(docId);
         Kind kind = kindOf(doc);
         String dbStatus = doc.extractionStatus() == null ? "PENDING" : doc.extractionStatus();
-        
-        String frontendStatus = switch (dbStatus) {
-            case "PROCESSING" -> "IN_PROGRESS";
-            case "COMPLETED" -> "EXTRACTED";
-            case "PENDING" -> "NOT_STARTED";
-            default -> dbStatus; // "FAILED"
-        };
+
+        String frontendStatus;
+        if (doc.approvedOn() != null) {
+            frontendStatus = "APPROVED";
+        } else {
+            frontendStatus = switch (dbStatus) {
+                case "PROCESSING" -> "IN_PROGRESS";
+                case "COMPLETED" -> "EXTRACTED";
+                case "PENDING" -> "NOT_STARTED";
+                default -> dbStatus;
+            };
+        }
 
         List<String> messages = doc.extractionNote() == null ? List.of() : Arrays.asList(doc.extractionNote().split("\n"));
         boolean ready = "EXTRACTED".equals(frontendStatus) || "APPROVED".equals(frontendStatus);
@@ -125,7 +127,7 @@ public class BoqExtractionService {
         Doc doc = find(docId);
         if (kindOf(doc) != Kind.SCHEDULE_G)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This document is not a Schedule G");
-        if ("COMPLETED".equals(doc.extractionStatus()))
+        if (doc.approvedOn() != null)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Approved data cannot be replaced");
         try {
             List<ScheduleGRow> rows = excel.read(xlsx);

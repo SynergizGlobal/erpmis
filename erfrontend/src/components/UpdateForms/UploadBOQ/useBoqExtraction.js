@@ -2,19 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getExtraction, startExtraction } from "./boqReviewApi";
 
 const POLL_MS = 2500;
-const GIVE_UP_MS = 20 * 60 * 1000; // a 40 page scan can take several minutes; stop polling after 20
+const GIVE_UP_MS = 20 * 60 * 1000;
 
-/**
- * Drives the extraction of one document.
- *
- *   phase: "loading"    first status request is running
- *          "extracting" the backend is reading the PDF (we poll)
- *          "ready"      data is available (status EXTRACTED or APPROVED)
- *          "failed"     the extraction failed, or a request failed (see `error`)
- *
- * NOT_STARTED documents are started automatically. FAILED documents are NOT retried automatically:
- * the user decides with retry().
- */
 export default function useBoqExtraction(documentId) {
   const [phase, setPhase] = useState("loading");
   const [view, setView] = useState(null);
@@ -23,6 +12,7 @@ export default function useBoqExtraction(documentId) {
   const timerRef = useRef(null);
   const aliveRef = useRef(true);
   const startedAtRef = useRef(Date.now());
+  const runIdRef = useRef(0);   // guard against overlapping runs
 
   const stopTimer = () => window.clearTimeout(timerRef.current);
 
@@ -34,28 +24,35 @@ export default function useBoqExtraction(documentId) {
     } else if (next.status === "FAILED") {
       setPhase("failed");
       setError(next.error || "Extraction failed.");
+    } else if (next.status === "IN_PROGRESS" || next.status === "PROCESSING") {
+      setPhase("extracting");
+      setError("");
+    } else if (next.status === "NOT_STARTED") {
+      setPhase("loading");
+      setError("");
     } else {
       setPhase("extracting");
+      setError("");
     }
     return next.status;
   }, []);
 
-  const poll = useCallback(async () => {
-    if (!aliveRef.current) return;
+  const poll = useCallback(async (runId) => {
+    if (!aliveRef.current || runId !== runIdRef.current) return;
     try {
       const next = await getExtraction(documentId);
-      if (!aliveRef.current) return;
+      if (!aliveRef.current || runId !== runIdRef.current) return;
       const status = apply(next);
-      if (status === "IN_PROGRESS") {
+      if (status === "IN_PROGRESS" || status === "PROCESSING") {
         if (Date.now() - startedAtRef.current > GIVE_UP_MS) {
           setPhase("failed");
-          setError("Extraction is taking longer than expected. Close this window and open the file again later.");
+          setError("Extraction is taking longer than expected. Close and try again later.");
           return;
         }
-        timerRef.current = window.setTimeout(poll, POLL_MS);
+        timerRef.current = window.setTimeout(() => poll(runId), POLL_MS);
       }
     } catch (e) {
-      if (!aliveRef.current) return;
+      if (!aliveRef.current || runId !== runIdRef.current) return;
       setPhase("failed");
       setError(e.message);
     }
@@ -64,27 +61,43 @@ export default function useBoqExtraction(documentId) {
   const begin = useCallback(
     async ({ force = false } = {}) => {
       stopTimer();
+      const runId = ++runIdRef.current;
       startedAtRef.current = Date.now();
       setElapsed(0);
       setError("");
       setPhase("loading");
       try {
-        let current = force ? null : await getExtraction(documentId);
-        if (!aliveRef.current) return;
-        if (force || current.status === "NOT_STARTED") {
-          const started = await startExtraction(documentId, { force });
-          if (!aliveRef.current) return;
-          current = { ...(current ?? {}), status: started.status, error: started.error };
+        if (force) {
+          // Force: always start a new extraction, then poll
+          const started = await startExtraction(documentId, { force: true });
+          if (!aliveRef.current || runId !== runIdRef.current) return;
+          if (started.status === "IN_PROGRESS" || started.status === "PROCESSING") {
+            setPhase("extracting");
+            timerRef.current = window.setTimeout(() => poll(runId), POLL_MS);
+          } else {
+            apply(await getExtraction(documentId));
+          }
+          return;
         }
-        if (current.status === "IN_PROGRESS") {
-          setPhase("extracting");
-          timerRef.current = window.setTimeout(poll, POLL_MS);
+        const current = await getExtraction(documentId);
+        if (!aliveRef.current || runId !== runIdRef.current) return;
+        if (current.status === "NOT_STARTED") {
+          const started = await startExtraction(documentId, { force: false });
+          if (!aliveRef.current || runId !== runIdRef.current) return;
+          if (started.status === "IN_PROGRESS" || started.status === "PROCESSING") {
+            setPhase("extracting");
+            timerRef.current = window.setTimeout(() => poll(runId), POLL_MS);
+          } else {
+            apply(await getExtraction(documentId));
+          }
         } else {
-          // EXTRACTED / APPROVED / FAILED: ask once more to get the data
-          apply(await getExtraction(documentId));
+          apply(current);
+          if (current.status === "IN_PROGRESS" || current.status === "PROCESSING") {
+            timerRef.current = window.setTimeout(() => poll(runId), POLL_MS);
+          }
         }
       } catch (e) {
-        if (!aliveRef.current) return;
+        if (!aliveRef.current || runId !== runIdRef.current) return;
         setPhase("failed");
         setError(e.message);
       }
@@ -101,7 +114,6 @@ export default function useBoqExtraction(documentId) {
     };
   }, [begin]);
 
-  // seconds counter shown while the backend is working
   useEffect(() => {
     if (phase !== "extracting" && phase !== "loading") return undefined;
     const id = window.setInterval(() => setElapsed((s) => s + 1), 1000);
@@ -110,7 +122,6 @@ export default function useBoqExtraction(documentId) {
 
   const retry = useCallback(() => begin({ force: true }), [begin]);
 
-  /** Use after an action that returns a fresh ExtractionView (Excel import, approve). */
   const replaceView = useCallback((next) => {
     setView(next);
     setPhase("ready");

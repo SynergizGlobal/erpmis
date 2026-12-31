@@ -1,3 +1,4 @@
+
 package com.er.erbackend.extract_pdf;
 
 import com.er.erbackend.DTO.ScheduleGRow;
@@ -12,514 +13,1003 @@ import java.util.regex.Pattern;
 
 public class ScheduleGParser {
 
-    /** One row of the page-1 department summary table — save these to your department
-     *  table (with weightage) and match ScheduleGRow.department against Department.name
-     *  to get the FK, per the design you described. */
     public static class Department {
         public int id;
         public String name;
         public BigDecimal weight;
     }
 
-    /** Populated by the most recent parse() call. */
     private List<Department> lastDepartments = new ArrayList<>();
 
-    /** The departments found in the page-1 summary table during the last parse() call,
-     *  in document order, each with a sequential id (1, 2, 3, 4...) you can use as the
-     *  department table's primary key when you persist them. */
     public List<Department> getDepartments() {
         return lastDepartments;
     }
 
-    private static final Pattern PCT_PATTERN = Pattern.compile("(\\d{1,3}(?:\\.\\d+)?)\\s*%");
+    // ---------------------------------------------------------
+    // REGEX PATTERNS
+    // ---------------------------------------------------------
 
-    // FIX #1 (the main bug): item codes are exactly "<digits>.<digits>" (e.g. 1.1, 1.12)
-    // and must NOT be followed by another ".digit" — otherwise this also matches stage
-    // codes like 1.4.1 / 1.4.5, which was causing currentItemCategory to be overwritten
-    // with stage description text every time a stage band happened to contain another
-    // stage code further down. The negative lookahead (?!\.\d) is the fix.
-    private static final Pattern ITEM_CODE_PATTERN = Pattern.compile("^(\\d+\\.\\d+)(?!\\.\\d)\\s*(.*)");
+    private static final Pattern PERCENT = Pattern.compile(
+            "(?<![\\d.])(\\d{1,3}(?:\\.\\d+)?)\\s*%"
+    );
 
-    private static final Pattern SUB_CAT_PATTERN = Pattern.compile(
-            "(\\d+\\.\\d+[A-Za-z]?)\\s*Group\\s*([IVX]+)[^-\\d]*?-?\\s*(\\d{1,3}(?:\\.\\d+)?)\\s*%");
+    private static final Pattern DEPARTMENT_PERCENT = Pattern.compile(
+            "(?i)(civil|track|electrification|signalling|signaling|telecom)"
+    );
 
-    // FIX #3: capture an optional "/a", "/b" sub-item suffix as part of the code itself,
-    // so "1.4.1/a" doesn't collide with / get merged into the real "1.4.1" stage row.
-    private static final Pattern STAGE_CODE_PATTERN =
-            Pattern.compile("(\\d+\\.\\d+\\.\\d+(?:\\s*/\\s*[A-Za-z])?)\\s*(.*)");
+    private static final Pattern CATEGORY_CODE = Pattern.compile(
+            "^\\s*(\\d+(?:\\.\\d+)+[A-Za-z]?)\\s*(.*)$"
+    );
 
-    // Matches EITHER a percentage OR the literal word "Deleted" in the weight column, in
-    // the order they appear, so a row like item 1.4 (mostly "Deleted" stages with only 3
-    // real percentages near the end) doesn't shift every weight onto the wrong stage.
-    private static final Pattern WEIGHT_TOKEN_PATTERN =
-            Pattern.compile("(?i)(\\d{1,3}(?:\\.\\d+)?\\s*%|deleted)");
+    /*
+     * IMPORTANT:
+     * Supports:
+     * 1.1A Group-I 5.088%
+     * 1.1B Group-II 21.057%
+     * 1.1C Group-III 10%
+     * 1.1A Group I 5.088%
+     */
+    private static final Pattern SUB_CATEGORY = Pattern.compile(
+            "(?i)(\\d+(?:\\.\\d+)+[A-Za-z]?)\\s*" +
+            "Group\\s*-?\\s*([IVXLCDM]+)\\s*" +
+            "(?:[-:]\\s*)?(\\d{1,3}(?:\\.\\d+)?)\\s*%"
+    );
+
+    /*
+     * Supports payment stage codes:
+     * 1.1.1
+     * 1.4.1/a
+     * 1.4.1/b
+     * 1.4.2/a
+     * 1.4.2/b
+     * 1.1.1 (a)
+     */
+    private static final Pattern STAGE_CODE = Pattern.compile(
+            "(?<![\\d.])" +
+            "(\\d+(?:\\.\\d+){2,}(?:\\s*/\\s*[A-Za-z])?" +
+            "(?:\\s*\\(\\s*[a-z]\\s*\\))?)\\s*"
+    );
+
+    private static final Pattern WEIGHT_TOKEN = Pattern.compile(
+            "(?i)(\\d{1,3}(?:\\.\\d+)?\\s*%|\\bDELETED\\b)"
+    );
+
+    private static final Pattern ANY_CODE = Pattern.compile(
+            "^\\s*\\d+(?:\\.\\d+)+[A-Za-z]?\\b"
+    );
+
+    // ---------------------------------------------------------
+    // MAIN PARSER
+    // ---------------------------------------------------------
 
     public List<ScheduleGRow> parse(List<Band> bands) {
+
         List<ScheduleGRow> rows = new ArrayList<>();
+
+        Map<String, BigDecimal> departmentWeights =
+                new LinkedHashMap<>();
+
+        List<Department> departments = new ArrayList<>();
 
         String currentDepartment = null;
         BigDecimal currentDeptWeight = null;
-        String currentItemCategory = null;
+
+        String currentCategory = null;
         BigDecimal currentItemWeight = null;
 
-        // All four departments (Civil, Electrification, Signalling, Telecom) are listed
-        // together in one summary block on page 1, BEFORE any item rows — but their actual
-        // item schedules appear later, in separate sections of the document. So we collect
-        // them here instead of overwriting a single currentDepartment as we read the summary
-        // table (that would leave currentDepartment stuck on whichever was listed LAST —
-        // "Telecom works" — for every row in the entire document). We assign the real
-        // department per row later, based on which section of the document we're actually in.
-        //
-        // These come ONLY from the real page-1 rows (isDepartmentLine below) — no hardcoding.
-        // This requires PdfTableReader to actually hand us the department-name cell's text,
-        // which it currently does not (see the PdfTableReader fix in the same delivery).
-        Map<String, BigDecimal> departmentWeights = new LinkedHashMap<>();
-        List<Department> departments = new ArrayList<>();
+        List<SubCategoryData> currentSubCategories =
+                new ArrayList<>();
 
         for (Band band : bands) {
-            String text = band.text();
-            if (text == null || text.isBlank()) continue;
 
-            String clean = text.replaceAll("\\s+", " ").trim();
-            String lower = clean.toLowerCase();
+            if (band == null) continue;
 
-            // GAP FIX: ScheduleGRow.paymentBasis was never being populated anywhere — the
-            // "Payment Procedure" column's text (your Image 17) was being read into a Cell
-            // by PdfTableReader, then dropped once band.text() flattened everything into one
-            // string. Every page you've shown has that column as the rightmost one, so we
-            // pull it directly from the band's own cell structure rather than re-deriving it
-            // from the flattened text. This is independent of the item/stage parsing fixes
-            // below and applies to every row produced from this band.
-            String paymentBasis = extractPaymentBasis(band);
+            String fullText = normalize(band.text());
 
-            if (lower.contains("weightage") && lower.contains("stage")) continue;
+            if (fullText.isBlank()) continue;
+
+            String lower = fullText.toLowerCase();
+
+            // Ignore table headings
             if (lower.contains("contract price weightages")) continue;
+            if (lower.contains("weightage in percentage")) continue;
+            if (lower.contains("stage for payment")) continue;
+            if (lower.contains("payment procedure")) continue;
+            if (lower.contains("percentage weightage")) continue;
+            if (lower.contains("proportions of the contract price")) continue;
 
-            // PAGE 1: Department summary table. These are the real source-of-truth rows —
-            // save each one into `departments` (for your department table, with weightage)
-            // AND into the departmentWeights map (used below to tag every schedule row with
-            // the matching department). Don't set currentDepartment directly here (see note
-            // above on why).
-            if (isDepartmentLine(clean)) {
-                String dept = null;
-                BigDecimal weight = null;
-                String[] parts = clean.split("\\|");
-                if (parts.length >= 2) {
-                    Matcher pct = PCT_PATTERN.matcher(parts[1]);
-                    if (pct.find()) {
-                        dept = parts[0].trim();
-                        weight = toFraction(new BigDecimal(pct.group(1)));
-                    }
-                } else {
-                    Matcher pct = PCT_PATTERN.matcher(clean);
-                    if (pct.find()) {
-                        String candidate = clean.substring(0, pct.start()).trim();
-                        if (!candidate.isBlank()) {
-                            dept = candidate;
-                            weight = toFraction(new BigDecimal(pct.group(1)));
-                        }
-                    }
-                }
-                if (dept != null && weight != null) {
-                    departmentWeights.put(dept, weight);
-                    Department d = new Department();
-                    d.id = departments.size() + 1;
-                    d.name = dept;
-                    d.weight = weight;
-                    departments.add(d);
-                }
+            // -------------------------------------------------
+            // 1. DEPARTMENT SUMMARY
+            // -------------------------------------------------
+
+            DepartmentData departmentData =
+                    extractDepartment(fullText);
+
+            if (departmentData != null) {
+
+                departmentWeights.put(
+                        departmentData.name,
+                        departmentData.weight
+                );
+
+                Department d = new Department();
+                d.id = departments.size() + 1;
+                d.name = departmentData.name;
+                d.weight = departmentData.weight;
+
+                departments.add(d);
                 continue;
             }
 
-            // Bare section header for the Electrification schedule (e.g. "Railway
-            // Electrification Works", page 32) — this line has no "%", so isDepartmentLine()
-            // above correctly ignores it; it needs its own check to flip the department for
-            // everything that follows.
-            if (lower.contains("electrification") && !clean.contains("%")) {
-                String key = findDeptKey(departmentWeights, "trification"); // matches the
-                // PDF's own typo "Eletrification" as well as the correct spelling
+            // -------------------------------------------------
+            // 2. READ ACTUAL TABLE CELLS
+            //
+            // Column 0 = Item
+            // Column 1 = Item weightage / sub-category
+            // Column 2 = Stage for payment
+            // Column 3 = Percentage weightage
+            // Column 4 = Payment procedure
+            // -------------------------------------------------
+
+            List<String> cells = getCells(band);
+
+            String itemCell = getCell(cells, 0);
+            String subCategoryCell = getCell(cells, 1);
+            String stageCell = getCell(cells, 2);
+            String weightCell = getCell(cells, 3);
+            String procedureCell = getCell(cells, 4);
+
+            /*
+             * Some pages / merged rows may not have all five cells.
+             * Use the complete band text as a fallback.
+             */
+            if (cells.size() < 4) {
+
+                if (processFallback(
+                        fullText,
+                        band.page(),
+                        departmentWeights,
+                        rows
+                )) {
+                    continue;
+                }
+            }
+
+            // -------------------------------------------------
+            // 3. DEPARTMENT DETECTION
+            // -------------------------------------------------
+
+            String possibleDept = detectDepartment(
+                    itemCell + " " + subCategoryCell
+            );
+
+            if (possibleDept != null) {
+
+                String key = findDepartmentKey(
+                        departmentWeights,
+                        possibleDept
+                );
+
                 if (key != null) {
                     currentDepartment = key;
                     currentDeptWeight = departmentWeights.get(key);
                 }
-                continue;
             }
 
-            // ITEM CATEGORY (now strictly "<n>.<n>" style codes, never stage codes)
-            Matcher itemCode = ITEM_CODE_PATTERN.matcher(clean);
-            if (itemCode.find()) {
-                String full = itemCode.group(2);
+            // -------------------------------------------------
+            // 4. CATEGORY DETECTION
+            // -------------------------------------------------
 
-                // A genuine item-category band can still have its weight AND the first
-                // sub-category/stage info packed into the same OCR band (rowspan cell).
-                // That's fine now because extractCategoryName() only ever runs on a band
-                // whose own code is a true item code, never a stage code.
-                currentItemCategory = extractCategoryName(full);
-                Matcher pct = PCT_PATTERN.matcher(full);
-                if (pct.find()) {
-                    currentItemWeight = toFraction(new BigDecimal(pct.group(1)));
-                }
+            if (!itemCell.isBlank()) {
 
-                // Switch department when the item-category text itself signals a new
-                // section (e.g. "2.1 Signalling works", "2.4 Telecommunication"), and fall
-                // back to "Civil and track works" the first time we see ANY item at all
-                // (there's no explicit "1.0 Civil engineering works" banner in this document
-                // — items just start directly at "1.1 Earthwork").
-                String catLower = currentItemCategory == null ? "" : currentItemCategory.toLowerCase();
-                String deptKey = null;
-                if (catLower.contains("telecom")) {
-                    deptKey = findDeptKey(departmentWeights, "telecom");
-                } else if (catLower.contains("signalling")) {
-                    deptKey = findDeptKey(departmentWeights, "signalling");
-                } else if (catLower.contains("electrification") || catLower.contains("eletrification")) {
-                    deptKey = findDeptKey(departmentWeights, "trification");
-                }
-                if (deptKey != null) {
-                    currentDepartment = deptKey;
-                    currentDeptWeight = departmentWeights.get(deptKey);
-                } else if (currentDepartment == null) {
-                    deptKey = findDeptKey(departmentWeights, "civil");
-                    if (deptKey != null) {
-                        currentDepartment = deptKey;
-                        currentDeptWeight = departmentWeights.get(deptKey);
+                String category = extractCategoryName(itemCell);
+
+                if (category != null && !category.isBlank()
+                        && !isNoise(category)) {
+
+                    currentCategory = category;
+
+                    // New category: do not carry old subcategories.
+                    currentSubCategories = new ArrayList<>();
+
+                    currentItemWeight = null;
+
+                    String key = detectDepartment(category);
+
+                    if (key != null) {
+                        String found = findDepartmentKey(
+                                departmentWeights, key
+                        );
+
+                        if (found != null) {
+                            currentDepartment = found;
+                            currentDeptWeight = departmentWeights.get(found);
+                        }
                     }
                 }
+            }
 
-                if (STAGE_CODE_PATTERN.matcher(clean).find() || SUB_CAT_PATTERN.matcher(clean).find()) {
-                    processCombinedBand(clean, currentDepartment, currentDeptWeight,
-                            currentItemCategory, currentItemWeight, paymentBasis, band.page(), rows);
+            // -------------------------------------------------
+            // 5. SUB-CATEGORY EXTRACTION
+            // -------------------------------------------------
+
+            List<SubCategoryData> foundSubCategories =
+                    extractSubCategories(subCategoryCell);
+
+            if (!foundSubCategories.isEmpty()) {
+
+                currentSubCategories = foundSubCategories;
+
+                // Preserve first subcategory weight as fallback.
+                currentItemWeight = foundSubCategories.get(0).weight;
+            }
+
+            // A category-level percentage without a Group label.
+            if (currentSubCategories.isEmpty()
+                    && !subCategoryCell.isBlank()
+                    && !isDeletedText(subCategoryCell)) {
+
+                Matcher pct = PERCENT.matcher(subCategoryCell);
+
+                if (pct.find()) {
+                    currentItemWeight = toFraction(
+                            new BigDecimal(pct.group(1))
+                    );
                 }
-                continue;
             }
 
-            // SUB-CATEGORY + STAGE (no leading category code)
-            if (SUB_CAT_PATTERN.matcher(clean).find()) {
-                processCombinedBand(clean, currentDepartment, currentDeptWeight,
-                        currentItemCategory, currentItemWeight, paymentBasis, band.page(), rows);
-                continue;
-            }
+            // -------------------------------------------------
+            // 6. DELETED CATEGORY
+            // -------------------------------------------------
 
-            // FIX #2: route every multi-stage band through processCombinedBand instead of
-            // parseStageRow(). parseStageRow() only pulled out the FIRST stage match and
-            // dumped every subsequent stage's text into that one row's description,
-            // silently losing rows and grabbing the wrong % for the one row it kept.
-            // processCombinedBand() already handles the "no sub-category" case correctly
-            // (it just leaves itemSubCategory null), so this one call covers both cases.
-            if (STAGE_CODE_PATTERN.matcher(clean).find()) {
-                processCombinedBand(clean, currentDepartment, currentDeptWeight,
-                        currentItemCategory, currentItemWeight, paymentBasis, band.page(), rows);
-                continue;
-            }
+            if (isDeletedText(subCategoryCell)
+                    && !hasStageCode(stageCell)) {
 
-            // DELETED ITEMS
-            if (lower.contains("deleted")) {
-                ScheduleGRow row = new ScheduleGRow();
-                row.department = currentDepartment;
-                row.deptWeight = currentDeptWeight;
-                row.itemCategory = currentItemCategory;
-                row.itemWeight = currentItemWeight;
-                row.paymentStage = clean;
-                row.paymentBasis = paymentBasis;
-                row.boqItem = "DELETED";
-                row.deletedItem = true;
-                row.itemCategoryApplicable = "No";
-                row.validationStatus = "OK";
-                row.sourcePage = band.page();
-                row.measurementUnit = "Lumpsum";
+                ScheduleGRow row = buildRow(
+                        currentDepartment,
+                        currentDeptWeight,
+                        currentCategory,
+                        null,
+                        null,
+                        "DELETED",
+                        null,
+                        procedureCell,
+                        true,
+                        band.page()
+                );
+
+                row.boqItem = currentCategory == null
+                        ? "DELETED"
+                        : currentCategory;
+
                 rows.add(row);
+                continue;
+            }
+
+            // -------------------------------------------------
+            // 7. PAYMENT STAGE EXTRACTION
+            // -------------------------------------------------
+
+            List<StageData> stages = extractStages(stageCell);
+
+            if (stages.isEmpty()) {
+
+                /*
+                 * Some PDFs have the stage code and description
+                 * in the same combined cell.
+                 */
+                stages = extractStages(fullText);
+            }
+
+            if (stages.isEmpty()) continue;
+
+            // -------------------------------------------------
+            // 8. PAYMENT WEIGHT EXTRACTION
+            // -------------------------------------------------
+
+            List<WeightData> weights =
+                    extractWeights(weightCell);
+
+            /*
+             * Fallback for PDFs where the percentage is printed
+             * beside the stage description.
+             */
+            if (weights.isEmpty()) {
+                weights = extractWeights(stageCell);
+            }
+
+            // Attach weights to their corresponding stages.
+            for (int i = 0; i < stages.size(); i++) {
+
+                StageData stage = stages.get(i);
+
+                if (i < weights.size()) {
+                    stage.weight = weights.get(i).weight;
+                    stage.deleted = weights.get(i).deleted;
+                }
+
+                if (stage.weight == null) {
+                    stage.weight = extractInlineWeight(stage.description);
+                }
+
+                if (stage.deleted == false
+                        && isDeletedText(stage.description)) {
+                    stage.deleted = true;
+                }
+            }
+
+            // -------------------------------------------------
+            // 9. BUILD FINAL ROWS
+            // -------------------------------------------------
+
+            String paymentBasis = cleanProcedure(procedureCell);
+
+            if (paymentBasis == null) {
+                paymentBasis = extractProcedureFallback(fullText);
+            }
+
+            List<SubCategoryData> subCategories =
+                    currentSubCategories;
+
+            /*
+             * If no group is printed, create one stage row
+             * without an artificial sub-category.
+             *
+             * If multiple groups are printed in the same
+             * category, associate the stages with each group.
+             */
+            if (subCategories.isEmpty()) {
+
+                for (StageData stage : stages) {
+
+                    boolean deleted = stage.deleted
+                            || isZero(stage.weight);
+
+                    ScheduleGRow row = buildRow(
+                            currentDepartment,
+                            currentDeptWeight,
+                            currentCategory,
+                            currentItemWeight,
+                            null,
+                            stage.display(),
+                            stage.weight,
+                            paymentBasis,
+                            deleted,
+                            band.page()
+                    );
+
+                    rows.add(row);
+                }
+
+            } else {
+
+                for (SubCategoryData sub : subCategories) {
+
+                    for (StageData stage : stages) {
+
+                        boolean deleted = stage.deleted
+                                || isZero(stage.weight)
+                                || isDeletedText(stage.description);
+
+                        ScheduleGRow row = buildRow(
+                                currentDepartment,
+                                currentDeptWeight,
+                                currentCategory,
+                                sub.weight,
+                                sub.name,
+                                stage.display(),
+                                stage.weight,
+                                paymentBasis,
+                                deleted,
+                                band.page()
+                        );
+
+                        rows.add(row);
+                    }
+                }
             }
         }
 
-        // Truncate to safe DB lengths
+        // -----------------------------------------------------
+        // 10. FINAL CLEANUP
+        // -----------------------------------------------------
+
         for (ScheduleGRow r : rows) {
+
             r.department = limit(r.department, 100);
+            r.boqItem = limit(r.boqItem, 300);
             r.itemCategory = limit(r.itemCategory, 200);
             r.itemSubCategory = limit(r.itemSubCategory, 200);
             r.paymentStage = limit(r.paymentStage, 300);
-            r.boqItem = limit(r.boqItem, 300);
             r.paymentBasis = limit(r.paymentBasis, 500);
             r.measurementUnit = limit(r.measurementUnit, 50);
+            r.remarks = limit(r.remarks, 500);
+
+            if (r.validationStatus == null) {
+                r.validationStatus = "OK";
+            }
         }
-        this.lastDepartments = departments;
+
+        lastDepartments = departments;
+
         return rows;
     }
 
-    private String limit(String s, int max) {
-        if (s == null || s.length() <= max) return s;
-        return s.substring(0, max - 3) + "...";
-    }
+    // ---------------------------------------------------------
+    // DATA CLASSES
+    // ---------------------------------------------------------
 
-    private boolean isDepartmentLine(String clean) {
-        String lower = clean.toLowerCase();
-        // FIX: both "contract price" and "sch-" were being checked against `clean` (original
-        // case) instead of `lower` — the actual text is "...Contract Price of SCH- G", so
-        // the lowercase literal never matched and this always returned false, which is why
-        // Department / Dept. Weight were blank on every single row.
-        return (lower.contains("civil") || lower.contains("electrification")
-                || lower.contains("signalling") || lower.contains("telecom"))
-                && clean.contains("%")
-                && (lower.contains("contract price") || lower.contains("sch-"));
-    }
+    private static class DepartmentData {
+        String name;
+        BigDecimal weight;
 
-    /** Finds a department-map key whose lowercase text contains the given keyword. */
-    private String findDeptKey(Map<String, BigDecimal> departmentWeights, String keywordLower) {
-        for (String key : departmentWeights.keySet()) {
-            if (key.toLowerCase().contains(keywordLower)) return key;
+        DepartmentData(String name, BigDecimal weight) {
+            this.name = name;
+            this.weight = weight;
         }
+    }
+
+    private static class SubCategoryData {
+        String code;
+        String name;
+        BigDecimal weight;
+
+        SubCategoryData(
+                String code,
+                String name,
+                BigDecimal weight
+        ) {
+            this.code = code;
+            this.name = name;
+            this.weight = weight;
+        }
+    }
+
+    private static class StageData {
+        String code;
+        String description;
+        BigDecimal weight;
+        boolean deleted;
+
+        String display() {
+            return (code + " " + description).trim();
+        }
+    }
+
+    private static class WeightData {
+        BigDecimal weight;
+        boolean deleted;
+
+        WeightData(BigDecimal weight, boolean deleted) {
+            this.weight = weight;
+            this.deleted = deleted;
+        }
+    }
+
+    // ---------------------------------------------------------
+    // CELL HELPERS
+    // ---------------------------------------------------------
+
+    private List<String> getCells(Band band) {
+
+        List<String> result = new ArrayList<>();
+
+        if (band.cells() == null) return result;
+
+        for (Cell cell : band.cells()) {
+
+            String value = cell == null ? "" : cell.text();
+
+            result.add(normalize(value));
+        }
+
+        return result;
+    }
+
+    private String getCell(List<String> cells, int index) {
+
+        if (index < 0 || index >= cells.size()) return "";
+
+        return cells.get(index) == null ? "" : cells.get(index);
+    }
+
+    private String normalize(String value) {
+
+        if (value == null) return "";
+
+        return value
+                .replace('\u00A0', ' ')
+                .replaceAll("[\\t\\r]+", " ")
+                .replaceAll("[ ]{2,}", " ")
+                .trim();
+    }
+
+    // ---------------------------------------------------------
+    // DEPARTMENT HELPERS
+    // ---------------------------------------------------------
+
+    private DepartmentData extractDepartment(String text) {
+
+        String[] parts = text.split("\\s*\\|\\s*");
+
+        if (parts.length < 2) return null;
+
+        String name = parts[0].trim();
+        String lower = name.toLowerCase();
+
+        if (!(lower.contains("civil")
+                || lower.contains("electrification")
+                || lower.contains("signalling")
+                || lower.contains("signaling")
+                || lower.contains("telecom"))) {
+            return null;
+        }
+
+        Matcher pct = PERCENT.matcher(parts[1]);
+
+        if (!pct.find()) return null;
+
+        if (!(parts[1].toLowerCase().contains("contract")
+                || parts[1].toLowerCase().contains("sch-"))) {
+            return null;
+        }
+
+        return new DepartmentData(
+                name,
+                toFraction(new BigDecimal(pct.group(1)))
+        );
+    }
+
+    private String detectDepartment(String text) {
+
+        String lower = text.toLowerCase();
+
+        if (lower.contains("electrification")
+                || lower.contains("electrification works")) {
+            return "electrification";
+        }
+
+        if (lower.contains("signalling")
+                || lower.contains("signaling")) {
+            return "signalling";
+        }
+
+        if (lower.contains("telecom")) {
+            return "telecom";
+        }
+
+        if (lower.contains("civil")
+                || lower.contains("earthwork")
+                || lower.contains("bridge")
+                || lower.contains("blanketing")
+                || lower.contains("track")) {
+            return "civil";
+        }
+
         return null;
     }
 
-    /**
-     * Pulls the "Payment Procedure" text directly from the band's own cells instead of the
-     * flattened, pipe-joined band.text(). We take the rightmost non-blank cell, which is the
-     * procedure/payment-basis column in every page of this document's stage tables. We skip
-     * bands that look like the 2-column department-summary rows (PdfTableReader's own
-     * "text band" shortcut) or anything with too few cells to plausibly have a dedicated
-     * procedure column, so we don't accidentally grab a weight or item-name cell instead.
-     *
-     * NOTE: this assumes the rightmost cell is reliably the procedure column across all of
-     * this document's stage-table sections. That held for every page you've shown so far,
-     * but if a section has a different column order this may need adjusting — happy to
-     * revisit once we can see actual cellText(i) output for a sample band.
-     */
-    private String extractPaymentBasis(Band band) {
-        int cellCount = band.cells() == null ? 0 : band.cells().size();
-        if (cellCount < 4) return null; // too few columns to have its own procedure column
-        for (int i = cellCount - 1; i >= 0; i--) {
-            String t = band.cellText(i);
-            if (t != null && !t.isBlank()) {
-                return t.replaceAll("\\s+", " ").trim();
+    private String findDepartmentKey(
+            Map<String, BigDecimal> weights,
+            String keyword
+    ) {
+
+        if (keyword == null) return null;
+
+        String k = keyword.toLowerCase();
+
+        for (String key : weights.keySet()) {
+
+            String lower = key.toLowerCase();
+
+            if (lower.contains(k)
+                    || (k.equals("civil")
+                    && lower.contains("track"))) {
+                return key;
+            }
+
+            if (k.equals("signalling")
+                    && lower.contains("signaling")) {
+                return key;
             }
         }
+
         return null;
     }
 
-    /**
-     * A cell is the "stage weight" column when, after stripping out the literal word
-     * "Deleted" (used in place of a percentage for some rows, e.g. page 8/18's tables),
-     * everything left is just digits, dots, "%" and whitespace — i.e. it's not prose and
-     * it's not the stage-description or category cell (those always have letters).
-     */
-    private boolean looksLikeBareWeightColumn(String seg) {
-        String stripped = seg.replaceAll("(?i)\\bdeleted\\b", "").trim();
-        return !stripped.isEmpty() && stripped.matches("[\\d.%\\s]+");
-    }
+    // ---------------------------------------------------------
+    // CATEGORY HELPERS
+    // ---------------------------------------------------------
 
-    /**
-     * "Item Category Applicable": No when the entry is Deleted or its weight is exactly 0%;
-     * Yes for everything else, per your mam's rule.
-     */
-    private String applicability(boolean notApplicable) {
-        return notApplicable ? "No" : "Yes";
-    }
+    private String extractCategoryName(String text) {
 
-    private boolean isZero(BigDecimal weight) {
-        return weight != null && weight.compareTo(BigDecimal.ZERO) == 0;
-    }
+        if (text == null || text.isBlank()) return null;
 
-    private String extractCategoryName(String full) {
-        String name = full.split("\\|")[0].trim();
-        Matcher m = PCT_PATTERN.matcher(name);
+        String value = text.trim();
+
+        Matcher m = CATEGORY_CODE.matcher(value);
+
         if (m.find()) {
-            name = name.substring(0, m.start()).trim();
+            value = m.group(2).trim();
         }
-        // Cut before the first sub-category code (e.g. "1.1A") OR stage code (e.g. "1.1.1"),
-        // whichever comes first in the text — this is now safe because `full` is only ever
-        // the remainder of a genuine item-level band (never a stage band), so the first
-        // such code really does mark the end of the category name.
-        Matcher subCode = Pattern.compile("\\d+\\.\\d+[A-Za-z]?").matcher(name);
-        if (subCode.find()) {
-            name = name.substring(0, subCode.start()).trim();
-        }
-        return name.replaceAll("[\\-:|]+$", "").trim();
+
+        value = value.replaceAll(
+                "(?i)\\b(DELETED)\\b", ""
+        );
+
+        value = value.replaceAll(
+                "^[.\\-:|\\s]+|[.\\-:|\\s]+$", ""
+        );
+
+        return value.trim();
     }
 
-    private void processCombinedBand(String clean, String dept, BigDecimal deptWeight,
-                                     String category, BigDecimal itemWeight, String paymentBasis,
-                                     int page, List<ScheduleGRow> rows) {
-        // Band.text() joins cells with " | ", skipping blank ones — so splitting on "|" here
-        // recovers the real table-column boundaries without needing to touch Band/Cell
-        // directly. Segment COUNT varies row to row (blank cells vanish from the join), but
-        // each segment present is still the full, untouched content of exactly one cell.
-        String[] segments = clean.split("\\s*\\|\\s*");
-        String subCatSegment = null;  // the "Group I/II..." cell
-        String stageSegment = null;   // the cell with all the stage code+description paragraphs
-        String weightSegment = null;  // the cell with just the stage-weight percentages
-        for (String seg : segments) {
-            if (subCatSegment == null && SUB_CAT_PATTERN.matcher(seg).find()) {
-                subCatSegment = seg;
-            } else if (stageSegment == null && STAGE_CODE_PATTERN.matcher(seg).find()) {
-                stageSegment = seg;
-            } else if (weightSegment == null && looksLikeBareWeightColumn(seg)) {
-                weightSegment = seg;
-            }
-        }
-        if (stageSegment == null) stageSegment = clean; // degenerate band: no "|" survived at all
+    private boolean isNoise(String text) {
 
-        // FIX: scan the FULL band text for Group I/II entries, not just the single segment
-        // first classified as "the" sub-category segment. If OCR/grid splits "1.1A GroupI-
-        // 5.088%" and "1.1B Group II-21.057%" into two separate pipe-segments for any reason,
-        // restricting the scan to one segment silently drops whichever one wasn't picked —
-        // which is exactly why only "Group II" was coming through. SUB_CAT_PATTERN requires
-        // the literal word "Group" + a roman numeral + a percentage, specific enough that
-        // scanning the whole band text is safe (won't false-match stage/payment-basis text).
-        Matcher subMatcher = SUB_CAT_PATTERN.matcher(clean);
-        List<String> subNames = new ArrayList<>();
-        List<BigDecimal> subWeights = new ArrayList<>();
-        while (subMatcher.find()) {
-            subNames.add(subMatcher.group(2).trim());
-            subWeights.add(toFraction(new BigDecimal(subMatcher.group(3))));
-        }
+        String lower = text.toLowerCase();
 
-        String[] stageBlocks = stageSegment.split("(?=\\d+\\.\\d+\\.\\d+)");
-        List<String> stageCodes = new ArrayList<>();
-        List<String> stageDescs = new ArrayList<>();
-
-        for (String block : stageBlocks) {
-            Matcher sm = STAGE_CODE_PATTERN.matcher(block);
-            if (!sm.find()) continue;
-            String code = sm.group(1).replaceAll("\\s*/\\s*", "/"); // normalize "1.4.1 / a" -> "1.4.1/a"
-            // FIX: group(2) IS the remainder of the block already — it's the greedy (.*) that
-            // matched it. block.substring(sm.end()) was always empty, since the match itself
-            // (group 0) already consumed the whole rest of the block via that greedy (.*).
-            // That's why Payment Stage was only ever showing the bare code.
-            String desc = sm.group(2).trim();
-            stageCodes.add(code);
-            stageDescs.add(desc);
-        }
-
-        // Weights come from the SEPARATE weight column now, matched to stages purely by
-        // left-to-right order within that column — not by searching for a "%" inside each
-        // stage's own description. Searching inside the description was the other half of
-        // the original bug: since columns are concatenated column-by-column (not
-        // row-by-row), the first stage in a group would usually find no "%" in its own
-        // text at all, and the LAST stage would swallow the entire weight column plus the
-        // payment-procedure paragraph after it, picking up the wrong number.
-        //
-        // FIX: the weight column isn't always pure percentages — rows like item 1.4 (Major
-        // Bridges) mix "Deleted" in with real percentages (e.g. 7 "Deleted" stages then 3
-        // real ones). Scanning for PCT_PATTERN alone silently skips every "Deleted" token,
-        // which shifts all the real percentages onto the wrong stages by however many
-        // "Deleted" entries came before them. WEIGHT_TOKEN_PATTERN matches both token types
-        // in order, so each position lines up with its actual stage.
-        List<BigDecimal> stageWeights = new ArrayList<>();
-        List<Boolean> stageWeightDeleted = new ArrayList<>();
-        if (weightSegment != null) {
-            Matcher wt = WEIGHT_TOKEN_PATTERN.matcher(weightSegment);
-            while (wt.find()) {
-                String tok = wt.group(1);
-                if (tok.toLowerCase().contains("delete")) {
-                    stageWeights.add(null);
-                    stageWeightDeleted.add(true);
-                } else {
-                    stageWeights.add(toFraction(new BigDecimal(tok.replaceAll("[^0-9.]", ""))));
-                    stageWeightDeleted.add(false);
-                }
-            }
-        } else {
-            // No separate weight column found (degenerate band) — fall back to pulling a
-            // token out of each stage's own text, same idea, so we still get *something*.
-            for (int i = 0; i < stageDescs.size(); i++) {
-                Matcher pct = PCT_PATTERN.matcher(stageDescs.get(i));
-                if (pct.find()) {
-                    stageWeights.add(toFraction(new BigDecimal(pct.group(1))));
-                    stageWeightDeleted.add(false);
-                    stageDescs.set(i, (stageDescs.get(i).substring(0, pct.start()) + " "
-                            + stageDescs.get(i).substring(pct.end())).trim());
-                } else {
-                    stageWeights.add(null);
-                    stageWeightDeleted.add(stageDescs.get(i).toLowerCase().contains("delete"));
-                }
-            }
-        }
-        while (stageWeights.size() < stageDescs.size()) {
-            stageWeights.add(null);
-            stageWeightDeleted.add(false);
-        }
-
-        if (stageDescs.isEmpty()) {
-            for (int i = 0; i < subNames.size(); i++) {
-                boolean na = isZero(subWeights.get(i));
-                ScheduleGRow row = new ScheduleGRow();
-                row.department = dept;
-                row.deptWeight = deptWeight;
-                row.itemCategory = category;
-                row.itemWeight = itemWeight;
-                row.itemSubCategory = subNames.get(i);
-                row.scheduleWeight = subWeights.get(i);
-                row.paymentStage = "Sub-category: " + subNames.get(i);
-                row.paymentBasis = paymentBasis;
-                row.boqItem = "Item Category: " + category;
-                row.itemCategoryApplicable = applicability(na);
-                row.deletedItem = na;
-                row.validationStatus = "OK";
-                row.sourcePage = page;
-                row.measurementUnit = "Lumpsum";
-                rows.add(row);
-            }
-        } else if (!subNames.isEmpty()) {
-            // Per ScheduleGRow's own contract ("department x item category x sub-category x
-            // payment stage"), sub-categories (Group I / Group II) and payment stages
-            // (1.1.1..1.1.4) are independent dimensions, not paired by index. A band like
-            // item 1.1 (2 groups x 4 stages) is meant to become the full 2x4=8-row cross
-            // product: each group's weight combined with each stage's weight. The previous
-            // code zipped them by index and fell back to the LAST sub-name for overflow
-            // stages, which fabricated a "Group II" label on every row regardless of truth.
-            for (int s = 0; s < subNames.size(); s++) {
-                String subName = subNames.get(s);
-                BigDecimal subWeight = subWeights.get(s);
-                for (int i = 0; i < stageDescs.size(); i++) {
-                    boolean na = stageWeightDeleted.get(i)
-                            || stageDescs.get(i).toLowerCase().contains("delete")
-                            || isZero(stageWeights.get(i));
-                    ScheduleGRow row = new ScheduleGRow();
-                    row.department = dept;
-                    row.deptWeight = deptWeight;
-                    row.itemCategory = category;
-                    row.itemWeight = itemWeight;
-                    row.itemSubCategory = subName;
-                    row.scheduleWeight = subWeight;
-                    row.paymentStage = stageCodes.get(i) + " " + stageDescs.get(i);
-                    row.paymentStageWeight = stageWeights.get(i);
-                    row.paymentBasis = paymentBasis;
-                    row.boqItem = "Item Category: " + category;
-                    row.itemCategoryApplicable = applicability(na);
-                    row.deletedItem = na;
-                    row.validationStatus = "OK";
-                    row.sourcePage = page;
-                    row.measurementUnit = "Lumpsum";
-                    rows.add(row);
-                }
-            }
-        } else {
-            for (int i = 0; i < stageDescs.size(); i++) {
-                boolean na = stageWeightDeleted.get(i)
-                        || stageDescs.get(i).toLowerCase().contains("delete")
-                        || isZero(stageWeights.get(i));
-                ScheduleGRow row = new ScheduleGRow();
-                row.department = dept;
-                row.deptWeight = deptWeight;
-                row.itemCategory = category;
-                row.itemWeight = itemWeight;
-                row.paymentStage = stageCodes.get(i) + " " + stageDescs.get(i);
-                row.paymentStageWeight = stageWeights.get(i);
-                row.paymentBasis = paymentBasis;
-                row.boqItem = "Item Category: " + category;
-                row.itemCategoryApplicable = applicability(na);
-                row.deletedItem = na;
-                row.validationStatus = "OK";
-                row.sourcePage = page;
-                row.measurementUnit = "Lumpsum";
-                rows.add(row);
-            }
-        }
+        return lower.contains("total")
+                || lower.contains("weightage")
+                || lower.contains("payment")
+                || lower.contains("item");
     }
 
-    private BigDecimal toFraction(BigDecimal val) {
-        if (val == null) return null;
-        if (val.compareTo(BigDecimal.ONE) > 0) {
-            return val.movePointLeft(2);
+    // ---------------------------------------------------------
+    // SUB-CATEGORY EXTRACTION
+    // ---------------------------------------------------------
+
+    private List<SubCategoryData> extractSubCategories(String text) {
+
+        List<SubCategoryData> result = new ArrayList<>();
+
+        if (text == null || text.isBlank()) return result;
+
+        Matcher matcher = SUB_CATEGORY.matcher(text);
+
+        while (matcher.find()) {
+
+            String code = matcher.group(1).trim();
+
+            String roman = matcher.group(2)
+                    .trim()
+                    .toUpperCase();
+
+            BigDecimal weight = toFraction(
+                    new BigDecimal(matcher.group(3))
+            );
+
+            SubCategoryData sub = new SubCategoryData(
+                    code,
+                    roman,
+                    weight
+            );
+
+            result.add(sub);
         }
-        return val;
+
+        return result;
+    }
+
+    // ---------------------------------------------------------
+    // PAYMENT STAGE EXTRACTION
+    // ---------------------------------------------------------
+
+    private List<StageData> extractStages(String text) {
+
+        List<StageData> result = new ArrayList<>();
+
+        if (text == null || text.isBlank()) return result;
+
+        Matcher matcher = STAGE_CODE.matcher(text);
+
+        List<Integer> starts = new ArrayList<>();
+        List<Integer> ends = new ArrayList<>();
+        List<String> codes = new ArrayList<>();
+
+        while (matcher.find()) {
+
+            starts.add(matcher.start());
+            ends.add(matcher.end());
+
+            String code = matcher.group(1)
+                    .replaceAll("\\s*/\\s*", "/")
+                    .replaceAll("\\s*\\(\\s*", "(")
+                    .replaceAll("\\s*\\)", ")");
+
+            codes.add(code.trim());
+        }
+
+        for (int i = 0; i < codes.size(); i++) {
+
+            int start = ends.get(i);
+
+            int end = i + 1 < codes.size()
+                    ? starts.get(i + 1)
+                    : text.length();
+
+            String description = text.substring(start, end).trim();
+
+            description = description.replaceAll(
+                    "^[\\s|:;.-]+", ""
+            );
+
+            StageData stage = new StageData();
+
+            stage.code = codes.get(i);
+            stage.description = description;
+            stage.weight = null;
+            stage.deleted = false;
+
+            result.add(stage);
+        }
+
+        return result;
+    }
+
+    private boolean hasStageCode(String text) {
+
+        if (text == null) return false;
+
+        return STAGE_CODE.matcher(text).find();
+    }
+
+    // ---------------------------------------------------------
+    // WEIGHT EXTRACTION
+    // ---------------------------------------------------------
+
+    private List<WeightData> extractWeights(String text) {
+
+        List<WeightData> result = new ArrayList<>();
+
+        if (text == null || text.isBlank()) return result;
+
+        Matcher matcher = WEIGHT_TOKEN.matcher(text);
+
+        while (matcher.find()) {
+
+            String token = matcher.group(1).trim();
+
+            if (token.equalsIgnoreCase("DELETED")) {
+
+                result.add(new WeightData(null, true));
+
+            } else {
+
+                String number = token.replace("%", "").trim();
+
+                result.add(new WeightData(
+                        toFraction(new BigDecimal(number)),
+                        false
+                ));
+            }
+        }
+
+        return result;
+    }
+
+    private BigDecimal extractInlineWeight(String description) {
+
+        if (description == null) return null;
+
+        Matcher m = PERCENT.matcher(description);
+
+        if (!m.find()) return null;
+
+        return toFraction(new BigDecimal(m.group(1)));
+    }
+
+    // ---------------------------------------------------------
+    // FALLBACK PARSER
+    // ---------------------------------------------------------
+
+    private boolean processFallback(
+            String text,
+            int page,
+            Map<String, BigDecimal> departmentWeights,
+            List<ScheduleGRow> rows
+    ) {
+
+        List<SubCategoryData> subs = extractSubCategories(text);
+        List<StageData> stages = extractStages(text);
+
+        if (stages.isEmpty()) return false;
+
+        String category = null;
+
+        Matcher cm = CATEGORY_CODE.matcher(text);
+
+        if (cm.find()) {
+            category = cm.group(2).trim();
+        }
+
+        String deptKey = detectDepartment(
+                category == null ? text : category
+        );
+
+        String dept = findDepartmentKey(
+                departmentWeights, deptKey
+        );
+
+        BigDecimal deptWeight = dept == null
+                ? null : departmentWeights.get(dept);
+
+        List<WeightData> weights = extractWeights(text);
+
+        for (int i = 0; i < stages.size(); i++) {
+
+            if (i < weights.size()) {
+                stages.get(i).weight = weights.get(i).weight;
+                stages.get(i).deleted = weights.get(i).deleted;
+            }
+        }
+
+        String procedure = extractProcedureFallback(text);
+
+        if (subs.isEmpty()) {
+
+            for (StageData stage : stages) {
+
+                rows.add(buildRow(
+                        dept,
+                        deptWeight,
+                        category,
+                        null,
+                        null,
+                        stage.display(),
+                        stage.weight,
+                        procedure,
+                        stage.deleted || isZero(stage.weight),
+                        page
+                ));
+            }
+
+        } else {
+
+            for (SubCategoryData sub : subs) {
+
+                for (StageData stage : stages) {
+
+                    rows.add(buildRow(
+                            dept,
+                            deptWeight,
+                            category,
+                            sub.weight,
+                            sub.name,
+                            stage.display(),
+                            stage.weight,
+                            procedure,
+                            stage.deleted || isZero(stage.weight),
+                            page
+                    ));
+                }
+            }
+        }
+
+        return true;
+    }
+
+    // ---------------------------------------------------------
+    // PAYMENT PROCEDURE
+    // ---------------------------------------------------------
+
+    private String cleanProcedure(String text) {
+
+        if (text == null || text.isBlank()) return null;
+
+        String value = normalize(text);
+
+        if (value.matches("(?i)^(total|deleted|100%)$")) {
+            return null;
+        }
+
+        return value;
+    }
+
+    private String extractProcedureFallback(String text) {
+
+        if (text == null) return null;
+
+        String lower = text.toLowerCase();
+
+        int index = lower.indexOf("payment");
+
+        if (index < 0) return null;
+
+        return limit(
+                normalize(text.substring(index)),
+                500
+        );
+    }
+
+    // ---------------------------------------------------------
+    // ROW BUILDER
+    // ---------------------------------------------------------
+
+    private ScheduleGRow buildRow(
+            String department,
+            BigDecimal deptWeight,
+            String category,
+            BigDecimal itemWeight,
+            String subCategory,
+            String stage,
+            BigDecimal stageWeight,
+            String paymentBasis,
+            boolean deleted,
+            int page
+    ) {
+
+        ScheduleGRow row = new ScheduleGRow();
+
+        row.boqItem = category == null
+                ? "G Project Lumpsum"
+                : "Item Category: " + category;
+
+        row.scheduleWeight = BigDecimal.ONE;
+
+        row.department = department;
+        row.deptWeight = deptWeight;
+
+        row.itemCategory = category;
+        row.itemWeight = itemWeight;
+
+        row.itemSubCategory = subCategory;
+
+        row.itemCategoryApplicable = deleted ? "No" : "Yes";
+
+        row.paymentStage = stage;
+        row.paymentStageWeight = stageWeight;
+
+        row.paymentBasis = paymentBasis;
+
+        row.measurementUnit = "Lumpsum";
+
+        row.deletedItem = deleted;
+
+        row.sourcePage = page;
+
+        row.validationStatus = "OK";
+
+        row.active = true;
+
+        return row;
+    }
+
+    // ---------------------------------------------------------
+    // GENERAL HELPERS
+    // ---------------------------------------------------------
+
+    private boolean isDeletedText(String text) {
+
+        if (text == null) return false;
+
+        return Pattern.compile(
+                "(?i)\\bDELETED\\b"
+        ).matcher(text).find();
+    }
+
+    private boolean isZero(BigDecimal value) {
+
+        return value != null
+                && value.compareTo(BigDecimal.ZERO) == 0;
+    }
+
+    private BigDecimal toFraction(BigDecimal value) {
+
+        if (value == null) return null;
+
+        if (value.compareTo(BigDecimal.ONE) > 0) {
+            return value.movePointLeft(2);
+        }
+
+        return value;
+    }
+
+    private String limit(String text, int max) {
+
+        if (text == null || text.length() <= max) {
+            return text;
+        }
+
+        return text.substring(0, max - 3) + "...";
     }
 }

@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, FileText, Lock, X } from "lucide-react";
+import { Check, FileText, Lock, RotateCcw, X } from "lucide-react";
 import ExtractedBOQTable from "./ExtractedBOQTable";
+import ScheduleGTable from "./ScheduleGTable";
 import ExtractionStatePanel from "./ExtractionStatePanel";
 import PdfViewer from "./PdfViewer";
 import useBoqExtraction from "./useBoqExtraction";
-import {
-  approveExtraction,
-  pdfUrlFor,
-} from "./boqReviewApi";
+import { approveExtraction, pdfUrlFor } from "./boqReviewApi";
 import {
   buildReview,
-  getEffectiveValue,
   toApprovePayload,
   validateExtraction,
 } from "./boqReviewAdapter";
@@ -56,36 +53,46 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
   const [focusTarget, setFocusTarget] = useState(null);
 
   const approved = reviewStatus === "approved";
+  const approvedOnServer = view?.status === "APPROVED";
   const saving = reviewStatus === "saving";
   const busy = saving;
 
   const requestPdfFullscreenExit = useCallback(() => {
-    setPdfExitFullscreenSignal((signal) => signal + 1);
+    setPdfExitFullscreenSignal((s) => s + 1);
     setPdfFullscreen(false);
   }, []);
 
   const closeModal = useCallback(() => {
+    if (exitLocked || busy) return;
     onClose();
-  }, [onClose]);
+  }, [busy, exitLocked, onClose]);
 
   useEffect(() => {
     mountedRef.current = true;
     triggerElementRef.current = window.document.activeElement;
-    const previousOverflow = window.document.body.style.overflow;
+    const prev = window.document.body.style.overflow;
     window.document.body.style.overflow = "hidden";
     closeButtonRef.current?.focus();
-
     return () => {
       mountedRef.current = false;
-      window.document.body.style.overflow = previousOverflow;
+      window.document.body.style.overflow = prev;
       triggerElementRef.current?.focus?.();
     };
   }, []);
 
   useEffect(() => {
+  if (phase === "loading" || phase === "extracting") {
+    setLiveMessage("");
+    setValidationErrors({});
+    setDraftChanges({});
+    setReviewStatus("idle");
+  }
+}, [phase]);
+
+  useEffect(() => {
     if (!fixture) return;
-    const needReview = fixture.rows.filter((row) => row.status && row.status !== "OK").length;
-    const firstNoteLine = (fixture.note || "").split("\n")[0];
+    const needReview = fixture.rows.filter((r) => r.status && r.status !== "OK").length;
+    const firstNote = (fixture.note || "").split("\n")[0];
     if (view?.status === "APPROVED") {
       setReviewStatus("approved");
       setLiveMessage("This BOQ has been approved and saved.");
@@ -93,20 +100,18 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
     }
     setLiveMessage(
       [
-        firstNoteLine,
+        firstNote,
         needReview
-          ? `${needReview} row${needReview === 1 ? "" : "s"} need${needReview === 1 ? "s" : ""} review (marked with a warning).`
+          ? `${needReview} row${needReview === 1 ? "" : "s"} need${needReview === 1 ? "s" : ""} review.`
           : fixture.rows.length
             ? "Review the extracted values against the PDF before approval."
             : "",
-      ]
-        .filter(Boolean)
-        .join(" "),
+      ].filter(Boolean).join(" "),
     );
   }, [fixture, view?.status]);
 
   useEffect(() => {
-    const handleKeyDown = (event) => {
+    const onKey = (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
         if (pdfFullscreen || window.document.fullscreenElement) {
@@ -116,46 +121,27 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
         closeModal();
         return;
       }
-
       if (event.key !== "Tab" || !dialogRef.current) return;
-      const focusableElements = Array.from(
-        dialogRef.current.querySelectorAll(FOCUSABLE_SELECTOR),
-      );
-      if (!focusableElements.length) return;
-
-      const firstElement = focusableElements[0];
-      const lastElement = focusableElements[focusableElements.length - 1];
-      if (event.shiftKey && window.document.activeElement === firstElement) {
-        event.preventDefault();
-        lastElement.focus();
-      } else if (!event.shiftKey && window.document.activeElement === lastElement) {
-        event.preventDefault();
-        firstElement.focus();
-      }
+      const els = Array.from(dialogRef.current.querySelectorAll(FOCUSABLE_SELECTOR));
+      if (!els.length) return;
+      const first = els[0], last = els[els.length - 1];
+      if (event.shiftKey && window.document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && window.document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
-
-    window.document.addEventListener("keydown", handleKeyDown);
-    return () => window.document.removeEventListener("keydown", handleKeyDown);
+    window.document.addEventListener("keydown", onKey);
+    return () => window.document.removeEventListener("keydown", onKey);
   }, [closeModal, pdfFullscreen, requestPdfFullscreenExit]);
 
   const handleCellChange = (rowId, columnKey, value) => {
-    setDraftChanges((currentChanges) => ({
-      ...currentChanges,
-      [rowId]: {
-        ...(currentChanges[rowId] ?? {}),
-        [columnKey]: value,
-      },
-    }));
-    setValidationErrors((currentErrors) => {
-      const nextErrors = { ...currentErrors };
-      delete nextErrors[`${rowId}:${columnKey}`];
-      return nextErrors;
+    setDraftChanges((c) => ({ ...c, [rowId]: { ...(c[rowId] ?? {}), [columnKey]: value } }));
+    setValidationErrors((e) => {
+      const next = { ...e };
+      delete next[`${rowId}:${columnKey}`];
+      return next;
     });
     setReviewStatus("dirty");
     setExitLocked(true);
-    setLiveMessage(
-      "Review values changed. Closing is locked until Approve and Save is attempted.",
-    );
+    setLiveMessage("Review values changed. Closing is locked until Approve and Save is attempted.");
   };
 
   const handleApprove = async () => {
@@ -164,16 +150,10 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
     setExitLocked(true);
     setLiveMessage("Validating all extracted BOQ rows.");
 
-    const nextErrors = validateExtraction(
-      fixture.kind,
-      fixture.columns,
-      fixture.rows,
-      draftChanges,
-    );
-
+    const nextErrors = validateExtraction(fixture.kind, fixture.columns, fixture.rows, draftChanges);
     if (Object.keys(nextErrors).length) {
-      const [firstErrorKey] = Object.keys(nextErrors);
-      const [rowId, columnKey] = firstErrorKey.split(":");
+      const [firstKey] = Object.keys(nextErrors);
+      const [rowId, columnKey] = firstKey.split(":");
       setValidationErrors(nextErrors);
       setTableSearch("");
       setTableFilter("all");
@@ -182,8 +162,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
       setReviewStatus("validationError");
       setExitLocked(false);
       setLiveMessage(
-        `Approval was unsuccessful. ${Object.keys(nextErrors).length} validation ${Object.keys(nextErrors).length === 1 ? "error" : "errors"
-        } found. Close is now available, but closing will discard the current corrections.`,
+        `Approval was unsuccessful. ${Object.keys(nextErrors).length} validation ${Object.keys(nextErrors).length === 1 ? "error" : "errors"} found.`,
       );
       setFocusTarget({ rowId, columnKey, attempt: Date.now() });
       return;
@@ -192,14 +171,10 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
     setValidationErrors({});
     setReviewStatus("saving");
     setLiveMessage("Saving the approved BOQ data.");
-
     try {
       const payload = toApprovePayload(fixture.kind, fixture.columns, fixture.rows, draftChanges);
       const saved = await approveExtraction(document.id, payload);
-      if (!mountedRef.current) {
-        onApproved?.(saved);
-        return;
-      }
+      if (!mountedRef.current) { onApproved?.(saved); return; }
       setDraftChanges({});
       replaceView(saved);
       setReviewStatus("approved");
@@ -214,9 +189,23 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
     }
   };
 
+  const handleReExtract = () => {
+    if (busy || approved || approvedOnServer) return;
+    const ok = window.confirm(
+      "Re-run OCR extraction for this document? This will replace the current extracted rows."
+    );
+    if (!ok) return;
+    setDraftChanges({});
+    setValidationErrors({});
+    setReviewStatus("idle");
+    setExitLocked(false);
+    setLiveMessage("Re-running extraction on the same document…");
+    retry();
+  };
+
   const handleTableExpansion = () => {
     if (!tableExpanded && pdfFullscreen) requestPdfFullscreenExit();
-    setTableExpanded((expanded) => !expanded);
+    setTableExpanded((e) => !e);
   };
 
   const handlePdfFullscreenChange = useCallback((active) => {
@@ -224,17 +213,12 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
     if (active) setTableExpanded(false);
   }, []);
 
-  const handleDocumentLoaded = useCallback((pageCount) => {
-    setPdfPageCount(pageCount);
-  }, []);
-
+  const handleDocumentLoaded = useCallback((n) => setPdfPageCount(n), []);
   const handleBackdropMouseDown = (event) => {
     if (event.target === event.currentTarget) closeModal();
   };
 
   const validationErrorList = Object.entries(validationErrors).slice(0, 5);
-
-  // We remove the restriction on Schedule G here. If it has 0 rows, it will just show an empty table.
   const showTable = fixture !== null;
 
   const renderRightPane = () => {
@@ -244,7 +228,25 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
     if (phase === "failed") {
       return <ExtractionStatePanel variant="failed" error={error} onRetry={retry} />;
     }
-
+    if (fixture.kind === "SCHEDULE_G") {
+      return (
+        <ScheduleGTable
+          columns={fixture.columns}
+          rows={fixture.rows}
+          draftChanges={approved ? {} : draftChanges}
+          errors={validationErrors}
+          onCellChange={handleCellChange}
+          onSelectPage={(page) => { setRequestedPdfPage(page); setPdfPage(page); }}
+          disabled={busy}
+          approved={approved}
+          searchQuery={tableSearch}
+          onSearchChange={setTableSearch}
+          expanded={tableExpanded}
+          onToggleExpanded={handleTableExpansion}
+          focusTarget={focusTarget}
+        />
+      );
+    }
     return (
       <ExtractedBOQTable
         columns={fixture.columns}
@@ -252,10 +254,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
         draftChanges={approved ? {} : draftChanges}
         errors={validationErrors}
         onCellChange={handleCellChange}
-        onSelectPage={(page) => {
-          setRequestedPdfPage(page);
-          setPdfPage(page);
-        }}
+        onSelectPage={(page) => { setRequestedPdfPage(page); setPdfPage(page); }}
         disabled={busy}
         approved={approved}
         searchQuery={tableSearch}
@@ -270,11 +269,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
   };
 
   return (
-    <div
-      className={styles.modalOverlay}
-      onMouseDown={handleBackdropMouseDown}
-      aria-hidden="false"
-    >
+    <div className={styles.modalOverlay} onMouseDown={handleBackdropMouseDown} aria-hidden="false">
       <div
         ref={dialogRef}
         className={styles.reviewDialog}
@@ -299,19 +294,10 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
             type="button"
             className={styles.closeButton}
             onClick={closeModal}
-            // disabled={exitLocked || busy}
+            disabled={exitLocked || busy}
             aria-label="Close BOQ review"
-            title={
-              // exitLocked || busy
-              //   ? "Complete an Approve and Save attempt before closing":
-              'Close review'
-            }
           >
-            {/* {exitLocked || busy ? (
-              <Lock size={17} aria-hidden="true" />
-            ) : ( */}
-            <X size={19} aria-hidden="true" />
-            {/* )} */}
+            {exitLocked || busy ? <Lock size={17} /> : <X size={19} />}
           </button>
         </header>
 
@@ -338,24 +324,21 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
           </div>
         </div>
 
-        {/* <div
+        <div
           id="boq-review-status"
-          className={`${styles.statusMessage} ${reviewStatus === "approved"
-            ? styles.successStatus
-            : reviewStatus === "validationError" || reviewStatus === "saveError"
-              ? styles.errorStatus
-              : exitLocked
-                ? styles.lockedStatus
-                : ""
-            }`}
+          className={`${styles.statusMessage} ${
+            reviewStatus === "approved" || approvedOnServer
+              ? styles.successStatus
+              : reviewStatus === "validationError" || reviewStatus === "saveError"
+                ? styles.errorStatus
+                : exitLocked
+                  ? styles.lockedStatus
+                  : ""
+          }`}
           role="status"
           aria-live="polite"
         >
-          {reviewStatus === "approved" ? (
-            <Check size={16} aria-hidden="true" />
-          ) : exitLocked ? (
-            <Lock size={15} aria-hidden="true" />
-          ) : null}
+          {reviewStatus === "approved" || approvedOnServer ? <Check size={16} /> : exitLocked ? <Lock size={15} /> : null}
           <span>
             {liveMessage ||
               (phase === "extracting"
@@ -364,7 +347,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
                   ? "The PDF could not be read."
                   : "Review the extracted values against the PDF before approval.")}
           </span>
-        </div> */}
+        </div>
 
         {validationErrorList.length ? (
           <div className={styles.validationSummary} role="alert">
@@ -372,17 +355,12 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
               Resolve {Object.keys(validationErrors).length} validation {Object.keys(validationErrors).length === 1 ? "error" : "errors"}
             </strong>
             <ul>
-              {validationErrorList.map(([key, message]) => (
-                <li key={key}>{message}</li>
-              ))}
+              {validationErrorList.map(([key, msg]) => <li key={key}>{msg}</li>)}
             </ul>
           </div>
         ) : null}
 
-        <div
-          className={`${styles.reviewWorkspace} ${tableExpanded ? styles.tableExpandedWorkspace : ""
-            }`}
-        >
+        <div className={`${styles.reviewWorkspace} ${tableExpanded ? styles.tableExpandedWorkspace : ""}`}>
           {!tableExpanded ? (
             <PdfViewer
               fileUrl={pdfUrl}
@@ -394,36 +372,39 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
               exitFullscreenSignal={pdfExitFullscreenSignal}
             />
           ) : null}
-
           {renderRightPane()}
         </div>
 
         <footer className={styles.modalFooter}>
-          <span className={styles.pageContext}>
-            PDF page {pdfPage || 1}
-          </span>
+          <span className={styles.pageContext}>PDF page {pdfPage || 1}</span>
           <div className={styles.footerActions}>
+            {phase === "ready" && !approved && !approvedOnServer && !busy ? (
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={handleReExtract}
+                title="Re-run OCR extraction on the same document (replaces current rows)"
+              >
+                <RotateCcw size={16} />
+                Re-extract
+              </button>
+            ) : null}
             <button
               type="button"
               className={styles.approveButton}
               onClick={handleApprove}
-              disabled={!showTable || busy || approved}
+              disabled={!showTable || busy || approved || approvedOnServer}
             >
-              <Check size={17} aria-hidden="true" />
-              {saving ? "Saving…" : approved ? "Approved" : "Approve & Save"}
+              <Check size={17} />
+              {saving ? "Saving…" : (approved || approvedOnServer) ? "Approved" : "Approve & Save"}
             </button>
             <button
               type="button"
               className={styles.secondaryButton}
               onClick={closeModal}
-              // disabled={exitLocked || busy}
-              title={
-                // exitLocked || busy
-                //   ? "Complete an Approve and Save attempt before closing":
-                "Close review"
-              }
+              disabled={exitLocked || busy}
             >
-              {/* {exitLocked || busy ? <Lock size={16} aria-hidden="true" /> : null} */}
+              {exitLocked || busy ? <Lock size={16} /> : null}
               Close
             </button>
           </div>
