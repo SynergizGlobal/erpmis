@@ -30,8 +30,11 @@ public class MaterialsRfi {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-     @Column(name = "material_code", length = 40)
-      private String materialCode;
+    @Column(name = "material_code", length = 40)
+    private String materialCode;
+
+    @Column(name = "material_name", length = 40)
+    private String materialName;
 
     @Column(name = "inspection_quantity")
     private BigDecimal inspectionQuantity;

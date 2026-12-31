@@ -3028,6 +3028,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 
        MaterialsRfi m = new MaterialsRfi();
        m.setMaterialCode(dto.getMaterial());
+	   m.setMaterialName(dto.getMaterials().get(0).getMaterialName());
        m.setInspectionQuantity(
             qty == null || qty.isBlank() ? null : new BigDecimal(qty));
         m.setRfi(rfi);   // fills rfi_id_fk

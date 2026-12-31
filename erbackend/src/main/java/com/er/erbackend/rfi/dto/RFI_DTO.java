@@ -135,6 +135,7 @@ public class RFI_DTO {
 	public static class MaterialRowDTO {
 	    private String id;
 	    private String materialCode;
+		private String materialName;
 	    private String quantity;
 	    private String unit;
 	}
