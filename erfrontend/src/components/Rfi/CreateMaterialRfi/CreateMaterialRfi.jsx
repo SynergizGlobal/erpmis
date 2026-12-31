@@ -523,7 +523,7 @@ export default function CreateMaterialRfi() {
                 const materialCode = rfi.materialCode;
                 setMaterialRows(materialCode ? [{
                     id: materialCode,
-                    materialName: `Material #${materialCode}`,
+                    materialName: savedMaterial.materialName,
                     quantity: String(savedMaterial?.inspectionQuantity ?? ""),
                     unit: "",
                 }] : []);
