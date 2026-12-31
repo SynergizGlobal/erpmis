@@ -2942,6 +2942,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	                            );
 	                            measurement.setDescription(row.getDescription());
 	                            measurement.setBillItem(normalizeBillItem(row.getBillItem()));
+	                            measurement.setBoqItemId(row.getBoqItemId());
 
 	                            return measurement;
 	                        })
@@ -3523,6 +3524,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	                                );
 	                                measurement.setDescription(row.getDescription());
 	                                measurement.setBillItem(normalizeBillItem(row.getBillItem()));
+	                                measurement.setBoqItemId(row.getBoqItemId());
 
 	                                return measurement;
 	                            })

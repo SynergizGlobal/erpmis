@@ -2612,6 +2612,7 @@ export default function WorkRFI() {
                 activityName: row.activity || "",
                 description: row.description || "",
                 billItem: (row.billItems || []).map(b => b.code).join(", "),
+				boqItemId: row.billItems?.[0]?.id ? Number(row.billItems[0].id) : null,
                 // Component / element NAMES (not ids) for each measurement row.
                 component: row.component || "",
                 element: row.element || "",

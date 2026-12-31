@@ -116,6 +116,8 @@ public class RFI_DTO {
 	    private String description; 
 	    
 	    private String billItem;
+	    
+	    private Long boqItemId;
 
 	    private String measurementType;
 	    private String units;
