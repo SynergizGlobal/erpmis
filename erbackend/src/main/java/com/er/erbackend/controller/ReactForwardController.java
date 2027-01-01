@@ -217,7 +217,10 @@ public class ReactForwardController {
          "/updateforms/structure-reference-master",
          "/updateforms/test-generation-simulator",
          "/updateforms/quality-obligations",
-
+         
+         "/updateforms/p6-new-data",
+         "/updateforms/new-activities-update",
+         "/updateforms/activity-register",
 
         "/admin/reference-forms",
         "/admin/dashboards-menu-submenu",

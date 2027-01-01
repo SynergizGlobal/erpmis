@@ -78,7 +78,7 @@ public class ActivityRegisterDao {
 			sql.append(" and s.structure = :structure");
 			p.addValue("structure", structure);
 		}
-		sql.append(" order by s.structure, a.task_code, a.p6_activity_id");
+		sql.append(" order by a.p6_activity_id");
 		return jdbc.query(sql.toString(), p, ROW);
 	}
     // ================= Page 2: View =================
