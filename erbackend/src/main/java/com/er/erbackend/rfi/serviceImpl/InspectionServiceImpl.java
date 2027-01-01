@@ -14,10 +14,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -37,15 +37,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.itextpdf.io.image.ImageDataFactory;
-import com.itextpdf.kernel.pdf.PdfDocument;
-import com.itextpdf.kernel.pdf.PdfWriter;
-import com.itextpdf.layout.Document;
-import com.itextpdf.layout.element.Image;
-import com.itextpdf.layout.element.Paragraph;
-import com.itextpdf.layout.properties.HorizontalAlignment;
-import com.itextpdf.layout.properties.TextAlignment;
 import com.er.erbackend.rfi.constants.ESignStatus;
 import com.er.erbackend.rfi.constants.EnumRfiStatus;
 import com.er.erbackend.rfi.constants.InspectionSubmitResult;
@@ -70,6 +61,15 @@ import com.er.erbackend.rfi.repository.UploadAttachmentRepository;
 import com.er.erbackend.rfi.service.InspectionService;
 import com.er.erbackend.rfi.service.RfiFileStorageService;
 import com.er.erbackend.service.NotificationService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.itextpdf.io.image.ImageDataFactory;
+import com.itextpdf.kernel.pdf.PdfDocument;
+import com.itextpdf.kernel.pdf.PdfWriter;
+import com.itextpdf.layout.Document;
+import com.itextpdf.layout.element.Image;
+import com.itextpdf.layout.element.Paragraph;
+import com.itextpdf.layout.properties.HorizontalAlignment;
+import com.itextpdf.layout.properties.TextAlignment;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -418,24 +418,14 @@ public class InspectionServiceImpl implements InspectionService {
 	        );
 	    }
 
-	    if (
-	            "CON".equalsIgnoreCase(deptFk)
-	                    &&
-	            dto.getMeasurements() != null
-	    ) {
 
-	        // ====================================================
-	        // DELETE EXISTING MEASUREMENTS FOR THIS RFI
-	        // ====================================================
-
-	        measurementsRepository.deleteByRfiId(rfi.getId());
-
-
-	        // ====================================================
-	        // INSERT CURRENT MEASUREMENTS
-	        // ====================================================
+	    //saving measurements Details
+	    
+	    if ("CON".equalsIgnoreCase(deptFk)
+	            && dto.getMeasurements() != null) {
 
 	        List<Measurements> measurementEntities = new ArrayList<>();
+	        Set<Long> submittedMeasurementIds = new HashSet<>();
 
 	        for (MeasurementDTO mDto : dto.getMeasurements()) {
 
@@ -443,67 +433,79 @@ public class InspectionServiceImpl implements InspectionService {
 	                continue;
 	            }
 
-	            Measurements measurement = new Measurements();
+	            Measurements measurement;
 
-	            // RFI relation
-	            measurement.setRfi(rfi);
+	            // ====================================================
+	            // UPDATE EXISTING MEASUREMENT OR CREATE NEW
+	            // ====================================================
 
-	            // Activity details
-	            measurement.setActivityIdFk(
-	                    mDto.getActivityIdFk()
-	            );
+	            if (mDto.getId() != null) {
 
-	            measurement.setActivityName(
-	                    mDto.getActivityName()
-	            );
-	            
-	            // Component and Element
-	            measurement.setComponent(
-	                    mDto.getComponent()
-	            );
+	                measurement = measurementsRepository
+	                        .findById(mDto.getId())
+	                        .orElseThrow(() -> new RuntimeException(
+	                                "Measurement not found with ID: " + mDto.getId()
+	                        ));
 
-	            measurement.setElement(
-	                    mDto.getElement()
-	            );
+	                // Ensure measurement belongs to current RFI
+	                if (measurement.getRfi() == null
+	                        || !measurement.getRfi().getId().equals(rfi.getId())) {
 
-	            // Measurement details
-	            measurement.setMeasurementType(
-	                    mDto.getMeasurementType()
-	            );
+	                    throw new RuntimeException(
+	                            "Measurement does not belong to this RFI: " + mDto.getId()
+	                    );
+	                }
 
-	            measurement.setLength(
-	                    mDto.getL()
-	            );
+	                submittedMeasurementIds.add(mDto.getId());
 
-	            measurement.setBreadth(
-	                    mDto.getB()
-	            );
+	            } else {
 
-	            measurement.setHeight(
-	                    mDto.getH()
-	            );
+	                // New measurement
+	                measurement = new Measurements();
+	                measurement.setRfi(rfi);
+	            }
 
-	            measurement.setWeight(
-	                    mDto.getWeight()
-	            );
+	            // ====================================================
+	            // UPDATE EDITABLE FIELDS ONLY
+	            // ====================================================
 
-	            measurement.setUnits(
-	                    mDto.getUnits()
-	            );
+	            measurement.setActivityIdFk(mDto.getActivityIdFk());
+	            measurement.setActivityName(mDto.getActivityName());
+	            measurement.setComponent(mDto.getComponent());
+	            measurement.setElement(mDto.getElement());
 
-	            measurement.setNoOfItems(
-	                    mDto.getNo()
-	            );
-
-	            measurement.setTotalQty(
-	                    mDto.getTotalQty()
-	            );
+	            measurement.setMeasurementType(mDto.getMeasurementType());
+	            measurement.setLength(mDto.getL());
+	            measurement.setBreadth(mDto.getB());
+	            measurement.setHeight(mDto.getH());
+	            measurement.setWeight(mDto.getWeight());
+	            measurement.setUnits(mDto.getUnits());
+	            measurement.setNoOfItems(mDto.getNo());
+	            measurement.setTotalQty(mDto.getTotalQty());
 
 	            measurementEntities.add(measurement);
 	        }
 
 	        // ====================================================
-	        // SAVE CURRENT MEASUREMENTS
+	        // DELETE REMOVED MEASUREMENT ROWS
+	        // ====================================================
+
+	        List<Measurements> existingMeasurements =
+	                measurementsRepository.findByRfiId(rfi.getId());
+
+	        List<Measurements> measurementsToDelete = existingMeasurements.stream()
+	                .filter(m -> !submittedMeasurementIds.contains(m.getId())
+	                        && measurementEntities.stream()
+	                                .noneMatch(e -> e.getId() == null
+	                                        && e == m))
+	                .toList();
+
+	        if (!measurementsToDelete.isEmpty()) {
+	            measurementsRepository.deleteAll(measurementsToDelete);
+	        }
+
+	        // ====================================================
+	        // SAVE UPDATED AND NEW MEASUREMENTS
 	        // ====================================================
 
 	        if (!measurementEntities.isEmpty()) {
@@ -1058,140 +1060,97 @@ public class InspectionServiceImpl implements InspectionService {
 
      // ====================================================
 
-     List<Measurements> measurementEntities = new ArrayList<>();
+        if ("CON".equalsIgnoreCase(deptFk)
+                && dto.getMeasurements() != null) {
 
-     if (
+            List<Measurements> measurementEntities = new ArrayList<>();
+            Set<Long> submittedMeasurementIds = new HashSet<>();
 
-             "CON".equalsIgnoreCase(deptFk)
+            for (MeasurementDTO mDto : dto.getMeasurements()) {
 
-                     &&
+                if (mDto == null) {
+                    continue;
+                }
 
-             dto.getMeasurements() != null
+                Measurements measurement;
 
-     ) {
+                // ====================================================
+                // UPDATE EXISTING MEASUREMENT OR CREATE NEW
+                // ====================================================
 
-         // ====================================================
+                if (mDto.getId() != null) {
 
-         // DELETE EXISTING MEASUREMENTS FOR THIS RFI
+                    measurement = measurementsRepository
+                            .findById(mDto.getId())
+                            .orElseThrow(() -> new RuntimeException(
+                                    "Measurement not found with ID: " + mDto.getId()
+                            ));
 
-         // ====================================================
+                    // Ensure measurement belongs to current RFI
+                    if (measurement.getRfi() == null
+                            || !measurement.getRfi().getId().equals(rfi.getId())) {
 
-         measurementsRepository.deleteByRfiId(
+                        throw new RuntimeException(
+                                "Measurement does not belong to this RFI: " + mDto.getId()
+                        );
+                    }
 
-                 dto.getRfiId()
+                    submittedMeasurementIds.add(mDto.getId());
 
-         );
+                } else {
 
-         // ====================================================
+                    // New measurement
+                    measurement = new Measurements();
+                    measurement.setRfi(rfi);
+                }
 
-         // CREATE CURRENT MEASUREMENTS
+                // ====================================================
+                // UPDATE EDITABLE FIELDS ONLY
+                // ====================================================
 
-         // ====================================================
+                measurement.setActivityIdFk(mDto.getActivityIdFk());
+                measurement.setActivityName(mDto.getActivityName());
+                measurement.setComponent(mDto.getComponent());
+                measurement.setElement(mDto.getElement());
 
-         for (MeasurementDTO mDto : dto.getMeasurements()) {
+                measurement.setMeasurementType(mDto.getMeasurementType());
+                measurement.setLength(mDto.getL());
+                measurement.setBreadth(mDto.getB());
+                measurement.setHeight(mDto.getH());
+                measurement.setWeight(mDto.getWeight());
+                measurement.setUnits(mDto.getUnits());
+                measurement.setNoOfItems(mDto.getNo());
+                measurement.setTotalQty(mDto.getTotalQty());
 
-             if (mDto == null) {
+                measurementEntities.add(measurement);
+            }
 
-                 continue;
+            // ====================================================
+            // DELETE REMOVED MEASUREMENT ROWS
+            // ====================================================
 
-             }
+            List<Measurements> existingMeasurements =
+                    measurementsRepository.findByRfiId(rfi.getId());
 
-             Measurements measurement = new Measurements();
+            List<Measurements> measurementsToDelete = existingMeasurements.stream()
+                    .filter(m -> !submittedMeasurementIds.contains(m.getId())
+                            && measurementEntities.stream()
+                                    .noneMatch(e -> e.getId() == null
+                                            && e == m))
+                    .toList();
 
-             // ====================================================
+            if (!measurementsToDelete.isEmpty()) {
+                measurementsRepository.deleteAll(measurementsToDelete);
+            }
 
-             // RFI RELATION
+            // ====================================================
+            // SAVE UPDATED AND NEW MEASUREMENTS
+            // ====================================================
 
-             // ====================================================
-
-             measurement.setRfi(rfi);
-
-             // ====================================================
-
-             // ACTIVITY DETAILS
-
-             // ====================================================
-
-             measurement.setActivityIdFk(
-
-                     mDto.getActivityIdFk()
-
-             );
-
-             measurement.setActivityName(
-
-                     mDto.getActivityName()
-
-             );
-             
-             // Component and Element
-             measurement.setComponent(
-                     mDto.getComponent()
-             );
-
-             measurement.setElement(
-                     mDto.getElement()
-             );
-
-             // ====================================================
-
-             // MEASUREMENT DETAILS
-
-             // ====================================================
-
-             measurement.setMeasurementType(
-
-                     mDto.getMeasurementType()
-
-             );
-
-             measurement.setLength(
-
-                     mDto.getL()
-
-             );
-
-             measurement.setBreadth(
-
-                     mDto.getB()
-
-             );
-
-             measurement.setHeight(
-
-                     mDto.getH()
-
-             );
-
-             measurement.setWeight(
-
-                     mDto.getWeight()
-
-             );
-
-             measurement.setUnits(
-
-                     mDto.getUnits()
-
-             );
-
-             measurement.setNoOfItems(
-
-                     mDto.getNo()
-
-             );
-
-             measurement.setTotalQty(
-
-                     mDto.getTotalQty()
-
-             );
-
-             measurementEntities.add(measurement);
-
-         }
-
-     }
+            if (!measurementEntities.isEmpty()) {
+                measurementsRepository.saveAll(measurementEntities);
+            }
+        }
 
         // ====================================================
 
@@ -1335,49 +1294,6 @@ public class InspectionServiceImpl implements InspectionService {
 
                 );
 
-//                if (rfi.getRfiCategory() == RfiCategory.WORK
-//                        && rfi.getRfiRequired() != null
-//                        && rfi.getRfiRequired().equalsIgnoreCase("No")
-//                        && dto.getInspectionStatus().toString().equalsIgnoreCase("Accepted")) {
-//
-//                    String structureType = rfi.getStructureType();
-//
-//                    String normalizedStructureType = structureType != null
-//                            ? structureType.trim().toLowerCase(Locale.ROOT)
-//                            : "";
-//
-//                    boolean isEarthworkBlanketingOrTrackWork =
-//                            "earthwork".equals(normalizedStructureType)
-//                            || "earth work".equals(normalizedStructureType)
-//                            || "blanketing".equals(normalizedStructureType)
-//                            || "track work".equals(normalizedStructureType);
-//
-//                    List<Long> activityIds;
-//
-//                    // Insert progress and retrieve the corresponding activity IDs
-//                    if (isEarthworkBlanketingOrTrackWork) {
-//
-//                        activityIds = inspectionRepository
-//                                .addP6ActivityProgressForEarthWorkORBlanketing(
-//                                        rfi.getId()
-//                                );
-//
-//                    } else {
-//
-//                        activityIds = inspectionRepository
-//                                .addP6ActivityProgress(
-//                                        rfi.getId()
-//                                );
-//                    }
-//
-//                    // Update completed using the sum of all progress records
-//                    if (activityIds != null && !activityIds.isEmpty()) {
-//
-//                        inspectionRepository.updateP6ActivityCompletedFromProgress(
-//                                activityIds
-//                        );
-//                    }
-//                }
             }
             
             
@@ -1427,31 +1343,6 @@ public class InspectionServiceImpl implements InspectionService {
                 inspection
 
         );
-
-     // ====================================================
-
-     // SAVE MEASUREMENTS ONLY FOR CON
-
-     // ====================================================
-
-     if (
-
-             "CON".equalsIgnoreCase(deptFk)
-
-                     &&
-
-             !measurementEntities.isEmpty()
-
-     ) {
-
-         measurementsRepository.saveAll(
-
-                 measurementEntities
-
-         );
-
-     }
-     
      
 	 // Save additional inspection fields only for Earthwork or Blanketing
 	    String structureType = rfi.getStructureType();
@@ -1804,6 +1695,7 @@ public class InspectionServiceImpl implements InspectionService {
 	        List<MeasurementDTO> measurementDTOs =
 	                measurements.stream()
 	                        .map(m -> new MeasurementDTO(
+	                        		m.getId(),
 	                                m.getMeasurementType(),
 	                                m.getLength(),
 	                                m.getBreadth(),

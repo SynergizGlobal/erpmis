@@ -7,17 +7,16 @@ import java.util.List;
 import com.er.erbackend.rfi.dto.ComponentFilterDto;
 import com.er.erbackend.rfi.dto.ContractFilterDto;
 import com.er.erbackend.rfi.dto.ElementFilterDto;
-import com.er.erbackend.rfi.dto.ItemFilterDto;
 import com.er.erbackend.rfi.dto.MaterialFilterDto;
 import com.er.erbackend.rfi.dto.ProjectFilterDto;
 import com.er.erbackend.rfi.dto.QualitySafetyFilterDto;
 import com.er.erbackend.rfi.dto.RfiCategoryFilterDto;
 import com.er.erbackend.rfi.dto.RfiLogDTO;
-import com.er.erbackend.rfi.dto.RfiLogFetchDTO;
 import com.er.erbackend.rfi.dto.RfiLogFilterRequestDto;
 import com.er.erbackend.rfi.dto.RfiLogWrappedDTO;
 import com.er.erbackend.rfi.dto.StructureFilterDto;
 import com.er.erbackend.rfi.dto.StructureTypeFilterDto;
+import com.er.erbackend.rfi.dto.TestFilterDto;
 
 public interface RfiLogService {
 	
@@ -55,14 +54,13 @@ public interface RfiLogService {
 
 	List<StructureFilterDto> getStructuresFilter(
 	        RfiLogFilterRequestDto request);
-	
-
-	List<ItemFilterDto> getItemsFilter(
-	        RfiLogFilterRequestDto request);
 
 
 	List<MaterialFilterDto> getMaterialsFilter(
 	        RfiLogFilterRequestDto request);
+	
+	// RfiLogService
+	List<TestFilterDto> getTestsFilter(RfiLogFilterRequestDto request);
 
 
 	List<QualitySafetyFilterDto> getQualitySafetyFilter(

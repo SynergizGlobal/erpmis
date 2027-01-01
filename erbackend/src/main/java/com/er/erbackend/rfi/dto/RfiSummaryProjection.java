@@ -19,6 +19,7 @@ public interface RfiSummaryProjection {
     String getRfiDescription();
     String getChainageFrom();
     String getChainageTo();
+    String getLayer();
     String getRaisedBy();    
     String getInspectedBy();
     String getVerifiedBy();

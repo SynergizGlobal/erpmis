@@ -25,8 +25,8 @@ public class RfiLogFilterRequestDto {
     // Comma-separated selected element values.
     private String elementId;
 
-    private Integer itemId;
     private String materialId;
+    private Long testId;
     private RfiCategory rfiCategory;
     private Integer qualityOrSafetyId;
     private List<String> filterStatus;

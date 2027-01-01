@@ -14,7 +14,7 @@ public class RfiDetailsLogDTO {
 	private String contract;
 	private String contractId;
 
-	private String item;
+	private String materialTestNames;
 	private String material;
 
 	private String structureType;
@@ -121,7 +121,7 @@ public class RfiDetailsLogDTO {
 
 			String project, String contract, String contractId,
 
-			String item, String material,
+			String materialTestNames, String material,
 
 			String structureType, String structure, String component, String element, String activity,
 
@@ -168,7 +168,7 @@ public class RfiDetailsLogDTO {
 		this.contract = contract;
 		this.contractId = contractId;
 
-		this.item = item;
+		this.materialTestNames = materialTestNames;
 		this.material = material;
 
 		this.structureType = structureType;

@@ -12,33 +12,22 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class RfiFilterRequestDto {
-	
-	private Long rfiId;
 
+    private Long rfiId;
     private String projectId;
-
     private String contractId;
-
     private Integer structureId;
-
     private String structureType;
 
-    private Integer itemId;
-
     private String materialId;
-
+    private Long testId;
     private RfiCategory rfiCategory;
-
     private Integer qualityOrSafetyId;
-
     private List<String> filterStatus;
 
     // Session data
     private String userRole;
-
     private String userType;
-
     private String userId;
-
     private String department;
 }

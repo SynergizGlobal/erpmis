@@ -24,7 +24,7 @@ const EMPTY_INSPECTION_FILTERS = {
 	contractId: "",
 	structureType: "",
 	structureId: "",
-	itemId: "",
+	testId: "",
 	materialId: "",
 	qualityOrSafetyId: ""
 };
@@ -111,7 +111,7 @@ const Inspection = () => {
 	const [contractOptions, setContractOptions] = useState([]);
 	const [structureTypeOptions, setStructureTypeOptions] = useState([]);
 	const [structureOptions, setStructureOptions] = useState([]);
-	const [itemOptions, setItemOptions] = useState([]);
+	const [testOptions, setTestOptions] = useState([]);
 	const [materialOptions, setMaterialOptions] = useState([]);
 	const [qualitySafetyOptions, setQualitySafetyOptions] = useState([]);
 	
@@ -677,11 +677,9 @@ const handleNoRfiBulkSubmission = async () => {
 		                ? Number(filters.structureId)
 		                : null,
 		
-		        itemId:
-		            filters.itemId !== "" &&
-		            filters.itemId !== null &&
-		            filters.itemId !== undefined
-		                ? Number(filters.itemId)
+		        testId:
+		            filters.testId
+		                ? Number(filters.testId)
 		                : null,
 		
 		        materialId: filters.materialId || null,
@@ -903,46 +901,36 @@ const handleNoRfiBulkSubmission = async () => {
 	
 	
 
-	const loadItems = async (filters = formState) => {
+	const loadTests = async (filters = formState) => {
+
+	    // Test names depend on the selected material.
+	    if (filters.rfiCategory !== "MATERIAL" || !filters.materialId) {
+	        setTestOptions([]);
+	        return;
+	    }
 
 	    try {
 
-	        const payload = buildFilterPayload(filters);
-
 	        const response = await axios.post(
-	            `${API_BASE_URL}/rfi/filter-item`,
-	            payload,
-	            {
-	                withCredentials: true
-	            }
+	            `${API_BASE_URL}/rfi/filter-test-names`,
+	            buildFilterPayload(filters),
+	            { withCredentials: true }
 	        );
 
-	        const values = response.data || [];
-
-	        setItemOptions(
-	            values.map(item => ({
-	                value:
-	                    item.itemId ??
-	                    item.id,
-	                label:
-	                    item.itemName ??
-	                    item.name
+	        setTestOptions(
+	            (response.data || []).map(test => ({
+	                value: test.testId,
+	                label: test.testName
 	            }))
 	        );
 
 	    } catch (error) {
 
-	        console.error(
-	            "Item filter error:",
-	            error
-	        );
+	        console.error("Test name filter error:", error);
 
-	        setItemOptions([]);
+	        setTestOptions([]);
 	    }
 	};
-	
-	
-	
 
 	const loadMaterials = async (filters = formState) => {
 
@@ -1057,7 +1045,7 @@ const handleNoRfiBulkSubmission = async () => {
 
 	            loadStructures(filters),
 
-	            loadItems(filters),
+	            loadTests(filters),
 
 	            loadMaterials(filters),
 
@@ -1095,7 +1083,7 @@ const handleNoRfiBulkSubmission = async () => {
 
 	        structureId: "",
 
-	        itemId: "",
+	        testId: "",
 
 	        materialId: "",
 
@@ -1133,7 +1121,7 @@ const handleNoRfiBulkSubmission = async () => {
 	                    initialFilters
 	                ),
 
-	                loadItems(
+	                loadTests(
 	                    initialFilters
 	                ),
 
@@ -1200,7 +1188,7 @@ const handleNoRfiBulkSubmission = async () => {
 
 	        structureId: "",
 
-	        itemId: "",
+	        testId: "",
 
 	        materialId: "",
 
@@ -3089,7 +3077,7 @@ const handleOfflineInspection = async (r) => {
 						                    structureType: "",
 						                    structureId: "",
 
-						                    itemId: "",
+						                    testId: "",
 						                    materialId: "",
 
 						                    qualityOrSafetyId: ""
@@ -3140,7 +3128,7 @@ const handleOfflineInspection = async (r) => {
 
 						                /*
 						                 * DO NOT clear Contract,
-						                 * Structure, Item, Material, etc.
+						                 * Structure, Material, Test Name, etc.
 						                 *
 						                 * All selected filters must remain active.
 						                 */
@@ -3449,58 +3437,11 @@ const handleOfflineInspection = async (r) => {
 
 						    {/* ============================================================
 						        MATERIAL
-						        ITEM + MATERIAL
+						        MATERIAL + TEST NAME
 						       ============================================================ */}
 
 						    {formState.rfiCategory === "MATERIAL" && (
 						        <>
-
-						            {/* ================= ITEM ================= */}
-
-						            <div className="filterOptions">
-						                <label>Item:</label>
-
-						                <Select
-						                    options={itemOptions}
-						                    isClearable
-						                    placeholder="Select Item"
-
-						                    value={
-						                        formState.itemId
-						                            ? itemOptions.find(
-						                                  option =>
-						                                      String(option.value) ===
-						                                      String(
-						                                          formState.itemId
-						                                      )
-						                              ) || null
-						                            : null
-						                    }
-
-						                    onChange={async selected => {
-
-						                        const updatedFilters = {
-						                            ...formState,
-
-						                            itemId:
-						                                selected?.value || ""
-						                        };
-
-						                        /*
-						                         * IMPORTANT:
-						                         * Do NOT clear Material.
-						                         *
-						                         * Item + Material are both filters.
-						                         */
-						                        setFormState(updatedFilters);
-
-						                        await reloadAllFiltersAndData(
-						                            updatedFilters
-						                        );
-						                    }}
-						                />
-						            </div>
-
 
 						            {/* ================= MATERIAL ================= */}
 
@@ -3530,17 +3471,45 @@ const handleOfflineInspection = async (r) => {
 						                            ...formState,
 
 						                            materialId:
-						                                selected?.value || ""
+						                                selected?.value || "",
+						                            testId: ""
 						                        };
 
-						                        /*
-						                         * Keep Item selected.
-						                         */
+						                        /* Test names belong to a material, so the test is cleared. */
 						                        setFormState(updatedFilters);
 
 						                        await reloadAllFiltersAndData(
 						                            updatedFilters
 						                        );
+						                    }}
+						                />
+						            </div>
+
+
+						            {/* ================= TEST NAME ================= */}
+
+						            <div className="filterOptions">
+						                <label>Test Name:</label>
+
+						                <Select
+						                    options={testOptions}
+						                    isClearable
+						                    isDisabled={!formState.materialId}
+						                    placeholder="Select Test Name"
+						                    value={
+						                        testOptions.find(
+						                            option =>
+						                                String(option.value) ===
+						                                String(formState.testId)
+						                        ) || null
+						                    }
+						                    onChange={async selected => {
+						                        const updatedFilters = {
+						                            ...formState,
+						                            testId: selected?.value || ""
+						                        };
+						                        setFormState(updatedFilters);
+						                        await reloadAllFiltersAndData(updatedFilters);
 						                    }}
 						                />
 						            </div>

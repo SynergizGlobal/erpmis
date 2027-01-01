@@ -346,6 +346,8 @@ public class RfiSummaryServiceImpl implements RfiSummaryService {
 
             d.setChainageFrom(p.getChainageFrom()); d.setChainageTo(p.getChainageTo());
 
+            d.setLayer(p.getLayer());
+
             d.setRaisedBy(p.getRaisedBy()); d.setInspectedBy(p.getInspectedBy()); d.setVerifiedBy(p.getVerifiedBy());
 
             d.setValidatedByPM(p.getValidatedByPM()); d.setValidatedByTL(p.getValidatedByTL());
@@ -985,6 +987,7 @@ public class RfiSummaryServiceImpl implements RfiSummaryService {
         values.put("Structure", r.getStructure());
         values.put("Component", workRowValue(m == null ? null : m.getComponent(), r.getComponent(), cat, r));
         values.put("Element", workRowValue(m == null ? null : m.getElement(), r.getElement(), cat, r));
+        values.put("Layer", layerValue(cat, r));
         values.put("RFI Description", r.getRfiDescription());
         values.put("Chainage From", r.getChainageFrom());
         values.put("Chainage To", r.getChainageTo());
@@ -1044,13 +1047,13 @@ public class RfiSummaryServiceImpl implements RfiSummaryService {
 
         c.addAll(List.of("RFI No","Date of Submission","Date of Inspection"));
 
-        if ("WORK".equals(cat)) c.addAll(List.of("Structure Type","Structure","Component","Element","Activity Details","RFI Description","Chainage From","Chainage To","Raised By","Inspected By","Verified By","Validated By PM","Validated By TL","Validated By SSE","Validated By AXEN","Validated By Dy. CE","Activity","Measurement Type","Unit","Length","Breadth","Height","Nos.","Weight","Total Qty"));
+        if ("WORK".equals(cat)) c.addAll(List.of("Structure Type","Structure","Component","Element","Activity Details","RFI Description","Chainage From","Chainage To","Layer","Raised By","Inspected By","Verified By","Validated By PM","Validated By TL","Validated By SSE","Validated By AXEN","Validated By Dy. CE","Activity","Measurement Type","Unit","Length","Breadth","Height","Nos.","Weight","Total Qty"));
 
         else if ("MATERIAL".equals(cat)) c.addAll(List.of("Materials","RFI Description","Raised By","Inspected By","Verified By","Validated By PM","Validated By TL","Validated By SSE","Validated By AXEN","Validated By Dy. CE","Material","Measurement Type","Unit","Length","Breadth","Height","Nos.","Weight","Total Qty"));
 
         else if ("QUALITY_OR_SAFETY".equals(cat)) c.addAll(List.of("Structure Type","Structure","RFI Description","Raised By","Inspected By","Verified By","Validated By PM","Validated By TL","Validated By SSE","Validated By AXEN","Validated By Dy. CE","Structure (Measurement)","Measurement Type","Unit","Length","Breadth","Height","Nos.","Weight","Total Qty"));
 
-        else c.addAll(List.of("Structure Type","Structure","Component","Element","Activity Details","Materials","RFI Description","Chainage From","Chainage To","Raised By","Inspected By","Verified By","Validated By PM","Validated By TL","Validated By SSE","Validated By AXEN","Validated By Dy. CE","Activity","Material","Structure (Measurement)","Measurement Type","Unit","Length","Breadth","Height","Nos.","Weight","Total Qty"));
+        else c.addAll(List.of("Structure Type","Structure","Component","Element","Activity Details","Materials","RFI Description","Chainage From","Chainage To","Layer","Raised By","Inspected By","Verified By","Validated By PM","Validated By TL","Validated By SSE","Validated By AXEN","Validated By Dy. CE","Activity","Material","Structure (Measurement)","Measurement Type","Unit","Length","Breadth","Height","Nos.","Weight","Total Qty"));
 
         c.add("RFI Status");
         return c;
@@ -1069,6 +1072,24 @@ public class RfiSummaryServiceImpl implements RfiSummaryService {
         if (measurementValue != null && !measurementValue.isBlank()) return measurementValue.trim();
 
         return rfiValue;
+
+    }
+
+    // Layer applies only to WORK RFIs whose structure type is Earthwork or Blanketing.
+    private String layerValue(String cat, RfiSummaryDTO r) {
+
+        boolean work = "WORK".equalsIgnoreCase(cat)
+                || ("ALL".equalsIgnoreCase(cat) && "WORK".equalsIgnoreCase(r.getRfiCategory()));
+
+        if (!work || r.getStructureType() == null) return "";
+
+        String structureType = r.getStructureType()
+                .replaceAll("\\s+", "")
+                .toLowerCase(Locale.ROOT);
+
+        if (!"earthwork".equals(structureType) && !"blanketing".equals(structureType)) return "";
+
+        return r.getLayer() == null ? "" : r.getLayer();
 
     }
 
@@ -1129,6 +1150,8 @@ public class RfiSummaryServiceImpl implements RfiSummaryService {
         v.put("Component",workRowValue(m==null?null:m.getComponent(), r.getComponent(), cat, r));
 
         v.put("Element",workRowValue(m==null?null:m.getElement(), r.getElement(), cat, r));
+
+        v.put("Layer", layerValue(cat, r));
 
         v.put("RFI Description",r.getRfiDescription());
 

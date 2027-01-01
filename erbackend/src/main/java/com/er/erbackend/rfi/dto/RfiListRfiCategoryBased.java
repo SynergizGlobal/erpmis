@@ -15,8 +15,6 @@ public class RfiListRfiCategoryBased {
 
     private String projectName;
 
-    private String item;
-
     private String material;
 
     private String location;

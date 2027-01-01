@@ -2210,6 +2210,49 @@ export async function generateInspectionPdfRfiNo(
 
 
     // ==============================
+    // BOQ DETAILS (bill item = Yes)
+    // ==============================
+
+    const boqRows =
+        Array.isArray(rfiData?.boqRows)
+            ? rfiData.boqRows
+            : [];
+
+    if (boqRows.length > 0) {
+
+        categoryDetailsY = ensureSpace(doc, categoryDetailsY, 100);
+
+        doc.setFont("helvetica", "bold").setFontSize(11);
+        doc.text("BOQ Details", 40, categoryDetailsY);
+
+        autoTable(doc, {
+            startY: categoryDetailsY + 12,
+            head: [[
+                "S. No.", "Activity", "Bill Item No.", "Bill Description", "Unit", "Scope", "Approved till Date", "Qty. Updated"
+            ]],
+            body: boqRows.map((row, index) => [
+                index + 1,
+                String(row.activityName),
+                String(row.billItemNo),
+                String(row.billDescription),
+                String(row.unit),
+                String(row.scope),
+                String(row.approvedTillDate),
+                String(row.quantityUpdated),
+            ]),
+            styles: { fontSize: 8, cellPadding: 3, overflow: "linebreak" },
+            headStyles: { fillColor: [220, 220, 220], textColor: 0, fontStyle: "bold" },
+            bodyStyles: { textColor: 0 },
+            columnStyles: { 0: { cellWidth: 30 }, 3: { cellWidth: 120 } },
+            theme: "grid",
+            didDrawPage: () => drawPageBorder(doc)
+        });
+
+        categoryDetailsY = doc.lastAutoTable.finalY + 20;
+    }
+
+
+    // ==============================
     // SITE IMAGES
     // ==============================
 

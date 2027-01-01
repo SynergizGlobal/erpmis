@@ -24,21 +24,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.er.erbackend.rfi.dto.ComponentFilterDto;
 import com.er.erbackend.rfi.dto.ContractFilterDto;
-import com.er.erbackend.rfi.dto.ItemFilterDto;
+import com.er.erbackend.rfi.dto.ElementFilterDto;
 import com.er.erbackend.rfi.dto.MaterialFilterDto;
 import com.er.erbackend.rfi.dto.ProjectFilterDto;
 import com.er.erbackend.rfi.dto.QualitySafetyFilterDto;
 import com.er.erbackend.rfi.dto.RfiCategoryFilterDto;
 import com.er.erbackend.rfi.dto.RfiLogDTO;
-import com.er.erbackend.rfi.dto.RfiLogFetchDTO;
 import com.er.erbackend.rfi.dto.RfiLogFilterRequestDto;
 import com.er.erbackend.rfi.dto.RfiLogWrappedDTO;
 import com.er.erbackend.rfi.dto.StructureFilterDto;
 import com.er.erbackend.rfi.dto.StructureTypeFilterDto;
+import com.er.erbackend.rfi.dto.TestFilterDto;
 import com.er.erbackend.rfi.service.RfiLogService;
-import com.er.erbackend.rfi.dto.ComponentFilterDto;
-import com.er.erbackend.rfi.dto.ElementFilterDto;
 
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -290,27 +289,7 @@ public class RfiLogController {
 	}
 
 
-	// ===================== ITEM =====================
 
-	@PostMapping("/filter-list-item")
-	public ResponseEntity<List<ItemFilterDto>>
-	getItemFilter(
-
-	        @RequestBody(required = false)
-	        RfiLogFilterRequestDto request,
-
-	        HttpSession session) {
-
-	    if (request == null) {
-	        request = new RfiLogFilterRequestDto();
-	    }
-
-	    setUserDetails(request, session);
-
-	    return ResponseEntity.ok(
-	            logService.getItemsFilter(request)
-	    );
-	}
 
 
 	// ===================== MATERIAL =====================
@@ -334,6 +313,29 @@ public class RfiLogController {
 	            logService.getMaterialsFilter(request)
 	    );
 	}
+	// ===================== TEST NAME =====================
+
+	@PostMapping("/filter-list-test-names")
+	public ResponseEntity<List<TestFilterDto>>
+	getTestFilter(
+
+	        @RequestBody(required = false)
+	        RfiLogFilterRequestDto request,
+
+	        HttpSession session) {
+
+	    if (request == null) {
+	        request = new RfiLogFilterRequestDto();
+	    }
+
+	    setUserDetails(request, session);
+
+	    return ResponseEntity.ok(
+	            logService.getTestsFilter(request)
+	    );
+	}
+	
+	
 
 
 	// ===================== QUALITY / SAFETY =====================

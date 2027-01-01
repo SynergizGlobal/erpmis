@@ -13,14 +13,16 @@ import org.springframework.stereotype.Repository;
 import com.er.erbackend.rfi.constants.ESignStatus;
 import com.er.erbackend.rfi.constants.EnumRfiStatus;
 import com.er.erbackend.rfi.constants.RfiCategory;
+import com.er.erbackend.rfi.dto.BillItemDTO;
 import com.er.erbackend.rfi.dto.ContractFilterDto;
 import com.er.erbackend.rfi.dto.ContractInfoProjection;
 import com.er.erbackend.rfi.dto.InspectionItemProjection;
 import com.er.erbackend.rfi.dto.InspectionSubCategoryProjection;
 import com.er.erbackend.rfi.dto.InspectionTypeProjection;
-import com.er.erbackend.rfi.dto.ItemFilterDto;
 import com.er.erbackend.rfi.dto.MaterialFilterDto;
 import com.er.erbackend.rfi.dto.MaterialInspectionDetailsDTO;
+import com.er.erbackend.rfi.dto.MeasurementBoqDetailsDTO;
+import com.er.erbackend.rfi.dto.MeasurementBoqDetailsProjection;
 import com.er.erbackend.rfi.dto.ProjectFilterDto;
 import com.er.erbackend.rfi.dto.QualitySafetyFilterDto;
 import com.er.erbackend.rfi.dto.RfiCategoryFilterDto;
@@ -37,11 +39,9 @@ import com.er.erbackend.rfi.dto.RfiStatusProjection;
 import com.er.erbackend.rfi.dto.RfiSummaryProjection;
 import com.er.erbackend.rfi.dto.StructureFilterDto;
 import com.er.erbackend.rfi.dto.StructureTypeFilterDto;
+import com.er.erbackend.rfi.dto.TestFilterDto;
 import com.er.erbackend.rfi.dto.WorkInspectionDetailsDTO;
 import com.er.erbackend.rfi.entity.RFI;
-import com.er.erbackend.rfi.dto.BillItemDTO;
-import com.er.erbackend.rfi.dto.ComponentFilterDto;
-import com.er.erbackend.rfi.dto.ElementFilterDto;
 
 import jakarta.transaction.Transactional;
 
@@ -130,8 +130,8 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 		   c.contract_short_name AS contract,
 		   cr.contractor_name AS contractorName,
            eu.contractor_name as authorityEngineer,		   
-			it.item_name AS item,
-		   material_data.sub_category AS materials,
+		   mm.material_name AS materials,
+		   test_data.material_test_names AS "materialTestNames",
 		   r.structure_type AS "structureType",
 		   s.structure AS structure,
 		   COALESCE(component_data.component_names, r.component) AS component,
@@ -207,29 +207,8 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 		LEFT JOIN structure s
 		   ON r.structure_id = s.structure_id
 		   
-		   		    LEFT JOIN inspection_items it
-		   ON r.item = it.item_id
-		   
-		   LEFT JOIN LATERAL (
-		   SELECT
-		       STRING_AGG(
-		           iscat.sub_category,
-		           ', '
-		           ORDER BY iscat.insp_sub_category_id
-		       ) AS sub_category
-		   FROM inspection_sub_category iscat
-		   WHERE iscat.insp_sub_category_id = ANY(
-		       string_to_array(
-		           replace(
-		               COALESCE(r.material, ''),
-		               ' ',
-		               ''
-		           ),
-		           ','
-		       )::BIGINT[]
-		   )
-		) material_data
-		   ON TRUE
+		LEFT JOIN material_master mm
+    ON mm.material_code = r.material_code
 		   
 			LEFT JOIN LATERAL (
 			    SELECT
@@ -312,6 +291,21 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 		   ORDER BY d.id DESC
 		   LIMIT 1
 		) ie ON TRUE
+		LEFT JOIN LATERAL (
+		    SELECT
+		        STRING_AGG(
+		            qtm.test_name,
+		            ', ' ORDER BY test_ids.ordinality
+		        ) AS material_test_names
+		    FROM UNNEST(
+		        string_to_array(
+		            REPLACE(COALESCE(r.test_id, ''), ' ', ''),
+		            ','
+		        )::BIGINT[]
+		    ) WITH ORDINALITY AS test_ids(test_id, ordinality)
+		    INNER JOIN quality_test_master qtm
+		        ON qtm.id = test_ids.test_id
+		) test_data ON TRUE
 		
 		WHERE r.id = :id;
 		""", nativeQuery = true)
@@ -772,9 +766,11 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		        MAX(enclosure_data.enclosures)
 		            AS enclosures,
 		            
-	            MAX(it.item_name) AS item,
+	            /* 04 */
+	            MAX(test_data.test_data) AS materialTestNames,
 
-	            MAX(material_data.sub_category) AS material,
+	            /* 05 */
+	            MAX(mm.material_name ) AS material,
 	            
 	            MAX(r.rfi_required) AS rfiRequired,
 	            
@@ -891,8 +887,6 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		    LEFT JOIN structure s
 		        ON r.structure_id = s.structure_id
 
-		    LEFT JOIN inspection_items it
-		        ON r.item = it.item_id
 
 				/* ACTIVITY */
 				LEFT JOIN LATERAL (
@@ -942,26 +936,23 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		    ) description_data
 		        ON TRUE
 
-		    LEFT JOIN LATERAL (
-		        SELECT
-		            STRING_AGG(
-		                iscat.sub_category,
-		                ', '
-		                ORDER BY iscat.insp_sub_category_id
-		            ) AS sub_category
-		        FROM inspection_sub_category iscat
-		        WHERE iscat.insp_sub_category_id = ANY(
-		            string_to_array(
-		                replace(
-		                    COALESCE(r.material, ''),
-		                    ' ',
-		                    ''
-		                ),
-		                ','
-		            )::BIGINT[]
-		        )
-		    ) material_data
-		        ON TRUE
+	               LEFT JOIN LATERAL (
+					    SELECT
+					        STRING_AGG(
+					            qtm.test_name,
+					            ', ' ORDER BY qtm.test_name
+					        ) AS test_data
+					    FROM quality_test_master qtm
+					    WHERE qtm.id = ANY(
+					        string_to_array(
+					            REPLACE(COALESCE(r.test_id, ''), ' ', ''),
+					            ','
+					        )::BIGINT[]
+					    )
+			         ) test_data ON TRUE
+
+			    LEFT JOIN material_master mm
+			    ON mm.material_code = r.material_code
 
 		    LEFT JOIN "user" rep
 		        ON LOWER(TRIM(rep.user_id))
@@ -1118,10 +1109,10 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	            MAX(r.contract_id) AS "contractId",
 
 	            /* 04 */
-	            MAX(it.item_name) AS item,
+	            MAX(test_data.test_data) AS materialTestNames,
 
 	            /* 05 */
-	            MAX(material_data.sub_category) AS material,
+	            MAX(mm.material_name ) AS material,
 
 	            /* 06 */
 	            MAX(r.structure_type) AS "structureType",
@@ -1347,11 +1338,23 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	            ON r.structure_id = s.structure_id
 
 
-	        /* ITEM */
-	        LEFT JOIN inspection_items it
-	            ON r.item = it.item_id
-	            
-	            
+			LEFT JOIN LATERAL (
+			    SELECT
+			        STRING_AGG(
+			            qtm.test_name,
+			            ', ' ORDER BY qtm.test_name
+			        ) AS test_data
+			    FROM quality_test_master qtm
+			    WHERE qtm.id = ANY(
+			        string_to_array(
+			            REPLACE(COALESCE(r.test_id, ''), ' ', ''),
+			            ','
+			        )::BIGINT[]
+			    )
+			) test_data ON TRUE
+			
+			    LEFT JOIN material_master mm
+			    ON mm.material_code = r.material_code
 	            
 			LEFT JOIN LATERAL (
 			    SELECT
@@ -1478,29 +1481,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	        LEFT JOIN "user" ropn
 	          ON LOWER(TRIM(ropn.user_id))
 	               = LOWER(TRIM(r.reopened_by))
-
-	        /* MATERIAL */
-	        LEFT JOIN LATERAL (
-	            SELECT
-	                STRING_AGG(
-	                    iscat.sub_category,
-	                    ', '
-	                    ORDER BY iscat.insp_sub_category_id
-	                ) AS sub_category
-	            FROM inspection_sub_category iscat
-	            WHERE iscat.insp_sub_category_id = ANY(
-	                string_to_array(
-	                    replace(
-	                        COALESCE(r.material, ''),
-	                        ' ',
-	                        ''
-	                    ),
-	                    ','
-	                )::BIGINT[]
-	            )
-	        ) material_data
-	            ON TRUE
-
+	               
 
 	        /* ASSIGNED CLIENT USERS */
 	        LEFT JOIN LATERAL (
@@ -2559,8 +2540,11 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					    p.project_name AS projectName,
 					    s.structure AS structure,
 					    r.structure_type AS structureType,
-					    r.item AS item,
-					    r.material AS materials,
+					    (
+					        SELECT mm.material_name
+					        FROM material_master mm
+					        WHERE mm.material_code = r.material_code
+					    ) AS materials,
 					    r.element AS element,
 					    r.activity AS activity,
 					    r.created_by AS createdBy,
@@ -2796,27 +2780,19 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					        OR r.structure_type = CAST(:structureType AS TEXT)
 					    )
 			
-					    -- ITEM FILTER
+					    -- TEST NAME FILTER (r.test_id is comma-separated)
 					    AND (
-					        CAST(:itemId AS INTEGER) IS NULL
-					        OR r.item = CAST(:itemId AS INTEGER)
+					        CAST(:testId AS BIGINT) IS NULL
+					        OR CAST(:testId AS TEXT) = ANY(
+					            string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+					        )
 					    )
 			
 					    -- MATERIAL FILTER
-					    -- r.material stores comma-separated IDs
+					    -- rfi_data.material_code holds one material code
 					    AND (
-					        CAST(:materialId AS TEXT) IS NULL
-					        OR CAST(:materialId AS TEXT) = ''
-					        OR CAST(:materialId AS TEXT) = ANY(
-					            string_to_array(
-					                REPLACE(
-					                    COALESCE(r.material, ''),
-					                    ' ',
-					                    ''
-					                ),
-					                ','
-					            )
-					        )
+					        NULLIF(CAST(:materialId AS TEXT), '') IS NULL
+					        OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 					    )
 			
 					    -- RFI CATEGORY FILTER
@@ -2874,7 +2850,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 			List<RfiListDTO> findFilteredRfis(@Param("accessType") String accessType, @Param("userId") String userId,
 					@Param("contracts") List<String> contracts, @Param("projectId") String projectId,
 					@Param("contractId") String contractId, @Param("structureId") Integer structureId,
-					@Param("structureType") String structureType, @Param("itemId") Integer itemId,
+					@Param("structureType") String structureType, @Param("testId") Long testId,
 					@Param("materialId") String materialId, @Param("rfiCategory") String rfiCategory,
 					@Param("qualityOrSafetyId") Integer qualityOrSafetyId, @Param("filterStatus") String filterStatus,
 					@Param("rfiId") Long rfiId);
@@ -2914,23 +2890,14 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					                   CAST(:structureType AS TEXT)
 					            )
 					            AND (
-					                CAST(:itemId AS INTEGER) IS NULL
-					                OR r.item =
-					                   CAST(:itemId AS INTEGER)
+					                CAST(:testId AS BIGINT) IS NULL
+					                OR CAST(:testId AS TEXT) = ANY(
+					                    string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+					                )
 					            )
 					            AND (
-					                CAST(:materialId AS TEXT) IS NULL
-					                OR CAST(:materialId AS TEXT) = ''
-					                OR CAST(:materialId AS TEXT) = ANY(
-					                    string_to_array(
-					                        replace(
-					                            COALESCE(r.material, ''),
-					                            ' ',
-					                            ''
-					                        ),
-					                        ','
-					                    )
-					                )
+					                NULLIF(CAST(:materialId AS TEXT), '') IS NULL
+					                OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 					            )
 					            AND (
 					                CAST(:qualityOrSafetyId AS INTEGER) IS NULL
@@ -2997,7 +2964,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 			List<String> getRfiFilterCategories(@Param("accessType") String accessType, @Param("userId") String userId,
 					@Param("contracts") List<String> contracts, @Param("projectId") String projectId,
 					@Param("contractId") String contractId, @Param("structureId") Integer structureId,
-					@Param("structureType") String structureType, @Param("itemId") Integer itemId,
+					@Param("structureType") String structureType, @Param("testId") Long testId,
 					@Param("materialId") String materialId, @Param("qualityOrSafetyId") Integer qualityOrSafetyId,
 					@Param("filterStatus") String filterStatus,
 					@Param("rfiId") Long rfiId);
@@ -3033,24 +3000,15 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					             )
 					             -- ITEM
 					             AND (
-					                 CAST(:itemId AS INTEGER) IS NULL
-					                 OR r.item =
-					                    CAST(:itemId AS INTEGER)
+					                 CAST(:testId AS BIGINT) IS NULL
+					                 OR CAST(:testId AS TEXT) = ANY(
+					                     string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+					                 )
 					             )
 					             -- MATERIAL
 					             AND (
-					                 CAST(:materialId AS TEXT) IS NULL
-					                 OR CAST(:materialId AS TEXT) = ''
-					                 OR CAST(:materialId AS TEXT) = ANY(
-					                     string_to_array(
-					                         replace(
-					                             COALESCE(r.material, ''),
-					                             ' ',
-					                             ''
-					                         ),
-					                         ','
-					                     )
-					                 )
+					                 NULLIF(CAST(:materialId AS TEXT), '') IS NULL
+					                 OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 					             )
 					             -- STRUCTURE TYPE
 					             AND (
@@ -3131,7 +3089,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					         """, nativeQuery = true)
 			List<ProjectFilterDto> getRfiFilterProjects(@Param("accessType") String accessType, @Param("userId") String userId,
 					@Param("contracts") List<String> contracts, @Param("rfiCategory") String rfiCategory,
-					@Param("contractId") String contractId, @Param("itemId") Integer itemId, @Param("materialId") String materialId,
+					@Param("contractId") String contractId, @Param("testId") Long testId, @Param("materialId") String materialId,
 					@Param("structureType") String structureType, @Param("structureId") Integer structureId,
 					@Param("qualityOrSafetyId") Integer qualityOrSafetyId, @Param("filterStatus") String filterStatus,
 					@Param("rfiId") Long rfiId);
@@ -3167,24 +3125,15 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					            )
 					            -- ITEM
 					            AND (
-					                CAST(:itemId AS INTEGER) IS NULL
-					                OR r.item =
-					                   CAST(:itemId AS INTEGER)
+					                CAST(:testId AS BIGINT) IS NULL
+					                OR CAST(:testId AS TEXT) = ANY(
+					                    string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+					                )
 					            )
 					            -- MATERIAL
 					            AND (
-					                CAST(:materialId AS TEXT) IS NULL
-					                OR CAST(:materialId AS TEXT) = ''
-					                OR CAST(:materialId AS TEXT) = ANY(
-					                    string_to_array(
-					                        replace(
-					                            COALESCE(r.material, ''),
-					                            ' ',
-					                            ''
-					                        ),
-					                        ','
-					                    )
-					                )
+					                NULLIF(CAST(:materialId AS TEXT), '') IS NULL
+					                OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 					            )
 					            -- STRUCTURE TYPE
 					            AND (
@@ -3265,7 +3214,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					        """, nativeQuery = true)
 			List<ContractFilterDto> getRfiFilterContracts(@Param("accessType") String accessType, @Param("userId") String userId,
 					@Param("contracts") List<String> contracts, @Param("rfiCategory") String rfiCategory,
-					@Param("projectId") String projectId, @Param("itemId") Integer itemId, @Param("materialId") String materialId,
+					@Param("projectId") String projectId, @Param("testId") Long testId, @Param("materialId") String materialId,
 					@Param("structureType") String structureType, @Param("structureId") Integer structureId,
 					@Param("qualityOrSafetyId") Integer qualityOrSafetyId, @Param("filterStatus") String filterStatus,
 					@Param("rfiId") Long rfiId);
@@ -3494,16 +3443,18 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 			
 			@Query(value = """
 					            SELECT DISTINCT
-					                CAST(it.item_id AS BIGINT) AS itemId,
-					                it.item_name AS itemName
+					                CAST(qtm.id AS BIGINT) AS testId,
+					                qtm.test_name AS testName
 					            FROM rfi_data r
-					            INNER JOIN inspection_items it
-					                ON r.item = it.item_id
+					            INNER JOIN quality_test_master qtm
+                ON CAST(qtm.id AS TEXT) = ANY(
+                    string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+                )
 					            WHERE
 					                (r.status IS NULL OR r.status NOT IN ('INSPECTION_DONE', 'CANCELED', 'CANCELLED', 'DELETED', 'VALIDATION_PENDING', 'REJECTED'))
 					                AND (r.is_deleted IS NULL OR r.is_deleted = FALSE)
 					                AND
-					                r.item IS NOT NULL
+					                r.test_id IS NOT NULL
 					                AND r.rfi_category::text = 'MATERIAL'
 					                -- PROJECT
 					                AND (
@@ -3526,16 +3477,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					                -- MATERIAL
 					                AND (
 					                    NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-					                    OR NULLIF(CAST(:materialId AS TEXT), '') = ANY(
-					                        string_to_array(
-					                            replace(
-					                                COALESCE(r.material, ''),
-					                                ' ',
-					                                ''
-					                            ),
-					                            ','
-					                        )
-					                    )
+					                    OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 					                )
 					                -- ROLE ACCESS
 					                AND (
@@ -3585,9 +3527,9 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 									    CAST(:rfiId AS BIGINT) IS NULL
 									    OR r.id = CAST(:rfiId AS BIGINT)
 									)
-					            ORDER BY itemName
+					            ORDER BY testName
 					            """, nativeQuery = true)
-			List<ItemFilterDto> getRfiFilterItems(@Param("accessType") String accessType, @Param("userId") String userId,
+			List<TestFilterDto> getRfiFilterTests(@Param("accessType") String accessType, @Param("userId") String userId,
 					@Param("contracts") List<String> contracts, @Param("rfiCategory") String rfiCategory,
 					@Param("projectId") String projectId, @Param("contractId") String contractId,
 					@Param("materialId") String materialId, @Param("filterStatus") String filterStatus,
@@ -3595,25 +3537,15 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 			
 			@Query(value = """
 					            SELECT DISTINCT
-					                isc.insp_sub_category_id AS materialId,
-					                isc.sub_category AS materialName
+					                CAST(mm.material_code AS TEXT) AS materialId,
+					                mm.material_name AS materialName
 					            FROM rfi_data r
-					            INNER JOIN inspection_sub_category isc
-					                ON isc.insp_sub_category_id::text = ANY(
-					                    string_to_array(
-					                        replace(
-					                            COALESCE(r.material, ''),
-					                            ' ',
-					                            ''
-					                        ),
-					                        ','
-					                    )
-					                )
+					            INNER JOIN material_master mm
+                ON mm.material_code = r.material_code
 					            WHERE
 					                (r.status IS NULL OR r.status NOT IN ('INSPECTION_DONE', 'CANCELED', 'CANCELLED', 'DELETED', 'VALIDATION_PENDING', 'REJECTED'))
 					        AND (r.is_deleted IS NULL OR r.is_deleted = FALSE)
-					                AND r.material IS NOT NULL
-					                AND r.material <> ''
+					                AND r.material_code IS NOT NULL
 					                AND r.rfi_category::text = 'MATERIAL'
 					                -- PROJECT
 					                AND (
@@ -3638,9 +3570,10 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					                )
 					                -- ITEM
 					                AND (
-					                    CAST(:itemId AS INTEGER) IS NULL
-					                    OR r.item =
-					                       CAST(:itemId AS INTEGER)
+					                    CAST(:testId AS BIGINT) IS NULL
+					                    OR CAST(:testId AS TEXT) = ANY(
+					                        string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+					                    )
 					                )
 					                -- ROLE ACCESS
 					                AND (
@@ -3690,11 +3623,11 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 									    CAST(:rfiId AS BIGINT) IS NULL
 									    OR r.id = CAST(:rfiId AS BIGINT)
 									)
-					            ORDER BY isc.sub_category
+					            ORDER BY materialName
 					            """, nativeQuery = true)
 			List<MaterialFilterDto> getRfiFilterMaterials(@Param("accessType") String accessType, @Param("userId") String userId,
 					@Param("contracts") List<String> contracts, @Param("rfiCategory") String rfiCategory,
-					@Param("projectId") String projectId, @Param("contractId") String contractId, @Param("itemId") Integer itemId,
+					@Param("projectId") String projectId, @Param("contractId") String contractId, @Param("testId") Long testId,
 					@Param("filterStatus") String filterStatus,
 					@Param("rfiId") Long rfiId);
 			
@@ -3860,8 +3793,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
         r.rfi_id AS rfiId,
         r.rfi_category::text AS rfiCategory,
         p.project_name AS projectName,
-        it.item_name AS item,
-        material_data.sub_category AS material,
+        mm.material_name AS material,
         r.location AS location,
         r.batch_lot_no AS batchLotNo,
         s.structure AS structure,
@@ -3900,26 +3832,12 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
     LEFT JOIN structure s
         ON r.structure_id = s.structure_id
 
-    LEFT JOIN inspection_items it
-        ON r.item = it.item_id
 
     LEFT JOIN "user" rep
         ON rep.user_id = r.user_id_of_representative
 
-    LEFT JOIN LATERAL (
-        SELECT
-            STRING_AGG(
-                iscat.sub_category,
-                ', ' ORDER BY iscat.sub_category
-            ) AS sub_category
-        FROM inspection_sub_category iscat
-        WHERE iscat.insp_sub_category_id = ANY(
-            string_to_array(
-                REPLACE(COALESCE(r.material, ''), ' ', ''),
-                ','
-            )::BIGINT[]
-        )
-    ) material_data ON TRUE
+	LEFT JOIN material_master mm
+    ON mm.material_code = r.material_code
     
         -- saved element ids -> element names from p6_activities
     LEFT JOIN LATERAL (
@@ -4375,11 +4293,11 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 	
 	@Query(value = """
 		    SELECT
-		        isc.sub_category AS material,
+		        mm.material_name AS material,
 		        CAST(m.inspection_quantity AS TEXT) AS inspectionQuantity
 		    FROM materials_rfi m
-		    JOIN inspection_sub_category isc
-		        ON m.material_name = isc.insp_sub_category_id
+		    JOIN material_master mm
+		        ON m.material_code = mm.material_code
 		    WHERE m.rfi_id_fk = :rfiId
 		    """, nativeQuery = true)
 		List<MaterialInspectionDetailsDTO> findMaterialInspectionDetails(
@@ -4654,6 +4572,7 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 			          COALESCE(descs.description_details, r.rfi_description::text, '') AS "rfiDescription",
 			          COALESCE(r.chainage_from, s.from_chainage::text) AS "chainageFrom",
 			          COALESCE(r.chainage_to, s.to_chainage::text) AS "chainageTo",
+			          COALESCE(r.layer, r.layer::text , '') AS "layer",
 			          COALESCE(NULLIF(BTRIM(r.created_by::text), ''), '') AS "raisedBy",
 			          CASE
 			              WHEN UPPER(TRIM(r.rfi_required::text)) = 'NO'
@@ -4721,11 +4640,9 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 			          WHERE rv.rfi_id_fk = r.id AND rv.is_validation_completed = TRUE
 			        ) val ON TRUE
 			        LEFT JOIN LATERAL (
-			          SELECT STRING_AGG(iscat.sub_category, ', ' ORDER BY iscat.insp_sub_category_id) AS sub_category
-			          FROM inspection_sub_category iscat
-			          WHERE iscat.insp_sub_category_id = ANY(
-			            STRING_TO_ARRAY(REPLACE(COALESCE(r.material, ''), ' ', ''), ',')::BIGINT[]
-			          )
+			          SELECT mm.material_name AS sub_category
+                FROM material_master mm
+                WHERE mm.material_code = r.material_code
 			        ) material_data ON TRUE
 			        LEFT JOIN LATERAL (
 						    SELECT
@@ -5300,11 +5217,13 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 			            )
 			
 			            /*
-			             * ITEM
+			             * TEST NAME
 			             */
 			            AND (
-			                :itemId IS NULL
-			                OR r.item = :itemId
+			                CAST(:testId AS BIGINT) IS NULL
+			                OR CAST(:testId AS TEXT) = ANY(
+			                    string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+			                )
 			            )
 			
 			            /*
@@ -5312,12 +5231,7 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 			             */
 			            AND (
 			                NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-			                OR NULLIF(CAST(:materialId AS TEXT), '') = ANY(
-			                    string_to_array(
-			                        REPLACE(COALESCE(r.material, ''), ' ', ''),
-			                        ','
-			                    )
-			                )
+			                OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 			            )
 			
 			            /*
@@ -5463,7 +5377,7 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 			        @Param("structureType") String structureType,
 			        @Param("componentId") String componentId,
 			        @Param("elementId") String elementId,
-			        @Param("itemId") Integer itemId,
+			        @Param("testId") Long testId,
 			        @Param("materialId") String materialId,
 			        @Param("rfiCategory") String rfiCategory,
 			        @Param("qualityOrSafetyId") Integer qualityOrSafetyId,
@@ -5533,30 +5447,20 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 				            OR r.structure_id = :structureId
 				        )
 				        /*
-				         * ITEM
+				         * TEST NAME
 				         */
 				        AND (
-				            :itemId IS NULL
-				            OR r.item = :itemId
+				            CAST(:testId AS BIGINT) IS NULL
+				            OR CAST(:testId AS TEXT) = ANY(
+				                string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+				            )
 				        )
 				        /*
 				         * MATERIAL
 				         */
 				        AND (
 				            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-				            OR NULLIF(
-				                CAST(:materialId AS TEXT),
-				                ''
-				            ) = ANY(
-				                string_to_array(
-				                    replace(
-				                        COALESCE(r.material, ''),
-				                        ' ',
-				                        ''
-				                    ),
-				                    ','
-				                )
-				            )
+				            OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 				        )
 				        /*
 				         * QUALITY / SAFETY
@@ -5746,8 +5650,8 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 								        String structureType,
 								        @Param("structureId")
 								        Integer structureId,
-								        @Param("itemId")
-								        Integer itemId,
+								        @Param("testId")
+								        Long testId,
 								        @Param("materialId")
 								        String materialId,
 								        @Param("qualityOrSafetyId")
@@ -5821,30 +5725,20 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 				            OR r.structure_id = :structureId
 				        )
 				        /*
-				         * ITEM
+				         * TEST NAME
 				         */
 				        AND (
-				            :itemId IS NULL
-				            OR r.item = :itemId
+				            CAST(:testId AS BIGINT) IS NULL
+				            OR CAST(:testId AS TEXT) = ANY(
+				                string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+				            )
 				        )
 				        /*
 				         * MATERIAL
 				         */
 				        AND (
 				            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-				            OR NULLIF(
-				                CAST(:materialId AS TEXT),
-				                ''
-				            ) = ANY(
-				                string_to_array(
-				                    replace(
-				                        COALESCE(r.material, ''),
-				                        ' ',
-				                        ''
-				                    ),
-				                    ','
-				                )
-				            )
+				            OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 				        )
 				        /*
 				         * QUALITY / SAFETY
@@ -6030,8 +5924,8 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 								        String structureType,
 								        @Param("structureId")
 								        Integer structureId,
-								        @Param("itemId")
-								        Integer itemId,
+								        @Param("testId")
+								        Long testId,
 								        @Param("materialId")
 								        String materialId,
 								        @Param("qualityOrSafetyId")
@@ -6105,30 +5999,20 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 						            OR r.structure_id = :structureId
 						        )
 						        /*
-						         * ITEM
+						         * TEST NAME
 						         */
 						        AND (
-						            :itemId IS NULL
-						            OR r.item = :itemId
+						            CAST(:testId AS BIGINT) IS NULL
+						            OR CAST(:testId AS TEXT) = ANY(
+						                string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+						            )
 						        )
 						        /*
 						         * MATERIAL
 						         */
 						        AND (
 						            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-						            OR NULLIF(
-						                CAST(:materialId AS TEXT),
-						                ''
-						            ) = ANY(
-						                string_to_array(
-						                    replace(
-						                        COALESCE(r.material, ''),
-						                        ' ',
-						                        ''
-						                    ),
-						                    ','
-						                )
-						            )
+						            OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 						        )
 						        /*
 						         * QUALITY / SAFETY
@@ -6314,8 +6198,8 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 											        String structureType,
 											        @Param("structureId")
 											        Integer structureId,
-											        @Param("itemId")
-											        Integer itemId,
+											        @Param("testId")
+											        Long testId,
 											        @Param("materialId")
 											        String materialId,
 											        @Param("qualityOrSafetyId")
@@ -6388,30 +6272,20 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 								                NULLIF(CAST(:rfiCategory AS TEXT), '')
 								        )
 								        /*
-								         * ITEM
+								         * TEST NAME
 								         */
 								        AND (
-								            :itemId IS NULL
-								            OR r.item = :itemId
+								            CAST(:testId AS BIGINT) IS NULL
+								            OR CAST(:testId AS TEXT) = ANY(
+								                string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+								            )
 								        )
 								        /*
 								         * MATERIAL
 								         */
 								        AND (
 								            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-								            OR NULLIF(
-								                CAST(:materialId AS TEXT),
-								                ''
-								            ) = ANY(
-								                string_to_array(
-								                    replace(
-								                        COALESCE(r.material, ''),
-								                        ' ',
-								                        ''
-								                    ),
-								                    ','
-								                )
-								            )
+								            OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 								        )
 								        /*
 								         * QUALITY / SAFETY
@@ -6596,8 +6470,8 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 									        Integer structureId,
 									        @Param("rfiCategory")
 									        String rfiCategory,
-									        @Param("itemId")
-									        Integer itemId,
+									        @Param("testId")
+									        Long testId,
 									        @Param("materialId")
 									        String materialId,
 									        @Param("qualityOrSafetyId")
@@ -6672,30 +6546,20 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 								                NULLIF(CAST(:rfiCategory AS TEXT), '')
 								        )
 								        /*
-								         * ITEM
+								         * TEST NAME
 								         */
 								        AND (
-								            :itemId IS NULL
-								            OR r.item = :itemId
+								            CAST(:testId AS BIGINT) IS NULL
+								            OR CAST(:testId AS TEXT) = ANY(
+								                string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+								            )
 								        )
 								        /*
 								         * MATERIAL
 								         */
 								        AND (
 								            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-								            OR NULLIF(
-								                CAST(:materialId AS TEXT),
-								                ''
-								            ) = ANY(
-								                string_to_array(
-								                    replace(
-								                        COALESCE(r.material, ''),
-								                        ' ',
-								                        ''
-								                    ),
-								                    ','
-								                )
-								            )
+								            OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 								        )
 								        /*
 								         * QUALITY / SAFETY
@@ -6880,8 +6744,8 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 									        String structureType,
 									        @Param("rfiCategory")
 									        String rfiCategory,
-									        @Param("itemId")
-									        Integer itemId,
+									        @Param("testId")
+									        Long testId,
 									        @Param("materialId")
 									        String materialId,
 									        @Param("qualityOrSafetyId")
@@ -6898,8 +6762,8 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 								
 								@Query(value = """
 								    SELECT DISTINCT
-								        isc.insp_sub_category_id AS materialId,
-								        isc.sub_category AS materialName
+								        CAST(mm.material_code AS TEXT) AS materialId,
+								        mm.material_name AS materialName
 								    FROM rfi_data r
 								    LEFT JOIN LATERAL (
 								        SELECT
@@ -6918,20 +6782,10 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 								        ORDER BY v.id DESC
 								        LIMIT 1
 								    ) rv ON TRUE
-								    INNER JOIN inspection_sub_category isc
-								        ON isc.insp_sub_category_id::text = ANY(
-								            string_to_array(
-								                replace(
-								                    COALESCE(r.material, ''),
-								                    ' ',
-								                    ''
-								                ),
-								                ','
-								            )
-								        )
+								    INNER JOIN material_master mm
+                ON mm.material_code = r.material_code
 								    WHERE
-								        r.material IS NOT NULL
-								        AND r.material <> ''
+								        r.material_code IS NOT NULL
 								        /*
 								         * PROJECT
 								         */
@@ -6964,11 +6818,13 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 								            OR r.structure_id = :structureId
 								        )
 								        /*
-								         * ITEM
+								         * TEST NAME
 								         */
 								        AND (
-								            :itemId IS NULL
-								            OR r.item = :itemId
+								            CAST(:testId AS BIGINT) IS NULL
+								            OR CAST(:testId AS TEXT) = ANY(
+								                string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+								            )
 								        )
 								        /*
 								         * RFI CATEGORY
@@ -7145,7 +7001,7 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 											    CAST(:rfiId AS BIGINT) IS NULL
 											    OR r.id = CAST(:rfiId AS BIGINT)
 											)
-										    ORDER BY isc.sub_category
+										    ORDER BY materialName
 										    """, nativeQuery = true)
 										List<MaterialFilterDto> getRfiLogMaterials(
 										        @Param("accessType")
@@ -7162,8 +7018,8 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 										        String structureType,
 										        @Param("structureId")
 										        Integer structureId,
-										        @Param("itemId")
-										        Integer itemId,
+										        @Param("testId")
+										        Long testId,
 										        @Param("rfiCategory")
 										        String rfiCategory,
 										        @Param("qualityOrSafetyId")
@@ -7180,8 +7036,8 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 							
 							@Query(value = """
 							    SELECT DISTINCT
-							        it.item_id AS itemId,
-							        it.item_name AS itemName
+							        CAST(qtm.id AS BIGINT) AS testId,
+							        qtm.test_name AS testName
 							    FROM rfi_data r
 							    LEFT JOIN LATERAL (
 							        SELECT
@@ -7200,10 +7056,12 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 							        ORDER BY v.id DESC
 							        LIMIT 1
 							    ) rv ON TRUE
-							    INNER JOIN inspection_items it
-							        ON r.item = it.item_id
+							    INNER JOIN quality_test_master qtm
+                ON CAST(qtm.id AS TEXT) = ANY(
+                    string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+                )
 							    WHERE
-							        r.item IS NOT NULL
+							        r.test_id IS NOT NULL
 							        /*
 							         * PROJECT
 							         */
@@ -7240,19 +7098,7 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 							         */
 							        AND (
 							            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-							            OR NULLIF(
-							                CAST(:materialId AS TEXT),
-							                ''
-							            ) = ANY(
-							                string_to_array(
-							                    replace(
-							                        COALESCE(r.material, ''),
-							                        ' ',
-							                        ''
-							                    ),
-							                    ','
-							                )
-							            )
+							            OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 							        )
 							        /*
 							         * RFI CATEGORY
@@ -7430,9 +7276,9 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 											    CAST(:rfiId AS BIGINT) IS NULL
 											    OR r.id = CAST(:rfiId AS BIGINT)
 											)
-										    ORDER BY it.item_name
+										    ORDER BY testName
 										    """, nativeQuery = true)
-										List<ItemFilterDto> getRfiLogItems(
+										List<TestFilterDto> getRfiLogTests(
 										        @Param("accessType")
 										        String accessType,
 										        @Param("userId")
@@ -7588,37 +7434,20 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 								                :structureId
 								        )
 								        /*
-								         * ITEM
+								         * TEST NAME
 								         */
 								        AND (
-								            :itemId IS NULL
-								            OR r.item =
-								                :itemId
+								            CAST(:testId AS BIGINT) IS NULL
+								            OR CAST(:testId AS TEXT) = ANY(
+								                string_to_array(REPLACE(COALESCE(r.test_id, ''), ' ', ''), ',')
+								            )
 								        )
 								        /*
 								         * MATERIAL
 								         */
 								        AND (
-								            NULLIF(
-								                CAST(:materialId AS TEXT),
-								                ''
-								            ) IS NULL
-								            OR NULLIF(
-								                CAST(:materialId AS TEXT),
-								                ''
-								            ) = ANY(
-								                string_to_array(
-								                    replace(
-								                        COALESCE(
-								                            r.material,
-								                            ''
-								                        ),
-								                        ' ',
-								                        ''
-								                    ),
-								                    ','
-								                )
-								            )
+								            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
+								            OR CAST(r.material_code AS TEXT) = CAST(:materialId AS TEXT)
 								        )
 								        /*
 								         * ROLE ACCESS
@@ -7780,8 +7609,8 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 									        String structureType,
 									        @Param("structureId")
 									        Integer structureId,
-									        @Param("itemId")
-									        Integer itemId,
+									        @Param("testId")
+									        Long testId,
 									        @Param("materialId")
 									        String materialId,
 									        @Param("rfiCategory")
@@ -8273,6 +8102,30 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 									            ) t
 									            ORDER BY t."itemId"
 									            """, nativeQuery = true)
-									    List<BillItemDTO> findBoqItemsByContractId(@Param("contractId") String contractId);		
+									    List<BillItemDTO> findBoqItemsByContractId(@Param("contractId") String contractId);	
+									    
+									    
+									    
+									    @Query(value = """
+									    	    SELECT
+									    	        CAST(m.id AS TEXT) AS "id",
+									    	        COALESCE(m.activity_name, p.p6_activity_name) AS "activityName",
+									    	        COALESCE(m.bill_item, b.item_code) AS "billItemNo",
+									    	        b.item_description AS "billDescription",
+									    	        m.units AS "unit",
+									    	        CAST(p.scope AS TEXT) AS "scope",
+									    	        CAST(p.completed AS TEXT) AS "approvedTillDate",
+									    	        CAST(m.total_qty AS TEXT) AS "quantityUpdated"
+									    	    FROM measurements m
+									    	    LEFT JOIN boq_accepted_loa b
+									    	        ON m.boq_item_id = b.id
+									    	    LEFT JOIN p6_activities p
+									    	        ON m.activity_id_fk = p.p6_activity_id
+									    	    WHERE m.rfi_id_fk = :rfiId
+									    	    ORDER BY m.id
+									    	    """, nativeQuery = true)
+									    	List<MeasurementBoqDetailsProjection> findMeasurementBoqDetails(
+									    	        @Param("rfiId") Long rfiId
+									    	);
 						
 }

@@ -40,7 +40,6 @@ import com.er.erbackend.rfi.dto.ContractDropdownDTO;
 import com.er.erbackend.rfi.dto.ContractFilterDto;
 import com.er.erbackend.rfi.dto.ContractInfoProjection;
 import com.er.erbackend.rfi.dto.EngineerUserDTO;
-import com.er.erbackend.rfi.dto.ItemFilterDto;
 import com.er.erbackend.rfi.dto.MaterialFilterDto;
 import com.er.erbackend.rfi.dto.PmisP6ActivityDTO;
 import com.er.erbackend.rfi.dto.ProjectDTO;
@@ -56,6 +55,7 @@ import com.er.erbackend.rfi.dto.RfiListDTO;
 import com.er.erbackend.rfi.dto.RfiMenuAccessDto;
 import com.er.erbackend.rfi.dto.StructureFilterDto;
 import com.er.erbackend.rfi.dto.StructureTypeFilterDto;
+import com.er.erbackend.rfi.dto.TestFilterDto;
 import com.er.erbackend.rfi.entity.RFI;
 import com.er.erbackend.rfi.repository.RFIRepository;
 import com.er.erbackend.rfi.repository.RfiContractorRepository;
@@ -1125,11 +1125,11 @@ String folderPath =
 
 
 	// ============================================================
-	// ITEM
+	// TEST NAME
 	// ============================================================
 
-	@PostMapping("/filter-item")
-	public ResponseEntity<List<ItemFilterDto>> getItemFilter(
+	@PostMapping("/filter-test-names")
+	public ResponseEntity<List<TestFilterDto>> getTestFilter(
 	        @RequestBody(required = false) RfiFilterRequestDto request,
 	        HttpSession session) {
 
@@ -1140,7 +1140,7 @@ String folderPath =
 	    setFilterUserDetails(request, session);
 
 	    return ResponseEntity.ok(
-	            rfiService.getRfiItemsFilter(request)
+	            rfiService.getRfiTestsFilter(request)
 	    );
 	}
 

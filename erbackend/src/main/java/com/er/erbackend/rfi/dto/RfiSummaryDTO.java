@@ -29,6 +29,7 @@ public class RfiSummaryDTO {
     private String rfiDescription;
     private String chainageFrom;
     private String chainageTo;
+    private String layer;
     private String raisedBy;    
     private String inspectedBy;
     private String verifiedBy;

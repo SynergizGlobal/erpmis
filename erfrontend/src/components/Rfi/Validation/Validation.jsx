@@ -1748,19 +1748,32 @@ export default function Validation() {
                 ],
 
                 [
-                    "RFI Description",
-                    inspection.rfiDescription
-                ],
-
-                [
                     "RFI Category",
                     inspection.rfiCategory
                 ],
+				
+				...(inspection.rfiCategory === "MATERIAL"
+				    ? [
+				        [
+				            "Material",
+				            inspection.material || "-"
+				        ],
+				        [
+				            "Test Names",
+				            inspection.materialTestNames || "-"
+				        ]
+				    ]
+				    : []),
 
                 [
                     "Enclosures",
                     inspection.enclosures
                 ],
+				
+				[
+				    "RFI Description",
+				    inspection.rfiDescription
+				],
 
                 [
                     "Contractor's Representative",
@@ -1778,6 +1791,11 @@ export default function Validation() {
                 ],
 				
 				[
+				    "RFI Description by Contractor",
+				    inspection.descriptionByContractor
+				],
+				
+				[
 				    "Contractor inspection comments",
 				    inspection.conInspRemarks
 				],
@@ -1787,10 +1805,7 @@ export default function Validation() {
 				    inspection.enggInspRemarks
 				],
 
-                [
-                    "RFI Description by Contractor",
-                    inspection.descriptionByContractor
-                ],
+
 				[
 				    "Reason for Clearing RFI from Activity",
 				    inspection.clearActualsRejectedReason
@@ -4948,18 +4963,29 @@ export default function Validation() {
                                 <label>Client Inspected On:</label>
                                 <p>{selectedInspection.enggInspectedOn}</p>
                             </div>
-
-
-                            <div className="form-fields">
-                                <label>RfiDescription:</label>
-                                <p>{selectedInspection.rfiDescription}</p>
-                            </div>
+							
+							{selectedInspection.rfiCategory === "MATERIAL" && (
+								<>
+								<div className="form-fields">
+								    <label>Material:</label>
+								    <p>{selectedInspection.material || "-"}</p>
+								</div>
+							    <div className="form-fields">
+							        <label>Test Names:</label>
+							        <p>{selectedInspection.materialTestNames || "-"}</p>
+							    </div>
+								</>
+							)}
 
                             <div className="form-fields">
                                 <label>Enclosures:</label>
                                 <p>{selectedInspection.enclosures}</p>
                             </div>
 
+							<div className="form-fields">
+							    <label>RfiDescription:</label>
+							    <p>{selectedInspection.rfiDescription}</p>
+							</div>
 
                             <div className="form-fields">
                                 <label>Contractor's Representative:</label>
@@ -4982,6 +5008,11 @@ export default function Validation() {
                             </div>
 							
 							<div className="form-fields">
+							    <label>RFI Description by Contractor:</label>
+							    <p>{selectedInspection.descriptionByContractor}</p>
+							</div>
+							
+							<div className="form-fields">
 							    <label>Contractor Inspection Comments:</label>
 							    <p>{selectedInspection.conInspRemarks}</p>
 							</div>
@@ -4990,11 +5021,6 @@ export default function Validation() {
 							    <label>Engineer Inspection Comments:</label>
 							    <p>{selectedInspection.enggInspRemarks}</p>
 							</div>
-
-                            <div className="form-fields">
-                                <label>RFI Description by Contractor:</label>
-                                <p>{selectedInspection.descriptionByContractor}</p>
-                            </div>
 							
 							
 							{selectedInspection.reopenedReason && (

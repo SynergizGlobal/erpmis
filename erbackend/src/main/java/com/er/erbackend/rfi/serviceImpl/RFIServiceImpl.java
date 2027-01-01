@@ -49,9 +49,10 @@ import com.er.erbackend.rfi.dto.EngineerUserDTO;
 import com.er.erbackend.rfi.dto.InspectionItemProjection;
 import com.er.erbackend.rfi.dto.InspectionSubCategoryProjection;
 import com.er.erbackend.rfi.dto.InspectionTypeProjection;
-import com.er.erbackend.rfi.dto.ItemFilterDto;
 import com.er.erbackend.rfi.dto.MaterialFilterDto;
 import com.er.erbackend.rfi.dto.MaterialInspectionDetailsDTO;
+import com.er.erbackend.rfi.dto.MeasurementBoqDetailsDTO;
+import com.er.erbackend.rfi.dto.MeasurementBoqDetailsProjection;
 import com.er.erbackend.rfi.dto.MeasurementDTO;
 import com.er.erbackend.rfi.dto.PmisP6ActivityDTO;
 import com.er.erbackend.rfi.dto.ProjectDTO;
@@ -74,6 +75,7 @@ import com.er.erbackend.rfi.dto.RfiValidatorDTO;
 import com.er.erbackend.rfi.dto.StructureFilterDto;
 import com.er.erbackend.rfi.dto.StructureTypeFilterDto;
 import com.er.erbackend.rfi.dto.TaskCodeRequestDto;
+import com.er.erbackend.rfi.dto.TestFilterDto;
 import com.er.erbackend.rfi.dto.UserDTO;
 import com.er.erbackend.rfi.dto.ValidationFileProjection;
 import com.er.erbackend.rfi.dto.ValidationSiteImageProjection;
@@ -1408,6 +1410,31 @@ public RfiHomeAccessDto getRfiHomeAccess(
 
 			    List<MeasurementDTO> measurements =
 			            measurementsRepository.findMeasurement(id);
+			    
+			 // Fetch BOQ details only when billItem is Yes
+			    List<MeasurementBoqDetailsDTO> measurementBoqDetails = null;
+
+			    if ("Yes".equalsIgnoreCase(rfi.getBillItem())) {
+
+			        List<MeasurementBoqDetailsProjection> boqResults =
+			                rfiRepository.findMeasurementBoqDetails(id);
+
+			        if (boqResults != null && !boqResults.isEmpty()) {
+
+			            measurementBoqDetails = boqResults.stream()
+			                    .map(row -> new MeasurementBoqDetailsDTO(
+			                            row.getId(),
+			                            row.getActivityName(),
+			                            row.getBillItemNo(),
+			                            row.getBillDescription(),
+			                            row.getUnit(),
+			                            row.getScope(),
+			                            row.getApprovedTillDate(),
+			                            row.getQuantityUpdated()
+			                    ))
+			                    .toList();
+			        }
+			    }
 
 			    List<RfiAttachmentDTO> attachments =
 			            rfiAttachmentRepository.findAttachments(id);
@@ -1500,6 +1527,7 @@ public RfiHomeAccessDto getRfiHomeAccess(
 			            rfi,
 			            enclosures,
 			            measurements,
+			            measurementBoqDetails,
 			            attachments,
 			            materialDetails,
 			            workDetails,
@@ -1613,16 +1641,9 @@ public RfiHomeAccessDto getRfiHomeAccess(
 	    Integer structureId =
 	            request.getStructureId();
 
-	    /*
-	     * ==========================
-	     * ITEM ID
-	     *
-	     * rfi_data.item
-	     * is INTEGER
-	     * ==========================
-	     */
-	    Integer itemId =
-	            request.getItemId();
+	    /* Test name id (quality_test_master.id) */
+	    Long testId =
+	            request.getTestId();
 
 	    /*
 	     * ==========================
@@ -1734,7 +1755,7 @@ public RfiHomeAccessDto getRfiHomeAccess(
 	    );
 
 	    System.out.println(
-	            "Item ID            : " + itemId
+	            "Test ID            : " + testId
 	    );
 
 	    System.out.println(
@@ -1770,7 +1791,7 @@ public RfiHomeAccessDto getRfiHomeAccess(
 	            contractId,
 	            structureId,
 	            structureType,
-	            itemId,
+	            testId,
 	            materialId,
 	            rfiCategory,
 	            qualityOrSafetyId,
@@ -2233,7 +2254,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  request.getContractId(),
                  request.getStructureId(),
                  request.getStructureType(),
-                 request.getItemId(),
+                 request.getTestId(),
                  request.getMaterialId(),
                  request.getQualityOrSafetyId(),
                  filterStatus,
@@ -2265,7 +2286,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  contracts,
                  rfiCategory,
                  request.getContractId(),
-                 request.getItemId(),
+                 request.getTestId(),
                  request.getMaterialId(),
                  request.getStructureType(),
                  request.getStructureId(),
@@ -2297,7 +2318,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  contracts,
                  rfiCategory,
                  request.getProjectId(),
-                 request.getItemId(),
+                 request.getTestId(),
                  request.getMaterialId(),
                  request.getStructureType(),
                  request.getStructureId(),
@@ -2385,16 +2406,17 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
          );
      }
      // ============================================================
-     // ITEM FILTER
+     // TEST NAME FILTER
      // ============================================================
      @Override
-     public List<ItemFilterDto> getRfiItemsFilter(
+     public List<TestFilterDto> getRfiTestsFilter(
              RfiFilterRequestDto request) {
          normalizeRfiFilter(request);
          /*
-          * Item is applicable ONLY for MATERIAL.
+          * Test names load only after a MATERIAL is selected.
           */
-         if (request.getRfiCategory() != RfiCategory.MATERIAL) {
+         if (request.getRfiCategory() != RfiCategory.MATERIAL
+                 || request.getMaterialId() == null) {
              return Collections.emptyList();
          }
 		 Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
@@ -2406,7 +2428,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
          String rfiCategory =
                  getRfiFilterCategory(request);
          String filterStatus = getFilterStatusString(request);
-         return rfiRepository.getRfiFilterItems(
+         return rfiRepository.getRfiFilterTests(
                  accessType,
                  request.getUserId(),
                  contracts,
@@ -2447,7 +2469,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  rfiCategory,
                  request.getProjectId(),
                  request.getContractId(),
-                 request.getItemId(),
+                 null, // material list is not narrowed by test
                  filterStatus,
                  rfiId
          );
@@ -2651,7 +2673,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	    String rfiNumber = String.format("RFI%04d", totalCount);
 	    String revision = "R0";
 
-	    return code + "_" + rfiNumber + "_" + revision;
+	    return prefix + "_" + code + "_" + rfiNumber + "_" + revision;
 	}
 
 	/**

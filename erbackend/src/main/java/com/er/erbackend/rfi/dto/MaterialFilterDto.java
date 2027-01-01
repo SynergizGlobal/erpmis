@@ -7,7 +7,7 @@ import lombok.Data;
 @AllArgsConstructor
 public class MaterialFilterDto {
 
-    private Long materialId;
+    private String materialId;
 
     private String materialName;
 }

@@ -45,6 +45,8 @@ import com.er.erbackend.rfi.dto.DescriptionEnclosureDTO;
 import com.er.erbackend.rfi.dto.EnclosureDTO;
 import com.er.erbackend.rfi.dto.GetRfiDTO;
 import com.er.erbackend.rfi.dto.MaterialInspectionDetailsDTO;
+import com.er.erbackend.rfi.dto.MeasurementBoqDetailsDTO;
+import com.er.erbackend.rfi.dto.MeasurementBoqDetailsProjection;
 import com.er.erbackend.rfi.dto.MeasurementDTO;
 import com.er.erbackend.rfi.dto.ProjectFilterDto;
 import com.er.erbackend.rfi.dto.RfiAttachmentDTO;
@@ -792,6 +794,31 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	    // Measurements
 	    List<MeasurementDTO> measurements =
 	            measurementsRepository.findMeasurement(id);
+	    
+		 // Fetch BOQ details only when billItem is Yes
+	    List<MeasurementBoqDetailsDTO> measurementBoqDetails = null;
+
+	    if ("Yes".equalsIgnoreCase(rfi.getBillItem())) {
+
+	        List<MeasurementBoqDetailsProjection> boqResults =
+	                rfiRepository.findMeasurementBoqDetails(id);
+
+	        if (boqResults != null && !boqResults.isEmpty()) {
+
+	            measurementBoqDetails = boqResults.stream()
+	                    .map(row -> new MeasurementBoqDetailsDTO(
+	                            row.getId(),
+	                            row.getActivityName(),
+	                            row.getBillItemNo(),
+	                            row.getBillDescription(),
+	                            row.getUnit(),
+	                            row.getScope(),
+	                            row.getApprovedTillDate(),
+	                            row.getQuantityUpdated()
+	                    ))
+	                    .toList();
+	        }
+	    }
 
 	    // Attachments
 	    List<RfiAttachmentDTO> attachments =
@@ -877,6 +904,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	            rfi,
 	            enclosures,
 	            measurements,
+	            measurementBoqDetails,
 	            attachments,
 	            materialDetails,
 	            workDetails,

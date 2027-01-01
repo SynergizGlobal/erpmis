@@ -73,6 +73,7 @@ public interface MeasurementsRepository extends JpaRepository<Measurements, Long
 
 @Query(value = """
     SELECT
+        m.id AS "id",
         m.measurement_type AS "measurementType",
         m.length           AS "L",
         m.breadth          AS "B",

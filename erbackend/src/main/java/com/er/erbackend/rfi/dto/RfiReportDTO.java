@@ -29,7 +29,7 @@ public class RfiReportDTO {
     private String rfiDescription;
     private String enclosures;
     
-    private String item;
+    private String materialTestNames;
     private String material;
     
     private String rfiRequired;
@@ -107,7 +107,7 @@ public class RfiReportDTO {
             String proposedInspectionTime,
             String rfiDescription,
             String enclosures,
-            String item,
+            String materialTestNames,
             String material,
             String rfiRequired,
             String billItem,
@@ -161,7 +161,7 @@ public class RfiReportDTO {
         this.rfiDescription = rfiDescription;
         this.enclosures = enclosures;
 
-        this.item = item;
+        this.materialTestNames = materialTestNames;
         this.material = material;
         
         this.rfiRequired = rfiRequired;

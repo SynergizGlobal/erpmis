@@ -29,6 +29,7 @@ import removeLogo from "../../../assets/images/rfi/remove.png";
 function toMeasurementRow(m) {
     const measurementType = m?.measurementType ?? "";
     return {
+        id: m?.id ?? null,
         component: m?.component ?? "",
         element: m?.element ?? "",
         activityIdFk: m?.activityIdFk ?? "",
@@ -50,6 +51,40 @@ function toMeasurementRow(m) {
 
 
 
+
+
+// One BOQ row per measurement that has a bill item. Unit and Qty. Updated come
+// from the live measurement row, so edits show up in this table immediately.
+function buildBoqRows(measurements, boqDetails) {
+    const key = (activity, billItem) =>
+        `${String(activity ?? "").trim()}|${String(billItem ?? "").trim()}`;
+
+    const detailsById = new Map(
+        (boqDetails || []).map(d => [String(d.id), d])
+    );
+
+    const details = new Map(
+        (boqDetails || []).map(d => [key(d.activityName, d.billItemNo), d])
+    );
+
+    return (measurements || [])
+        .filter(row => String(row?.billItem ?? "").trim() !== "")
+        .map(row => {
+            const info =
+                detailsById.get(String(row.id)) ||
+                details.get(key(row.activityName, row.billItem)) ||
+                {};
+            return {
+                activityName: row.activityName || "-",
+                billItemNo: row.billItem,
+                billDescription: info.billDescription || "-",
+                unit: row.units || info.unit || "-",
+                scope: info.scope ?? "-",
+                approvedTillDate: info.approvedTillDate ?? "-",
+                quantityUpdated: row.total === "" || row.total == null ? "-" : row.total
+            };
+        });
+}
 
 
 async function validatePdf(file) {
@@ -477,7 +512,10 @@ export default function InspectionForm() {
             // SET RFI DATA
             // ========================================================
 
-            setRfiData(rfi);
+            setRfiData({
+                ...rfi,
+                measurementBoqDetails: data.measurementBoqDetails || []
+            });
 
             // ========================================================
             // BASIC RFI DETAILS
@@ -1113,7 +1151,10 @@ export default function InspectionForm() {
                 // SET RFI DATA
                 // ========================================================
 
-                setRfiData(rfi);
+                setRfiData({
+                ...rfi,
+                measurementBoqDetails: data.measurementBoqDetails || []
+            });
 
 
 
@@ -2337,6 +2378,13 @@ export default function InspectionForm() {
         {component: "", element: "", activityIdFk: "", activityName: "",  type: "", L: "", B: "", H: "", No: "", total: "", weight: "", units: "" },
     ]);
 
+    const showBoqDetails =
+        String(rfiData?.billItem || "").trim().toLowerCase() === "yes";
+
+    const boqRows = showBoqDetails
+        ? buildBoqRows(measurements, rfiData?.measurementBoqDetails)
+        : [];
+
 
 
 
@@ -3204,7 +3252,10 @@ export default function InspectionForm() {
             measurements:
                 Array.isArray(measurements)
                     ? measurements.map(row => ({
-
+						id: row?.id != null
+						                ? parseInt(row.id, 10)
+						                : null,
+						
                         activityIdFk:
                             row?.activityIdFk != null
                                 ? parseInt(row.activityIdFk, 10)
@@ -4717,6 +4768,12 @@ const validateMeasurements = () => {
 
                 measurements:
                     safeMeasurements.map(row => ({
+						id: row?.id != null
+						                ? parseInt(row.id, 10)
+						                : null,
+						component: row?.component || null,
+						element: row?.element || null,
+
 
                         activityIdFk:
                             row?.activityIdFk != null
@@ -5866,6 +5923,12 @@ const validateMeasurements = () => {
                     inspDescriptionEngg:
                         overallComments2 ||
                         "",
+						
+					material:
+						    rfiData?.materials || "",
+
+					materialTestNames:
+						    rfiData?.materialTestNames || "",	
 
 
                     // ----------------------------------------------------
@@ -5932,6 +5995,8 @@ const validateMeasurements = () => {
 
                             })
                         ),
+
+                    boqRows,
 
                     // ----------------------------------------------------
                     // MATERIAL DETAILS
@@ -8148,8 +8213,9 @@ const validateMeasurements = () => {
                                         <label>Contract:</label><input type="text" readOnly value={rfiData.contract} />
                                         {rfiData.rfiCategory === 'MATERIAL' && (
                                             <>
-                                                <label>Item:</label><input type="text" readOnly value={rfiData.item} />
                                                 <label>Material:</label><input type="text" readOnly value={rfiData.materials} />
+												<label>Test Names:</label><input type="text" readOnly value={rfiData.materialTestNames} />
+
                                             </>
                                         )}
 
@@ -10233,6 +10299,42 @@ const validateMeasurements = () => {
                                     </table>
 
                                 </div>
+
+                                {boqRows.length > 0 && (
+                                    <div className="measurements-section">
+                                        <h3 className="section-title">BOQ Details</h3>
+                                        <div style={{ overflowX: "auto" }}>
+                                            <table className="measurements-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>S. No.</th>
+                                                        <th>Activity</th>
+                                                        <th>Bill Item No.</th>
+                                                        <th>Bill Description</th>
+                                                        <th>Unit</th>
+                                                        <th>Scope</th>
+                                                        <th>Approved till Date</th>
+                                                        <th>Qty. Updated</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {boqRows.map((row, index) => (
+                                                        <tr key={index}>
+                                                            <td>{index + 1}</td>
+                                                            <td>{row.activityName}</td>
+                                                            <td>{row.billItemNo}</td>
+                                                            <td>{row.billDescription}</td>
+                                                            <td>{row.unit}</td>
+                                                            <td>{row.scope}</td>
+                                                            <td>{row.approvedTillDate}</td>
+                                                            <td>{row.quantityUpdated}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                )}
 
                                 <div className="measurements-section">
                                     <h3 className="section-title">Confirm Inspection <spam class="red">*</spam></h3>

@@ -50,19 +50,51 @@ function getRepName(r) {
 }
 
 
-function getMinInspectionDate(typeOfRfi) {
-    const today = new Date();
-    const minDate = new Date(today);
+const REGULAR_RFI_NOTICE_HOURS = 12;
 
-    if (typeOfRfi === "Regular RFI") {
-        minDate.setDate(today.getDate() + 2);
-    }
-
-    const yyyy = minDate.getFullYear();
-    const mm = String(minDate.getMonth() + 1).padStart(2, "0");
-    const dd = String(minDate.getDate()).padStart(2, "0");
-
+function toDateValue(d) {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
     return `${yyyy}-${mm}-${dd}`;
+}
+
+function toTimeValue(d) {
+    const hh = String(d.getHours()).padStart(2, "0");
+    const min = String(d.getMinutes()).padStart(2, "0");
+    return `${hh}:${min}`;
+}
+
+// Regular RFI: inspection must be at least 12 hours from now. Spot RFI: no notice period.
+function getEarliestInspection(typeOfRfi) {
+    const earliest = new Date();
+    if (typeOfRfi === "Regular RFI") {
+        earliest.setHours(earliest.getHours() + REGULAR_RFI_NOTICE_HOURS);
+        // Round up to the next full minute, as the time input has no seconds.
+        if (earliest.getSeconds() > 0 || earliest.getMilliseconds() > 0) {
+            earliest.setMinutes(earliest.getMinutes() + 1, 0, 0);
+        }
+    }
+    return earliest;
+}
+
+function getMinInspectionDate(typeOfRfi) {
+    return toDateValue(getEarliestInspection(typeOfRfi));
+}
+
+// A minimum time applies only on the earliest allowed date.
+function getMinInspectionTime(typeOfRfi, date) {
+    if (typeOfRfi !== "Regular RFI") return undefined;
+    const earliest = getEarliestInspection(typeOfRfi);
+    return date === toDateValue(earliest) ? toTimeValue(earliest) : undefined;
+}
+
+function getInspectionNoticeError(typeOfRfi, date, time) {
+    if (typeOfRfi !== "Regular RFI" || !date || !time) return "";
+    const earliest = getEarliestInspection(typeOfRfi);
+    if (new Date(`${date}T${time}`) >= earliest) return "";
+    return `A Regular RFI must be raised at least ${REGULAR_RFI_NOTICE_HOURS} hours before inspection. `
+        + `Earliest allowed: ${earliest.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`;
 }
 
 
@@ -654,6 +686,12 @@ export default function QualitySafetyRFI() {
 			        alert("Date of Inspection cannot be earlier than today.");
 			        return;
 			    }
+
+			    const noticeError = getInspectionNoticeError(form.typeOfRfi, form.dateOfInspection, form.timeOfInspection);
+			    if (noticeError) {
+			        alert(noticeError);
+			        return;
+			    }
 			}
         } else {
             if (!form.project || !form.contract) {
@@ -666,6 +704,23 @@ export default function QualitySafetyRFI() {
         }
         if (!form.structure) {
             alert("Please select Structure.");
+            return;
+        }
+        if (!form.typeOfRfi) {
+            alert("Please select Type of RFI.");
+            return;
+        }
+        if (!form.dateOfInspection) {
+            alert("Please select Date of Inspection.");
+            return;
+        }
+        if (!form.timeOfInspection) {
+            alert("Please select Time of Inspection.");
+            return;
+        }
+        const noticeError = getInspectionNoticeError(form.typeOfRfi, form.dateOfInspection, form.timeOfInspection);
+        if (noticeError) {
+            alert(noticeError);
             return;
         }
         if (selectedRfiDescriptions.length === 0) {
@@ -904,7 +959,7 @@ export default function QualitySafetyRFI() {
 				</div>
 
                     <div className="form-field">
-                        <label>Type of RFI</label>
+                        <label>Type of RFI <span className={styles.required}>*</span></label>
                         <select
                             className="form-control"
                             value={form.typeOfRfi}
@@ -974,6 +1029,7 @@ export default function QualitySafetyRFI() {
 					        className="form-control"
 					        type="time"
 					        value={form.timeOfInspection}
+					        min={getMinInspectionTime(form.typeOfRfi, form.dateOfInspection)}
 					        onChange={e => handleChange("timeOfInspection", e.target.value)}
                         disabled={isEditMode && !isRescheduleAction}
 					    />

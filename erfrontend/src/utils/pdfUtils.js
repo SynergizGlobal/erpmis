@@ -485,6 +485,8 @@ export async function generateInspectionPdf(rfiData) {
             Array.isArray(rfiData.materialDetails)
             ? rfiData.materialDetails
             : [];
+	const material = rfiData?.material || "";		
+	const materialTestNames = rfiData.materialTestNames || "";		
 
     const workDetails =
         rfiCategory === "WORK" &&
@@ -990,7 +992,7 @@ export async function generateInspectionPdf(rfiData) {
     ) {
 
         inspectionDetailsLabel =
-            "Rfi-Description :";
+            "Material/Rfi-Description :";
     }
 
     else {
@@ -1064,8 +1066,7 @@ export async function generateInspectionPdf(rfiData) {
         "MATERIAL"
     ) {
 
-        inspectionDetailsText =
-            `${rfiSelectedDescription}`;
+        inspectionDetailsText = `${material}/${rfiSelectedDescription}`;
     }
 
     else {
@@ -1264,7 +1265,7 @@ export async function generateInspectionPdf(rfiData) {
     let pageHeight = doc.internal.pageSize.getHeight();
     const signY = pageHeight - 60;
     doc.text("Contractor Representative", 80, signY);
-    doc.text("SWR/AE Representative", 316, signY);
+    doc.text("ER/AE Representative", 316, signY);
 
     // ==============================
     // Measurement Record (mandatory)
@@ -1617,12 +1618,37 @@ export async function generateInspectionPdf(rfiData) {
             y += 10;
         }
     }
+	
+	
+	
+	
 
-    /* ================= ENCLOSURES ================= */
+	/* ================= MATERIAL TEST NAMES ================= */
 
-    doc.setFont("helvetica", "bold").setFontSize(11);
+	if (rfiCategory === "MATERIAL" && materialTestNames.trim()) {
 
-    doc.text("Enclosures:", 40, y);
+	    doc.setFont("helvetica", "bold").setFontSize(10);
+
+	    doc.text("Test Names:", 40, y);
+
+	    doc.setFont("helvetica", "normal").setFontSize(9);
+
+	    const testNameLines = doc.splitTextToSize(
+	        materialTestNames,
+	        500
+	    );
+
+	    doc.text(testNameLines, 40, y + 14);
+
+	    y += 14 + (testNameLines.length * 12) + 10;
+	}
+
+
+	/* ================= ENCLOSURES ================= */
+
+	doc.setFont("helvetica", "bold").setFontSize(11);
+
+	doc.text("Enclosures:", 40, y);
 
     y += 20;
 
@@ -2163,6 +2189,47 @@ if (
         doc.lastAutoTable?.finalY
             ? doc.lastAutoTable.finalY + 20
             : tableStartY + 20;
+
+    /* ================= BOQ DETAILS (bill item = Yes) ================= */
+
+    const boqRows = Array.isArray(rfiData.boqRows) ? rfiData.boqRows : [];
+
+    if (boqRows.length > 0) {
+
+        if (y > pageHeight - 120) {
+            doc.addPage();
+            doc.rect(30, 30, 540, 810);
+            y = 60;
+        }
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        doc.text("BOQ Details", 40, y);
+
+        autoTable(doc, {
+            startY: y + 12,
+            head: [[
+                "S. No.", "Activity", "Bill Item No.", "Bill Description", "Unit", "Scope", "Approved till Date", "Qty. Updated"
+            ]],
+            body: boqRows.map((row, index) => [
+                index + 1,
+                String(row.activityName),
+                String(row.billItemNo),
+                String(row.billDescription),
+                String(row.unit),
+                String(row.scope),
+                String(row.approvedTillDate),
+                String(row.quantityUpdated),
+            ]),
+            styles: { fontSize: 8, cellPadding: 3, overflow: "linebreak" },
+            headStyles: { fillColor: [220, 220, 220], textColor: 0, fontStyle: "bold" },
+            bodyStyles: { textColor: 0 },
+            columnStyles: { 0: { cellWidth: 30 }, 3: { cellWidth: 120 } },
+            theme: "grid"
+        });
+
+        y = doc.lastAutoTable.finalY + 20;
+    }
 
     /* ================= ENCLOSURES SECTION ================= */
 

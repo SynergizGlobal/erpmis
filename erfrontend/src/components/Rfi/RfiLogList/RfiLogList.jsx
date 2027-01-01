@@ -22,13 +22,13 @@ const EMPTY_FILTERS = {
     structureType: "",
     componentId: "",
     elementId: "",
-    itemId: null,
     materialId: "",
+    testId: null,
     qualityOrSafetyId: null
 };
 
 // Filters whose "empty" value is null rather than "".
-const NULLABLE_FILTER_FIELDS = ["structureId", "itemId", "qualityOrSafetyId"];
+const NULLABLE_FILTER_FIELDS = ["structureId", "testId", "qualityOrSafetyId"];
 
 // Max characters allowed in the "reason for reopening" box.
 const REOPEN_REASON_MAX_LENGTH = 500;
@@ -166,8 +166,8 @@ export default function RfiLogList() {
 	    structureType: "",
 	    componentId: "",
 	    elementId: "",
-	    itemId: null,
 	    materialId: "",
+	    testId: null,
 	    qualityOrSafetyId: null
 	});
 
@@ -182,7 +182,7 @@ export default function RfiLogList() {
     const [componentOptions, setComponentOptions] = useState([]);
     const [elementOptions, setElementOptions] = useState([]);
 
-    const [itemOptions, setItemOptions] = useState([]);
+    const [testOptions, setTestOptions] = useState([]);
     const [materialOptions, setMaterialOptions] = useState([]);
 	const [qualitySafetyOptions, setQualitySafetyOptions] = useState([]);
 
@@ -233,11 +233,9 @@ export default function RfiLogList() {
                 ? filters.elementId.map(option => String(option)).join(",") || null
                 : (filters.elementId ? String(filters.elementId) : null),
 
-	        itemId:
-	            filters.itemId !== null &&
-	            filters.itemId !== undefined &&
-	            filters.itemId !== ""
-	                ? Number(filters.itemId)
+	        testId:
+	            filters.testId
+	                ? Number(filters.testId)
 	                : null,
 
 	        materialId:
@@ -420,12 +418,12 @@ export default function RfiLogList() {
 	            label: item.elementName
 	        })
 	    },
-	    itemId: {
-	        url: "filter-list-item",
-	        setter: setItemOptions,
+	    testId: {
+	        url: "filter-list-test-names",
+	        setter: setTestOptions,
 	        map: item => ({
-	            value: item.itemId,
-	            label: item.itemName
+	            value: item.testId,
+	            label: item.testName
 	        })
 	    },
 	    materialId: {
@@ -452,7 +450,9 @@ export default function RfiLogList() {
 	    if (filters.rfiCategory === "WORK") {
 	        fields.push("structureType", "structureId", "componentId", "elementId");
 	    } else if (filters.rfiCategory === "MATERIAL") {
-	        fields.push("itemId", "materialId");
+	        fields.push("materialId");
+	        // Test names load only after a material is selected.
+	        if (filters.materialId) fields.push("testId");
 	    } else if (filters.rfiCategory === "QUALITY_OR_SAFETY") {
 	        fields.push("structureType", "structureId", "qualityOrSafetyId");
 	    }
@@ -517,6 +517,8 @@ export default function RfiLogList() {
 	// Single entry point for EVERY select / deselect / clear.
 	const refreshFilters = async (nextFilters, statusFilter = dashboardFilterStatus) => {
 	    const token = ++filterRequestRef.current;
+	    // A test cannot stay selected without its material.
+	    if (!nextFilters.materialId) nextFilters = { ...nextFilters, testId: null };
 	    setFormState(nextFilters);
 
 	    const logsPromise = fetchRfiLogs(nextFilters, statusFilter);
@@ -526,6 +528,7 @@ export default function RfiLogList() {
 
 	    const pruned = pruneInvalidSelections(nextFilters, lists);
 	    if (pruned) {
+	        if (!pruned.materialId) pruned.testId = null;
 	        setFormState(pruned);
 	        await Promise.all([
 	            loadAllFilterOptions(pruned, statusFilter, token),
@@ -1458,10 +1461,10 @@ const generatePDF = async (
 
             rows.push(
                 [
-                    "Item",
-                    inspection.item,
                     "Materials",
-                    inspection.material
+                    inspection.material,
+                    "Test Names",
+                    inspection.materialTestNames
                 ]
             );
 
@@ -4367,8 +4370,8 @@ const generatePDF = async (
     structureId: null,
     componentId: "",
     elementId: "",
-    itemId: null,
     materialId: "",
+    testId: null,
     qualityOrSafetyId: null
 })}
 					        />
@@ -4550,41 +4553,6 @@ const generatePDF = async (
     </>
 )}
 {/* ============================================================
-					        ITEM
-					        MATERIAL ONLY
-					       ============================================================ */}
-
-					    {formState.rfiCategory === "MATERIAL" && (
-
-					        <div className="filterOptions">
-
-					            <label>Item:</label>
-
-					            <Select
-					                options={itemOptions}
-					                isClearable
-					                placeholder="Select"
-
-					                value={
-					                    formState.itemId !== null
-					                        ? itemOptions.find(
-					                              option =>
-					                                  Number(option.value) ===
-					                                  Number(
-					                                      formState.itemId
-					                                  )
-					                          ) || null
-					                        : null
-					                }
-
-					                onChange={selected => refreshFilters({ ...formState, itemId: selected?.value !== undefined ? Number(selected.value) : null })}
-					            />
-
-					        </div>
-					    )}
-
-
-					    {/* ============================================================
 					        MATERIAL
 					        MATERIAL ONLY
 					       ============================================================ */}
@@ -4612,7 +4580,35 @@ const generatePDF = async (
 					                        : null
 					                }
 
-					                onChange={selected => refreshFilters({ ...formState, materialId: selected?.value || "" })}
+					                onChange={selected => refreshFilters({ ...formState, materialId: selected?.value || "", testId: null })}
+					            />
+
+					        </div>
+					    )}
+
+
+					    {/* ============================================================
+					        TEST NAME
+					        MATERIAL ONLY
+					       ============================================================ */}
+
+					    {formState.rfiCategory === "MATERIAL" && (
+
+					        <div className="filterOptions">
+
+					            <label>Test Name:</label>
+
+					            <Select
+					                options={testOptions}
+					                isClearable
+					                isDisabled={!formState.materialId}
+					                placeholder="Select"
+					                value={
+					                    testOptions.find(
+					                        option => String(option.value) === String(formState.testId)
+					                    ) || null
+					                }
+					                onChange={selected => refreshFilters({ ...formState, testId: selected?.value ?? null })}
 					            />
 
 					        </div>
@@ -4854,13 +4850,13 @@ const generatePDF = async (
 									{selectedInspection.rfiCategory?.toUpperCase() === "MATERIAL" && (
 									    <>
 									        <div className="form-fields">
-									            <label>Item:</label>
-									            <p>{selectedInspection.item}</p>
+									            <label>Materials:</label>
+									            <p>{selectedInspection.material}</p>
 									        </div>
 
 									        <div className="form-fields">
-									            <label>Materials:</label>
-									            <p>{selectedInspection.material}</p>
+									            <label>Test Names:</label>
+									            <p>{selectedInspection.materialTestNames}</p>
 									        </div>
 									    </>
 									)}	
@@ -4934,6 +4930,14 @@ const generatePDF = async (
                                         <label>Type of Rfi:</label>
                                         <p>{selectedInspection.typeOfRfi || "NA"}</p>
                                     </div>
+									
+									
+									{selectedInspection.rfiCategory === "MATERIAL" && (
+									    <div className="form-fields">
+									        <label>Test Names:</label>
+									        <p>{selectedInspection.materialTestNames || "-"}</p>
+									    </div>
+									)}
 
 
                                     <div className="form-fields">

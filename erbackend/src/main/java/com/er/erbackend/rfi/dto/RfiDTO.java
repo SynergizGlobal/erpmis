@@ -13,10 +13,10 @@ public interface RfiDTO {
     String getProject();
 
     String getContract();
-    
-    String getItem();
-    
+        
     String getMaterials();
+    
+    String getMaterialTestNames();
 
     String getStructureType();
 

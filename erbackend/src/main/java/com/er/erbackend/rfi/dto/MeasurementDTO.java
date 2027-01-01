@@ -9,6 +9,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class MeasurementDTO {
+	
+	private Long id;
 
     private String measurementType;
 

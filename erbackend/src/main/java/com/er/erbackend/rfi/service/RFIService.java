@@ -14,7 +14,6 @@ import com.er.erbackend.rfi.dto.EngineerUserDTO;
 import com.er.erbackend.rfi.dto.InspectionItemProjection;
 import com.er.erbackend.rfi.dto.InspectionSubCategoryProjection;
 import com.er.erbackend.rfi.dto.InspectionTypeProjection;
-import com.er.erbackend.rfi.dto.ItemFilterDto;
 import com.er.erbackend.rfi.dto.MaterialFilterDto;
 import com.er.erbackend.rfi.dto.PmisP6ActivityDTO;
 import com.er.erbackend.rfi.dto.ProjectDTO;
@@ -30,6 +29,7 @@ import com.er.erbackend.rfi.dto.RfiListRfiCategoryBased;
 import com.er.erbackend.rfi.dto.RfiMenuAccessDto;
 import com.er.erbackend.rfi.dto.StructureFilterDto;
 import com.er.erbackend.rfi.dto.StructureTypeFilterDto;
+import com.er.erbackend.rfi.dto.TestFilterDto;
 import com.er.erbackend.rfi.dto.UserDTO;
 import com.er.erbackend.rfi.entity.RFI;
 
@@ -164,11 +164,11 @@ public interface RFIService {
 	List<StructureFilterDto> getRfiStructuresFilter(
 	        RfiFilterRequestDto request);
 
-	List<ItemFilterDto> getRfiItemsFilter(
-	        RfiFilterRequestDto request);
 
 	List<MaterialFilterDto> getRfiMaterialsFilter(
 	        RfiFilterRequestDto request);
+	// RFIService
+	List<TestFilterDto> getRfiTestsFilter(RfiFilterRequestDto request);
 
 	List<String> getRfiCategoriesFilter(
 	        RfiFilterRequestDto request);

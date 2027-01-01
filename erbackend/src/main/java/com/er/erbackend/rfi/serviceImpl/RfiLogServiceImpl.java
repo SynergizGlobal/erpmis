@@ -21,7 +21,7 @@ import com.er.erbackend.rfi.dto.ChecklistsDTO;
 import com.er.erbackend.rfi.dto.ContractDropdownDTO;
 import com.er.erbackend.rfi.dto.ContractFilterDto;
 import com.er.erbackend.rfi.dto.EnclosureDTO;
-import com.er.erbackend.rfi.dto.ItemFilterDto;
+import com.er.erbackend.rfi.dto.TestFilterDto;
 import com.er.erbackend.rfi.dto.MaterialFilterDto;
 import com.er.erbackend.rfi.dto.MaterialInspectionDetailsDTO;
 import com.er.erbackend.rfi.dto.MeasurementDTO;
@@ -246,7 +246,7 @@ public class RfiLogServiceImpl implements RfiLogService {
         Integer structureId = request.getStructureId();
         String componentId = normalizeMultiSelectFilter(request.getComponentId());
         String elementId = normalizeMultiSelectFilter(request.getElementId());
-        Integer itemId = request.getItemId();
+        Long testId = request.getTestId();
         Integer qualityOrSafetyId = request.getQualityOrSafetyId();
         String rfiCategory =
                 request.getRfiCategory() != null
@@ -302,7 +302,7 @@ public class RfiLogServiceImpl implements RfiLogService {
                 structureType,
                 componentId,
                 elementId,
-                itemId,
+                testId,
                 materialId,
                 rfiCategory,
                 qualityOrSafetyId,
@@ -332,7 +332,7 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getContractId(),
                 request.getStructureType(),
                 request.getStructureId(),
-                request.getItemId(),
+                request.getTestId(),
                 request.getMaterialId(),
                 request.getQualityOrSafetyId(),
                 filterStatus,
@@ -363,7 +363,7 @@ public class RfiLogServiceImpl implements RfiLogService {
                 rfiCategory,
                 request.getStructureType(),
                 request.getStructureId(),
-                request.getItemId(),
+                request.getTestId(),
                 request.getMaterialId(),
                 request.getQualityOrSafetyId(),
                 filterStatus,
@@ -394,7 +394,7 @@ public class RfiLogServiceImpl implements RfiLogService {
                 rfiCategory,
                 request.getStructureType(),
                 request.getStructureId(),
-                request.getItemId(),
+                request.getTestId(),
                 request.getMaterialId(),
                 request.getQualityOrSafetyId(),
                 filterStatus,
@@ -425,7 +425,7 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getContractId(),
                 request.getStructureId(),
                 rfiCategory,
-                request.getItemId(),
+                request.getTestId(),
                 request.getMaterialId(),
                 request.getQualityOrSafetyId(),
                 filterStatus,
@@ -456,7 +456,7 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getContractId(),
                 request.getStructureType(),
                 rfiCategory,
-                request.getItemId(),
+                request.getTestId(),
                 request.getMaterialId(),
                 request.getQualityOrSafetyId(),
                 filterStatus,
@@ -487,7 +487,7 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getContractId(),
                 request.getStructureType(),
                 request.getStructureId(),
-                request.getItemId(),
+                null, // material list is not narrowed by test
                 rfiCategory,
                 request.getQualityOrSafetyId(),
                 filterStatus,
@@ -496,13 +496,16 @@ public class RfiLogServiceImpl implements RfiLogService {
     }
 
     // ============================================================
-    // ITEM FILTER
+    // TEST NAME FILTER
 
     // ============================================================
     @Override
-    public List<ItemFilterDto> getItemsFilter(
+    public List<TestFilterDto> getTestsFilter(
             RfiLogFilterRequestDto request) {
         normalizeRfiLogFilter(request);
+        if (request.getMaterialId() == null) {
+            return Collections.emptyList();
+        }
         String filterStatus = getRfiLogFilterStatus(request);
         String accessType =
                 getRfiLogAccessType(request);
@@ -510,7 +513,7 @@ public class RfiLogServiceImpl implements RfiLogService {
                 getRfiLogContracts(request);
         String rfiCategory =
                 getRfiLogCategory(request);
-        return rfiRepository.getRfiLogItems(
+        return rfiRepository.getRfiLogTests(
                 accessType,
                 request.getUserId(),
                 contracts,
@@ -549,7 +552,7 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getContractId(),
                 request.getStructureType(),
                 request.getStructureId(),
-                request.getItemId(),
+                request.getTestId(),
                 request.getMaterialId(),
                 rfiCategory,
                 filterStatus,
