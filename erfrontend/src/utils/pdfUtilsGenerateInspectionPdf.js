@@ -2111,7 +2111,8 @@ export async function generateInspectionPdfRfiNo(
                 head: [
                     [
                         ...(isWorkRfi
-                            ? ["Component", "Element", "Activity"]
+                            ? ["Component", "Element", "Activity", "Description",
+                    ...(rfiData?.isBillItemSelected ? ["Bill Item"] : [])]
                             : []),
                         "Type of Measurement",
                         "Units",
@@ -2132,7 +2133,9 @@ export async function generateInspectionPdfRfiNo(
                                 ? [
                                     m?.component || "",
                                     m?.element || "",
-                                    m?.activityName || ""
+                                    m?.activityName || "",
+                                    m?.description || "-",
+                                    ...(rfiData?.isBillItemSelected ? [m?.billItem || "-"] : [])
                                 ]
                                 : []),
 

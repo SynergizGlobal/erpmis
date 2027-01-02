@@ -4,6 +4,9 @@ import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.charset.Charset;
+import java.nio.charset.CharsetEncoder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -40,6 +43,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.er.erbackend.rfi.dto.DescriptionEnclosureDTO;
 import com.er.erbackend.rfi.dto.MaterialInspectionDetailsDTO;
+import com.er.erbackend.rfi.dto.MeasurementBoqDetailsDTO;
 import com.er.erbackend.rfi.dto.MeasurementDTO;
 import com.er.erbackend.rfi.dto.RfiAttachmentDTO;
 import com.er.erbackend.rfi.dto.RfiDTO;
@@ -292,7 +296,8 @@ public class ValidationPdfGenerationService {
                 drawClientDescription(ctx, details);
                 drawCategoryDetails(ctx, details);
                 drawEarthworkBlanketingDetails(ctx, details);
-                drawMeasurement(ctx, details.getMeasurements());
+                drawMeasurement(ctx, details);
+                drawBoqDetails(ctx, details);
                 drawChecklistTablesFromDetails(ctx, details);
                 drawImages(ctx, details, true);
                 drawImages(ctx, details, false);
@@ -304,7 +309,8 @@ public class ValidationPdfGenerationService {
                 drawPartTwo(ctx, details);
                 drawClientDescription(ctx, details);
                 drawCategoryDetails(ctx, details);
-                drawMeasurement(ctx, details.getMeasurements());
+                drawMeasurement(ctx, details);
+                drawBoqDetails(ctx, details);
                 drawImages(ctx, details, true);
                 drawImages(ctx, details, false);
             }
@@ -2164,143 +2170,186 @@ public class ValidationPdfGenerationService {
 
  private void drawMeasurement(
          PdfContext ctx,
-         List<MeasurementDTO> measurements
+         RfiInspectionDetailDTO details
  ) throws IOException {
 
-     if (measurements == null || measurements.isEmpty()) {
+     List<MeasurementDTO> measurements = details.getMeasurements();
 
-         throw new IOException(
-                 "Measurement record is mandatory"
-         );
+     if (measurements == null
+             || measurements.stream().allMatch(m -> m == null)) {
+         throw new IOException("Measurement record is mandatory");
      }
 
-     ensureSpace(
-             ctx,
-             100
-     );
+     RfiDTO rfi = details.getRfi();
+     boolean isWork = "WORK".equalsIgnoreCase(safe(rfi.getRfiCategory()));
+     boolean showBillItem = isWork && isBillItemSelected(rfi);
 
-     PDFont bold11 =
-             new PDType1Font(
-                     Standard14Fonts.FontName.HELVETICA_BOLD
-             );
+     List<String> headers = new ArrayList<>();
+     List<Float> widths = new ArrayList<>();
 
-     drawText(
-             ctx,
-             "Measurement Record",
-             CONTENT_LEFT,
-             ctx.y,
-             bold11,
-             11
-     );
+     if (isWork) {
+         headers.addAll(List.of("Component", "Element", "Activity", "Description"));
+         // Description takes the Bill Item space when that column is hidden
+         widths.addAll(List.of(52f, 45f, 55f, showBillItem ? 65f : 101f));
 
-     ctx.y += 12;
+         if (showBillItem) {
+             headers.add("Bill Item");
+             widths.add(36f);
+         }
+     }
 
-     List<String[]> rows =
-             new ArrayList<>();
+     headers.addAll(List.of(
+             "Type of Measurement", "Units", "L", "B", "H",
+             "Weight", "No.", "Total Qty."));
+     widths.addAll(isWork
+             ? List.of(60f, 28f, 26f, 26f, 26f, 36f, 24f, 36f)
+             : List.of(120f, 50f, 45f, 45f, 45f, 70f, 55f, 85f));
 
-     // ========================================================
-     // ONE ROW FOR EACH ACTIVITY / MEASUREMENT
-     // ========================================================
+     List<String[]> rows = new ArrayList<>();
 
-     for (MeasurementDTO measurement : measurements) {
+     for (MeasurementDTO m : measurements) {
 
-         if (measurement == null) {
+         if (m == null) {
              continue;
          }
 
-         rows.add(
-                 new String[]{
-                         // Activity Name
-                         safe(
-                                 measurement.getActivityName()
-                         ),
+         List<String> row = new ArrayList<>();
 
-                         // Type of Measurement
-                         safe(
-                                 measurement.getMeasurementType()
-                         ),
+         if (isWork) {
+             row.add(safe(m.getComponent()));
+             row.add(safe(m.getElement()));
+             row.add(safe(m.getActivityName()));
+             row.add(dashIfBlank(safe(m.getDescription())));
 
-                         // Units
-                         safe(
-                                 measurement.getUnits()
-                         ),
+             if (showBillItem) {
+                 row.add(dashIfBlank(safe(m.getBillItem())));
+             }
+         }
 
-                         // Length
-                         number(
-                                 measurement.getL()
-                         ),
+         row.add(safe(m.getMeasurementType()));
+         row.add(safe(m.getUnits()));
+         row.add(number(m.getL()));
+         row.add(number(m.getB()));
+         row.add(number(m.getH()));
+         row.add(number(m.getWeight()));
+         row.add(number(m.getNo()));
+         row.add(number(m.getTotalQty()));
 
-                         // Breadth
-                         number(
-                                 measurement.getB()
-                         ),
+         rows.add(row.toArray(new String[0]));
+     }
 
-                         // Height
-                         number(
-                                 measurement.getH()
-                         ),
+     ensureSpace(ctx, 100);
 
-                         // Weight
-                         number(
-                                 measurement.getWeight()
-                         ),
+     PDFont bold11 = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+     drawText(ctx, "Measurement Record", CONTENT_LEFT, ctx.y, bold11, 11);
+     ctx.y += 12;
 
-                         // No.
-                         number(
-                                 measurement.getNo()
-                         ),
+     float[] columnWidths = new float[widths.size()];
+     for (int i = 0; i < columnWidths.length; i++) {
+         columnWidths[i] = widths.get(i);
+     }
 
-                         // Total Qty
-                         number(
-                                 measurement.getTotalQty()
-                         )
-                 }
-         );
+     ctx.y = drawTable(ctx, headers.toArray(new String[0]), rows, columnWidths);
+     ctx.y += 20;
+ }
+
+ // ============================================================
+ // BOQ DETAILS (bill item = Yes)
+ // ============================================================
+
+ /**
+  * One row per measurement that has a bill item, same as the inspection form:
+  * BOQ data is matched by measurement id, then by activity + bill item.
+  */
+ private void drawBoqDetails(
+         PdfContext ctx,
+         RfiInspectionDetailDTO details
+ ) throws IOException {
+
+     if (!isBillItemSelected(details.getRfi())) {
+         return;
+     }
+
+     Map<String, MeasurementBoqDetailsDTO> byId = new HashMap<>();
+     Map<String, MeasurementBoqDetailsDTO> byActivityAndItem = new HashMap<>();
+
+     if (details.getMeasurementBoqDetails() != null) {
+         for (MeasurementBoqDetailsDTO boq : details.getMeasurementBoqDetails()) {
+             if (boq == null) {
+                 continue;
+             }
+             byId.put(String.valueOf(boq.getId()), boq);
+             byActivityAndItem.put(
+                     boqKey(boq.getActivityName(), boq.getBillItemNo()), boq);
+         }
+     }
+
+     List<String[]> rows = new ArrayList<>();
+
+     for (MeasurementDTO m : details.getMeasurements()) {
+
+         if (m == null || safe(m.getBillItem()).isEmpty()) {
+             continue;
+         }
+
+         MeasurementBoqDetailsDTO info = byId.get(String.valueOf(m.getId()));
+         if (info == null) {
+             info = byActivityAndItem.get(
+                     boqKey(m.getActivityName(), m.getBillItem()));
+         }
+
+         String unit = safe(m.getUnits());
+         if (unit.isEmpty() && info != null) {
+             unit = cellText(info.getUnit());
+         }
+
+         rows.add(new String[] {
+                 String.valueOf(rows.size() + 1),
+                 dashIfBlank(safe(m.getActivityName())),
+                 safe(m.getBillItem()),
+                 info == null ? "-" : cellText(info.getBillDescription()),
+                 dashIfBlank(unit),
+                 info == null ? "-" : cellText(info.getScope()),
+                 info == null ? "-" : cellText(info.getApprovedTillDate()),
+                 dashIfBlank(number(m.getTotalQty()))
+         });
      }
 
      if (rows.isEmpty()) {
-
-         throw new IOException(
-                 "Measurement record is mandatory"
-         );
+         return;
      }
 
-     // ========================================================
-     // DRAW TABLE
-     // ========================================================
+     ensureSpace(ctx, 100);
 
-     ctx.y =
-             drawTable(
-                     ctx,
+     PDFont bold11 = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+     drawText(ctx, "BOQ Details", CONTENT_LEFT, ctx.y, bold11, 11);
+     ctx.y += 12;
 
-                     new String[]{
-                             "Activity Name",
-                             "Type of Measurement",
-                             "Units",
-                             "L",
-                             "B",
-                             "H",
-                             "Weight",
-                             "No.",
-                             "Total Qty."
-                     },
-
-                     rows,
-
-                     new float[]{
-                             100f,  // Activity Name
-                             95f,   // Type of Measurement
-                             45f,   // Units
-                             38f,   // L
-                             38f,   // B
-                             38f,   // H
-                             55f,   // Weight
-                             40f,   // No.
-                             75f    // Total Qty.
-                     }
-             );
-
+     ctx.y = drawTable(
+             ctx,
+             new String[] {
+                     "S. No.", "Activity", "Bill Item No.", "Bill Description",
+                     "Unit", "Scope", "Approved till Date", "Qty. Updated"
+             },
+             rows,
+             new float[] {28f, 75f, 45f, 150f, 35f, 50f, 70f, 62f}
+     );
      ctx.y += 20;
+ }
+
+ private boolean isBillItemSelected(RfiDTO rfi) {
+     return "Yes".equalsIgnoreCase(safe(rfi.getBillItem()));
+ }
+
+ private String boqKey(String activity, String billItem) {
+     return safe(activity) + "|" + safe(billItem);
+ }
+
+ private String cellText(Object value) {
+     if (value instanceof Number n) {
+         return number(n);
+     }
+     return value == null ? "-" : dashIfBlank(value.toString().trim());
  }
 
  // ============================================================
@@ -4537,9 +4586,9 @@ public class ValidationPdfGenerationService {
             return "";
         }
 
-        return String.valueOf(
-                value
-        );
+        return new BigDecimal(value.toString())
+                .stripTrailingZeros()
+                .toPlainString();
     }
 
     // ============================================================
@@ -4633,15 +4682,22 @@ public class ValidationPdfGenerationService {
             return "";
         }
 
-        return text
-                .replace(
-                        "\u0000",
-                        ""
-                )
-                .replace(
-                        "\u0001",
-                        ""
-                );
+        // Helvetica supports only WinAnsi characters; anything else
+        // would make PDFBox throw and stop the whole PDF.
+        CharsetEncoder encoder =
+                Charset.forName("windows-1252").newEncoder();
+
+        StringBuilder clean = new StringBuilder(text.length());
+
+        for (char c : text.toCharArray()) {
+            if (Character.isISOControl(c)) {
+                clean.append(' ');
+            } else {
+                clean.append(encoder.canEncode(c) ? c : '?');
+            }
+        }
+
+        return clean.toString();
     }
 
     // ============================================================

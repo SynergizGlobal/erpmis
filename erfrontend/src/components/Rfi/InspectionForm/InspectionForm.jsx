@@ -5967,6 +5967,12 @@ const validateMeasurements = () => {
                                     m?.activityName ||
                                     "",
 
+                                description:
+                                    m?.description || "",
+
+                                billItem:
+                                    m?.billItem || "",
+
                                 type:
                                     m?.type ||
                                     "",
@@ -5997,6 +6003,8 @@ const validateMeasurements = () => {
                         ),
 
                     boqRows,
+
+                    isBillItemSelected,
 
                     // ----------------------------------------------------
                     // MATERIAL DETAILS

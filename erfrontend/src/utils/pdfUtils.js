@@ -2136,7 +2136,8 @@ if (
 
         head: [[
             ...(String(rfiCategory).trim().toUpperCase() === "WORK"
-                ? ["Component", "Element", "Activity"]
+                ? ["Component", "Element", "Activity", "Description",
+                    ...(rfiData?.isBillItemSelected ? ["Bill Item"] : [])]
                 : []),
             "Type of Measurement",
             "Units",
@@ -2153,7 +2154,9 @@ if (
                 ? [
                     m.component || "",
                     m.element || "",
-                    m.activityName || ""
+                    m.activityName || "",
+                    m.description || "-",
+                    ...(rfiData?.isBillItemSelected ? [m.billItem || "-"] : [])
                 ]
                 : []),
             m.type || "",
