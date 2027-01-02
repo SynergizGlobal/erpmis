@@ -4930,15 +4930,6 @@ const generatePDF = async (
                                         <label>Type of Rfi:</label>
                                         <p>{selectedInspection.typeOfRfi || "NA"}</p>
                                     </div>
-									
-									
-									{selectedInspection.rfiCategory === "MATERIAL" && (
-									    <div className="form-fields">
-									        <label>Test Names:</label>
-									        <p>{selectedInspection.materialTestNames || "-"}</p>
-									    </div>
-									)}
-
 
                                     <div className="form-fields">
                                         <label>Enclosures:</label>

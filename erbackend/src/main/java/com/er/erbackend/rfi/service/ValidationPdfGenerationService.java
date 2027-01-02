@@ -291,6 +291,7 @@ public class ValidationPdfGenerationService {
                 // Continue naturally on the same page after validation history.
                 // The signed first page is already preserved separately; never
                 // regenerate Part I, Part II, or the signature placeholders.
+                drawMaterialTestNames(ctx, details);
                 drawEnclosureList(ctx, details);
                 drawContractorDescription(ctx, details);
                 drawClientDescription(ctx, details);
@@ -331,6 +332,45 @@ public class ValidationPdfGenerationService {
             // Validation rebuild includes every document type in frontend order.
             return mergeExternalPdfs(mainPdf, details, continuationOnly);
         }
+    }
+
+    // ============================================================
+    // MATERIAL TEST NAMES (printed before Enclosures, like pdfUtils)
+    // ============================================================
+
+    private void drawMaterialTestNames(
+            PdfContext ctx,
+            RfiInspectionDetailDTO details
+    ) throws IOException {
+
+        RfiDTO rfi = details.getRfi();
+
+        if (!"MATERIAL".equalsIgnoreCase(safe(rfi.getRfiCategory()))) {
+            return;
+        }
+
+        String testNames = findFirstText(
+                objectMapper.valueToTree(rfi), "materialTestNames");
+
+        if (isBlankValue(testNames)) {
+            return;
+        }
+
+        PDFont bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+        PDFont normal = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+
+        ensureSpace(ctx, 45);
+        drawText(ctx, "Test Names:", CONTENT_LEFT, ctx.y, bold, 10);
+        ctx.y += 14;
+
+        // Keep the line breaks of the stored value
+        for (String line : testNames.split("\\R")) {
+            ctx.y = drawWrappedText(
+                    ctx, line, CONTENT_LEFT, CONTENT_WIDTH,
+                    normal, 9, ctx.y, 12);
+        }
+
+        ctx.y += 10;
     }
 
     // ============================================================
