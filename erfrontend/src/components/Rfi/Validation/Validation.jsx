@@ -14,6 +14,40 @@ import downloadIcon from "../../../assets/images/rfi/download-arrow.png"
 import swrLogo from "../../../assets/images/rfi/swrlogo.png";
 import CameraCapture from '../CameraCapture/CameraCapture';
 
+// One BOQ row per measurement that has a bill item (same as the inspection form).
+const buildBoqRows = (measurements, boqDetails) => {
+    const key = (activity, billItem) =>
+        `${String(activity ?? "").trim()}|${String(billItem ?? "").trim()}`;
+    const byId = new Map((boqDetails || []).map(d => [String(d.id), d]));
+    const byItem = new Map(
+        (boqDetails || []).map(d => [key(d.activityName, d.billItemNo), d])
+    );
+
+    return (measurements || [])
+        .filter(m => String(m?.billItem ?? "").trim() !== "")
+        .map(m => {
+            const info =
+                byId.get(String(m.id)) ||
+                byItem.get(key(m.activityName, m.billItem)) ||
+                {};
+            return [
+                m.activityName || "-",
+                m.billItem,
+                info.billDescription || "-",
+                m.units || info.unit || "-",
+                info.scope || "-",
+                info.approvedTillDate || "-",
+                m.totalQty ?? "-"
+            ].map(String);
+        });
+};
+
+const BOQ_HEADERS = [
+    "S. No.", "Activity", "Bill Item No.", "Bill Description",
+    "Unit", "Scope", "Approved till Date", "Qty. Updated"
+];
+
+
 const getExtension = (filename) => {
     return filename?.split('.').pop()?.toLowerCase();
 };
@@ -177,6 +211,7 @@ export default function Validation() {
     const [checklistItems, setChecklistItems] = useState([]);
     const [enclosures, setEnclosures] = useState([]);
     const [Measurement, setMeasurement] = useState([]);
+    const [measurementBoqDetails, setMeasurementBoqDetails] = useState([]);
     const [workDetails, setWorkDetails] = useState([]);
     const [materialDetails, setMaterialDetails] = useState([]);
     const [validationList, setValidationList] = useState([]);
@@ -1096,6 +1131,7 @@ export default function Validation() {
                 setChecklistItems(data.checklistItems);
                 setEnclosures(data.enclosures);
                 setMeasurement(data.measurementDetails);
+                setMeasurementBoqDetails(data.measurementBoqDetails || []);
                 setWorkDetails(data.workDetails || []);
                 setMaterialDetails(data.materialDetails || []);
                 setValidationList(
@@ -1249,7 +1285,8 @@ export default function Validation() {
         measurements,
         workDetails,
         materialDetails,
-        validationHistory = []
+        validationHistory = [],
+        boqDetails = []
     ) => {
 
         const doc = new jsPDF({
@@ -2597,7 +2634,7 @@ export default function Validation() {
 
 			    // Component, Element and Activity are applicable only to WORK RFIs.
 			    const measurementHeaders = [
-			        ...(isWork ? ["Component", "Element", "Activity"] : []),
+			        ...(isWork ? ["Component", "Element", "Activity", "Description"] : []),
 			        ...(hasBillItem ? ["Bill Item"] : []),
 			        "Type",
 			        "Units",
@@ -2616,7 +2653,8 @@ export default function Validation() {
 			            ...(isWork ? [
 			                safe(m.component),
 			                safe(m.element),
-			                safe(m.activityName)
+			                safe(m.activityName),
+			                safe(m.description)
 			            ] : []),
 			            ...(hasBillItem ? [safe(m.billItem)] : []),
 			            safe(m.measurementType),
@@ -2649,6 +2687,42 @@ export default function Validation() {
 			    y = (
 			        doc.lastAutoTable?.finalY || y
 			    ) + 10;
+
+            const boqRows = buildBoqRows(measurementArray, boqDetails);
+
+            if (boqRows.length > 0) {
+
+                if (y > doc.internal.pageSize.getHeight() - 40) {
+                    doc.addPage();
+                    y = margin + 10;
+                }
+
+                doc.setFont(undefined, "bold");
+                doc.setFontSize(12);
+                doc.text("BOQ Details", pageWidth / 2, y, { align: "center" });
+
+                autoTable(doc, {
+                    startY: y + 3,
+                    head: [BOQ_HEADERS],
+                    body: boqRows.map((row, index) => [index + 1, ...row]),
+                    theme: "grid",
+                    styles: {
+                        fontSize: 8,
+                        cellPadding: 2,
+                        overflow: "linebreak",
+                        valign: "middle"
+                    },
+                    headStyles: {
+                        fillColor: [0, 102, 153],
+                        textColor: 255,
+                        fontStyle: "bold"
+                    },
+                    columnStyles: { 0: { cellWidth: 10 }, 3: { cellWidth: 50 } },
+                    margin: { left: margin, right: margin }
+                });
+
+                y = (doc.lastAutoTable?.finalY || y) + 8;
+            }
 			}
 
 
@@ -3676,12 +3750,11 @@ export default function Validation() {
                 [inspection],
                 res.data.checklistItems || [],
                 res.data.enclosures || [],
-                res.data.measurementDetails
-                    ? [res.data.measurementDetails]
-                    : [],
+                res.data.measurementDetails || [],
                 res.data.workDetails || [],
                 res.data.materialDetails || [],
-                Array.isArray(res.data.validationList) ? res.data.validationList : []
+                Array.isArray(res.data.validationList) ? res.data.validationList : [],
+                res.data.measurementBoqDetails || []
             );
 
             const url = URL.createObjectURL(blob);
@@ -3717,7 +3790,8 @@ export default function Validation() {
                 Measurement,
                 workDetails,
                 materialDetails,
-                validationList
+                validationList,
+                measurementBoqDetails
             );
 
             if (!result || !result.blob) {
@@ -3803,7 +3877,8 @@ export default function Validation() {
                 Measurement,
                 workDetails,
                 materialDetails,
-                validationList
+                validationList,
+                measurementBoqDetails
             );
 
             if (!result || !result.blob) {
@@ -5222,6 +5297,7 @@ export default function Validation() {
                                                         <th>Component</th>
                                                         <th>Element</th>
                                                         <th>Activity</th>
+                                                        <th>Description</th>
 														{Measurement.some(m => m.billItem) && (
 														    <th>Bill Item</th>
 														)}
@@ -5246,6 +5322,7 @@ export default function Validation() {
                                                             <td>{measurement.component ?? "---"}</td>
                                                             <td>{measurement.element ?? "---"}</td>
                                                             <td>{measurement.activityName ?? "---"}</td>
+                                                            <td>{measurement.description ?? "---"}</td>
 															{Measurement.some(m => m.billItem) && (
 															    <td>{measurement.billItem ?? "---"}</td>
 															)}
@@ -5264,6 +5341,29 @@ export default function Validation() {
                                         </tbody>
                                     </table>
 
+                                </div>
+                            </div>
+                        )}
+
+                        {buildBoqRows(Measurement, measurementBoqDetails).length > 0 && (
+                            <div className="previewTable-section">
+                                <h3>BOQ Details</h3>
+                                <div className="measurements-table-prev">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                {BOQ_HEADERS.map(header => <th key={header}>{header}</th>)}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {buildBoqRows(Measurement, measurementBoqDetails).map((row, index) => (
+                                                <tr key={index}>
+                                                    <td>{index + 1}</td>
+                                                    {row.map((value, i) => <td key={i}>{value}</td>)}
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
                         )}

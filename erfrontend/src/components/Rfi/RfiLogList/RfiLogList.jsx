@@ -14,6 +14,40 @@ import downloadIcon from "../../../assets/images/rfi/download-arrow.png"
 import swrLogo from "../../../assets/images/rfi/swrlogo.png";
 import { useParams } from "react-router-dom";
 
+// One BOQ row per measurement that has a bill item (same as the inspection form).
+const buildBoqRows = (measurements, boqDetails) => {
+    const key = (activity, billItem) =>
+        `${String(activity ?? "").trim()}|${String(billItem ?? "").trim()}`;
+    const byId = new Map((boqDetails || []).map(d => [String(d.id), d]));
+    const byItem = new Map(
+        (boqDetails || []).map(d => [key(d.activityName, d.billItemNo), d])
+    );
+
+    return (measurements || [])
+        .filter(m => String(m?.billItem ?? "").trim() !== "")
+        .map(m => {
+            const info =
+                byId.get(String(m.id)) ||
+                byItem.get(key(m.activityName, m.billItem)) ||
+                {};
+            return [
+                m.activityName || "-",
+                m.billItem,
+                info.billDescription || "-",
+                m.units || info.unit || "-",
+                info.scope || "-",
+                info.approvedTillDate || "-",
+                m.totalQty ?? "-"
+            ].map(String);
+        });
+};
+
+const BOQ_HEADERS = [
+    "S. No.", "Activity", "Bill Item No.", "Bill Description",
+    "Unit", "Scope", "Approved till Date", "Qty. Updated"
+];
+
+
 const EMPTY_FILTERS = {
     rfiCategory: "",
     projectId: "",
@@ -129,6 +163,7 @@ export default function RfiLogList() {
     const [checklistItems, setChecklistItems] = useState([]);
     const [enclosures, setEnclosures] = useState([]);
     const [Measurement, setMeasurement] = useState([]);
+    const [measurementBoqDetails, setMeasurementBoqDetails] = useState([]);
 	const [workDetails, setWorkDetails] = useState([]);
 	const [materialDetails, setMaterialDetails] = useState([]);
     const [validationList, setValidationList] = useState([]);
@@ -757,7 +792,8 @@ const handlePrint = async () => {
             Measurement,
             workDetails,
             materialDetails,
-            validationList
+            validationList,
+            measurementBoqDetails
         );
 
         if (!result || !result.blob) {
@@ -956,7 +992,8 @@ const generatePDF = async (
     measurements,
     workDetails,
     materialDetails,
-    validationHistory = []
+    validationHistory = [],
+    boqDetails = []
 ) => {
 
     const doc = new jsPDF({
@@ -2452,6 +2489,42 @@ const generatePDF = async (
                         ?.finalY ||
                     y
                 ) + 8;
+
+            const boqRows = buildBoqRows(measurementArray, boqDetails);
+
+            if (boqRows.length > 0) {
+
+                if (y > doc.internal.pageSize.getHeight() - 40) {
+                    doc.addPage();
+                    y = margin + 10;
+                }
+
+                doc.setFont(undefined, "bold");
+                doc.setFontSize(12);
+                doc.text("BOQ Details", pageWidth / 2, y, { align: "center" });
+
+                autoTable(doc, {
+                    startY: y + 3,
+                    head: [BOQ_HEADERS],
+                    body: boqRows.map((row, index) => [index + 1, ...row]),
+                    theme: "grid",
+                    styles: {
+                        fontSize: 8,
+                        cellPadding: 2,
+                        overflow: "linebreak",
+                        valign: "middle"
+                    },
+                    headStyles: {
+                        fillColor: [0, 102, 153],
+                        textColor: 255,
+                        fontStyle: "bold"
+                    },
+                    columnStyles: { 0: { cellWidth: 10 }, 3: { cellWidth: 50 } },
+                    margin: { left: margin, right: margin }
+                });
+
+                y = (doc.lastAutoTable?.finalY || y) + 8;
+            }
         }
 
 
@@ -3822,6 +3895,7 @@ const generatePDF = async (
                 setChecklistItems(data.checklistItems);
                 setEnclosures(data.enclosures);
                 setMeasurement(data.measurementDetails);
+                setMeasurementBoqDetails(data.measurementBoqDetails || []);
 				setWorkDetails(data.workDetails || []);
 				setMaterialDetails(data.materialDetails || []);
                 setValidationList(
@@ -5285,6 +5359,29 @@ const generatePDF = async (
 
 								            </table>
 
+								        </div>
+								    </div>
+								)}
+
+								{buildBoqRows(Measurement, measurementBoqDetails).length > 0 && (
+								    <div className="previewTable-section">
+								        <h3>BOQ Details</h3>
+								        <div className="measurements-table-prev">
+								            <table>
+								                <thead>
+								                    <tr>
+								                        {BOQ_HEADERS.map(header => <th key={header}>{header}</th>)}
+								                    </tr>
+								                </thead>
+								                <tbody>
+								                    {buildBoqRows(Measurement, measurementBoqDetails).map((row, index) => (
+								                        <tr key={index}>
+								                            <td>{index + 1}</td>
+								                            {row.map((value, i) => <td key={i}>{value}</td>)}
+								                        </tr>
+								                    ))}
+								                </tbody>
+								            </table>
 								        </div>
 								    </div>
 								)}

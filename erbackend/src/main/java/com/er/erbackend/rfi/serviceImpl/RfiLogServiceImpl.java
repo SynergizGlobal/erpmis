@@ -24,6 +24,8 @@ import com.er.erbackend.rfi.dto.EnclosureDTO;
 import com.er.erbackend.rfi.dto.TestFilterDto;
 import com.er.erbackend.rfi.dto.MaterialFilterDto;
 import com.er.erbackend.rfi.dto.MaterialInspectionDetailsDTO;
+import com.er.erbackend.rfi.dto.MeasurementBoqDetailsDTO;
+import com.er.erbackend.rfi.dto.MeasurementBoqDetailsProjection;
 import com.er.erbackend.rfi.dto.MeasurementDTO;
 import com.er.erbackend.rfi.dto.ProjectFilterDto;
 import com.er.erbackend.rfi.dto.QualitySafetyFilterDto;
@@ -625,6 +627,33 @@ public class RfiLogServiceImpl implements RfiLogService {
 	    List<MeasurementDTO> measurementDetails =
 	            Optional.ofNullable(measurementsRepository.findMeasurementByRfiId(rfiId)).orElse(Collections.emptyList());
 	    
+		 // Fetch BOQ details only when billItem is Yes
+	    List<MeasurementBoqDetailsDTO> measurementBoqDetails = null;
+
+	    if ("Yes".equalsIgnoreCase(reportList.get(0).getBillItem())) {
+
+	        List<MeasurementBoqDetailsProjection> boqResults =
+	                rfiRepository.findMeasurementBoqDetails(rfiId);
+
+	        if (boqResults != null && !boqResults.isEmpty()) {
+
+	            measurementBoqDetails = boqResults.stream()
+	                    .map(row -> new MeasurementBoqDetailsDTO(
+	                            row.getId(),
+	                            row.getActivityName(),
+	                            row.getBillItemNo(),
+	                            row.getBillDescription(),
+	                            row.getUnit(),
+	                            row.getScope(),
+	                            row.getApprovedTillDate(),
+	                            row.getQuantityUpdated()
+	                    ))
+	                    .toList();
+	        }
+	    }
+	    
+	    
+	    
 	    List<MaterialInspectionDetailsDTO> materialDetails = null;
 	    List<WorkInspectionDetailsDTO> workDetails = null;
 	    
@@ -756,7 +785,7 @@ public class RfiLogServiceImpl implements RfiLogService {
 		    
 }
 
-	    return new RfiLogWrappedDTO(report, checklist, enclosures, measurementDetails,materialDetails,
+	    return new RfiLogWrappedDTO(report, checklist, enclosures, measurementDetails,measurementBoqDetails,materialDetails,
 	            workDetails,validationList);
 	}
 

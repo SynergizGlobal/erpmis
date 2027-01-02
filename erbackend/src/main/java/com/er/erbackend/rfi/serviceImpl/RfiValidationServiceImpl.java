@@ -1251,6 +1251,9 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 		 String rfiCategory = reportList.get(0).getRfiCategory();
 
 		    String contractId = reportList.get(0).getContractId();
+		    
+		    
+
 
 		    List<String> companyNames =
 		    		contractorRepo.findContractorNameByContractId(contractId);
@@ -1272,6 +1275,32 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 		if (measurementDetails == null) {
 		    measurementDetails = new ArrayList<>();
 		}
+		
+		
+		 // Fetch BOQ details only when billItem is Yes
+	    List<MeasurementBoqDetailsDTO> measurementBoqDetails = null;
+
+	    if ("Yes".equalsIgnoreCase(reportList.get(0).getBillItem())) {
+
+	        List<MeasurementBoqDetailsProjection> boqResults =
+	                rfiRepository.findMeasurementBoqDetails(rfiId);
+
+	        if (boqResults != null && !boqResults.isEmpty()) {
+
+	            measurementBoqDetails = boqResults.stream()
+	                    .map(row -> new MeasurementBoqDetailsDTO(
+	                            row.getId(),
+	                            row.getActivityName(),
+	                            row.getBillItemNo(),
+	                            row.getBillDescription(),
+	                            row.getUnit(),
+	                            row.getScope(),
+	                            row.getApprovedTillDate(),
+	                            row.getQuantityUpdated()
+	                    ))
+	                    .toList();
+	        }
+	    }
 		
 	    List<MaterialInspectionDetailsDTO> materialDetails = null;
 	    List<WorkInspectionDetailsDTO> workDetails = null;
@@ -1390,7 +1419,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	        }
 	    }
 
-		return new RfiDetailsDTO(report, checklist, enclosures, measurementDetails,materialDetails,
+		return new RfiDetailsDTO(report, checklist, enclosures, measurementDetails,measurementBoqDetails,materialDetails,
 	            workDetails,validationList);
 	}
 
